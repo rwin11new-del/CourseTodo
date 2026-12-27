@@ -1,0 +1,352 @@
+import React from 'react';
+import { motion } from 'framer-motion';
+import { Clock, MapPin, Play, Check, Plus, Sparkles } from '../components/icons';
+import type { CourseItem, PeriodTime, SemesterOption, TodoItem } from '../data/types';
+import {
+  COURSE_TYPE_META,
+  formatChineseDateHeader,
+  formatPeriodRange,
+  getIsoWeekday,
+  getWeekNumber,
+  mergeConsecutiveCourses,
+  toIsoDate,
+  toMinutes,
+} from '../data/schedule';
+import { MeniscusCup } from '../components/motion/MeniscusCup';
+import { OdometerNumber } from '../components/motion/OdometerNumber';
+import { RhythmDial } from '../components/motion/RhythmDial';
+import { burstEmeraldSparkles } from '../components/motion/SparkleBurst';
+import { SPRING_SNAPPY } from '../components/motion/springs';
+
+interface TodayPageProps {
+  semester: SemesterOption;
+  courses: CourseItem[];
+  todos: TodoItem[];
+  periods: PeriodTime[];
+  dataSource: 'domain-mock' | 'local-fallback';
+  onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
+  onToggleTodo: (id: string) => void;
+  onStartFocus: (triggerEl: HTMLElement) => void;
+  onOpenNewTodo: (triggerEl: HTMLElement) => void;
+  onNavigateTodos: () => void;
+}
+
+export const TodayPage: React.FC<TodayPageProps> = ({
+  semester,
+  courses,
+  todos,
+  periods,
+  dataSource,
+  onOpenCourse,
+  onToggleTodo,
+  onStartFocus,
+  onOpenNewTodo,
+  onNavigateTodos,
+}) => {
+  const now = new Date();
+  const todayIso = toIsoDate(now);
+  const weekday = getIsoWeekday(now);
+  const currentWeekRaw = getWeekNumber(now, semester.firstWeekMonday);
+  const displayWeek = Math.max(1, Math.min(semester.totalWeeks, currentWeekRaw));
+
+  const todayCourses = mergeConsecutiveCourses(
+    courses.filter((c) => !c.isUnscheduled && c.dayOfWeek === weekday)
+  );
+  const unscheduled = courses.filter((c) => c.isUnscheduled);
+  const todayTodos = todos.filter((t) => t.date === todayIso);
+  const doneCount = todayTodos.filter((t) => t.done).length;
+  const todoProgress = todayTodos.length > 0 ? Math.round((doneCount / todayTodos.length) * 100) : 0;
+
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const nextCourse =
+    todayCourses.find((c) => toMinutes(formatPeriodRange(c.startPeriod, c.endPeriod, periods).end) > nowMin) ??
+    todayCourses[0] ??
+    null;
+
+  const nextRange = nextCourse
+    ? formatPeriodRange(nextCourse.startPeriod, nextCourse.endPeriod, periods)
+    : null;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* Hero Card (20% rule: single luminous accent card on Today view) */}
+      <section className="prism-glass-card prism-hero-sky">
+        <div
+          className="prism-glass-inner"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 20,
+            padding: '14px 16px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 220, flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span
+                className="tag-pill tabular-nums"
+                style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+              >
+                第 {displayWeek} 周
+              </span>
+              <span style={{ fontSize: 13.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                {formatChineseDateHeader(now)}
+              </span>
+              {dataSource === 'domain-mock' ? (
+                <span
+                  className="tag-pill"
+                  style={{ background: 'var(--emerald-soft)', color: 'var(--emerald-ink)' }}
+                >
+                  已接入 mockCourses
+                </span>
+              ) : null}
+            </div>
+
+            {nextCourse && nextRange ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <div style={{ fontSize: 26, fontWeight: 700, color: 'var(--ink-primary)', lineHeight: 1.2 }}>
+                  {nextCourse.name}
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 14,
+                    flexWrap: 'wrap',
+                    fontSize: 14,
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} className="tabular-nums">
+                    <Clock size={14} />
+                    {nextRange.start}–{nextRange.end}（{nextRange.label}）
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <MapPin size={14} />
+                    {nextCourse.location}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--ink-primary)' }}>
+                今天没有固定课程
+              </div>
+            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+              <button
+                type="button"
+                className="btn-primary pressable"
+                onClick={(e) => onStartFocus(e.currentTarget)}
+              >
+                <Play size={14} strokeWidth={2.2} />
+                <span>开启 25 分钟专注</span>
+              </button>
+              {nextCourse ? (
+                <button
+                  type="button"
+                  className="btn-glass pressable"
+                  onClick={(e) => onOpenCourse(nextCourse, e.currentTarget)}
+                >
+                  查看课程
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', fontWeight: 500 }}>
+                今日课程
+              </span>
+              <OdometerNumber
+                value={todayCourses.length}
+                suffix="门"
+                style={{ fontSize: 34, fontWeight: 700, color: 'var(--ink-primary)' }}
+              />
+            </div>
+            <MeniscusCup
+              progress={todoProgress}
+              label="今日待办"
+              valueText={`${doneCount}/${todayTodos.length}`}
+              tone="emerald"
+              size={104}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Main two-column workspace (80% neutral clear glass) */}
+      <div className="today-grid">
+        {/* Left: Today's Schedule */}
+        <section className="prism-glass-panel">
+          <div className="section-head">
+            <span className="section-title">今日课程</span>
+            <span className="section-meta tabular-nums">{todayCourses.length} 个时段</span>
+          </div>
+
+          {todayCourses.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {todayCourses.map((course) => {
+                const rng = formatPeriodRange(course.startPeriod, course.endPeriod, periods);
+                const meta = COURSE_TYPE_META[course.type];
+                return (
+                  <motion.button
+                    key={course.id}
+                    type="button"
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.99 }}
+                    transition={SPRING_SNAPPY}
+                    className={`prism-glass-panel-inner ${meta.className}`}
+                    onClick={(e) => onOpenCourse(course, e.currentTarget)}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '76px minmax(0, 1fr) auto',
+                      alignItems: 'center',
+                      gap: 14,
+                      padding: '13px 14px',
+                      border: '1px solid',
+                      textAlign: 'left',
+                      width: '100%',
+                    }}
+                  >
+                    <div className="tabular-nums" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span style={{ fontSize: 14.5, fontWeight: 700 }}>{rng.start}</span>
+                      <span style={{ fontSize: 12, opacity: 0.78 }}>{rng.end}</span>
+                    </div>
+
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 15.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {course.name}
+                      </div>
+                      <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>
+                        {course.location} · {course.teacher}
+                      </div>
+                    </div>
+
+                    <span
+                      className="tag-pill"
+                      style={{
+                        background: 'rgba(255,255,255,0.45)',
+                        color: 'inherit',
+                        fontSize: 12,
+                      }}
+                    >
+                      {rng.label}
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          ) : (
+            <div
+              className="prism-glass-panel-inner"
+              style={{
+                padding: '32px 16px',
+                textAlign: 'center',
+                color: 'var(--ink-muted)',
+                fontSize: 14,
+              }}
+            >
+              今天暂无排课，适合推进待办或复习。
+            </div>
+          )}
+
+          {unscheduled.length > 0 ? (
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--divider)' }}>
+              <div className="section-head" style={{ paddingTop: 0, paddingBottom: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                  实践 / 其他课程
+                </span>
+                <span className="section-meta tabular-nums">{unscheduled.length} 门</span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '0 4px 4px' }}>
+                {unscheduled.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`tag-pill ${COURSE_TYPE_META[c.type].className}`}
+                    style={{ border: '1px solid', height: 28, padding: '0 11px' }}
+                    onClick={(e) => onOpenCourse(c, e.currentTarget)}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        {/* Right: Today Todos + 24h Rhythm Dial */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <section className="prism-glass-panel">
+            <div className="section-head">
+              <span className="section-title">今日待办</span>
+              <button
+                type="button"
+                className="btn-glass"
+                style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                onClick={(e) => onOpenNewTodo(e.currentTarget)}
+              >
+                <Plus size={13} strokeWidth={2.2} />
+                <span>添加</span>
+              </button>
+            </div>
+
+            {todayTodos.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {todayTodos.map((todo) => (
+                  <div key={todo.id} className={`task-row ${todo.done ? 'is-done' : ''}`}>
+                    <button
+                      type="button"
+                      className={`task-check ${todo.done ? 'is-done' : ''}`}
+                      aria-label={todo.done ? `取消完成 ${todo.title}` : `完成 ${todo.title}`}
+                      onClick={(e) => {
+                        if (!todo.done) burstEmeraldSparkles(e.currentTarget);
+                        onToggleTodo(todo.id);
+                      }}
+                    >
+                      {todo.done ? <Check size={13} strokeWidth={2.8} /> : null}
+                    </button>
+
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="task-title">{todo.title}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 12, color: 'var(--ink-muted)' }} className="tabular-nums">
+                          {todo.allDay ? '全天' : `${todo.startTime}–${todo.endTime}`}
+                        </span>
+                        {todo.done && todo.doneAt ? (
+                          <span className="done-stamp-pill">
+                            <Sparkles size={11} />
+                            完成于 {todo.doneAt}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ padding: '20px 12px', textAlign: 'center', fontSize: 13.5, color: 'var(--ink-muted)' }}>
+                今日待办已清空
+              </div>
+            )}
+
+            <div style={{ padding: '8px 6px 2px', display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-ink)' }}
+                onClick={onNavigateTodos}
+              >
+                查看全部待办
+              </button>
+            </div>
+          </section>
+
+          <RhythmDial todayCourses={todayCourses} periods={periods} />
+        </div>
+      </div>
+    </div>
+  );
+};
