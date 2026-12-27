@@ -914,6 +914,11 @@ export const App: React.FC = () => {
     setExamModalOpen(true);
   };
 
+  const promptForMissingExamStages = useCallback(() => {
+    const missing = examsRef.current.filter(exam => !hasExamStage(exam));
+    setStagePromptExams(missing.length ? missing : null);
+  }, []);
+
   const handleSubmitExam = (draft: ExamDraft) => {
     const cleanTags = Array.from(
       new Set((draft.tags ?? []).map((t) => t.trim()).filter((t) => t && t !== draft.type))
@@ -996,9 +1001,7 @@ export const App: React.FC = () => {
     persistExams([...examsRef.current, next], `已添加「${draft.name}」`);
     setExamModalOpen(false);
     setEditingExam(null);
-    if (!hasExamStage(next)) {
-      setStagePromptExams([next]);
-    }
+    promptForMissingExamStages();
   };
 
   const handleApplyExamStageTags = useCallback(
@@ -1058,15 +1061,12 @@ export const App: React.FC = () => {
       if (summary.added.length > 0) {
         const nextList = [...examsRef.current, ...summary.added];
         persistExams(nextList, `Excel 导入完成：${summaryText}`);
-        const missingStage = summary.added.filter((exam) => !hasExamStage(exam));
-        if (missingStage.length > 0) {
-          setStagePromptExams(missingStage);
-        }
       } else {
         showToast(`Excel 导入完成：${summaryText}`);
       }
+      promptForMissingExamStages();
     },
-    [persistExams, showToast]
+    [persistExams, showToast, promptForMissingExamStages]
   );
 
   const handleExcelImportError = useCallback(

@@ -85,12 +85,12 @@ export function parseExcelExamTime(raw: string): {
  */
 export function mapExcelExamType(rawExamName: string): string {
   const clean = rawExamName.trim();
-  if (!clean) return '期末考试';
+  if (!clean) return '未指明';
   // Strip common academic-year/term prefixes like "2026-2027-1", "2026-2027学年第一学期"
   const stripped = clean
     .replace(/^\d{4}\s*[-–~]\s*\d{4}(?:\s*[-–~]\s*\d+|\s*学年(?:第[一二12]学期)?)?\s*/g, '')
     .trim();
-  return stripped || '期末考试';
+  return stripped || '未指明';
 }
 
 function buildClassInfo(className: string, composition: string): string | undefined {

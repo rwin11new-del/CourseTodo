@@ -137,21 +137,8 @@ button:focus-visible,
   -webkit-overflow-scrolling: touch;
 }
 
-/* Subtle custom scrollbars */
-.scroll-contain::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-.scroll-contain::-webkit-scrollbar-track {
-  background: transparent;
-}
-.scroll-contain::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 999px;
-}
-.scroll-contain::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-muted);
-}
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 /* === Spatial Liquid Optics Glass Primitives === */
 .prism-glass-card {
@@ -418,7 +405,6 @@ button:focus-visible,
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-gutter: stable;
   padding: clamp(14px, 2vw, 24px) clamp(12px, 2.2vw, 28px) clamp(24px, 3vh, 38px);
 }
 

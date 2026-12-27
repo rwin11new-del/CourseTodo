@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Layers } from '../icons';
 import type { Exam } from '../../data/types';
 import {
+  getExamTypes,
   formatExamDateLabel,
   formatExamTimeRange,
   normalizeExamType,
@@ -19,7 +20,7 @@ export interface ExamStageModalProps {
   onApply: (updates: Record<string, string[]>) => void;
 }
 
-const STAGE_MIDTERM = '半期考试';
+const STAGE_MIDTERM = '期中考试';
 const STAGE_FINAL = '期末考试';
 
 export const ExamStageModal: React.FC<ExamStageModalProps> = ({
@@ -140,7 +141,7 @@ export const ExamStageModal: React.FC<ExamStageModalProps> = ({
                         onClick={() => toggleGroupStage(items, 'midterm')}
                       >
                         {allMidterm ? <Check size={12} strokeWidth={2.5} aria-hidden="true" /> : null}
-                        <span>{items.length > 1 ? '本类全加半期（期中）' : '半期考试（期中）'}</span>
+                        <span>{items.length > 1 ? '本类全加期中考试' : '期中考试'}</span>
                       </button>
                       <button
                         type="button"
@@ -159,6 +160,8 @@ export const ExamStageModal: React.FC<ExamStageModalProps> = ({
                       const sel = selections[exam.id] ?? { midterm: false, final: false };
                       const metaParts = [
                         `${formatExamDateLabel(exam.date)} ${formatExamTimeRange(exam)}`,
+                        exam.location || '地点待定',
+                        getExamTypes(exam).join('、'),
                         exam.courseCode,
                         exam.academicYear && exam.term ? `${exam.academicYear}-${exam.term}` : '',
                       ].filter(Boolean);
@@ -179,7 +182,7 @@ export const ExamStageModal: React.FC<ExamStageModalProps> = ({
                               onClick={() => toggleExamStage(exam.id, 'midterm')}
                             >
                               {sel.midterm ? <Check size={12} strokeWidth={2.5} aria-hidden="true" /> : null}
-                              <span>期中（半期）</span>
+                              <span>期中考试</span>
                             </button>
                             <button
                               type="button"
