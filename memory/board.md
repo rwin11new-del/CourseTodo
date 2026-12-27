@@ -17,7 +17,8 @@
 ## 现在在做什么
 
 - 候选分支 phase1-candidate 已合并前端 632b15e：樱花拖尾鼠标停下后已生成花瓣继续摆动下落淡出至清空再停帧（覆盖此前停手立即停帧）、InPlaceModal 关闭零重影（源元素保持隐藏至 205ms 定时结束/卸载，关闭内容 0ms 延迟快速淡出，展开保留 95ms 隔离）、桌面侧栏/分段控件选中态钴蓝强调（浅色 5.99:1，深色 6.20:1）；含此前弹窗双向 Tab/焦点恢复、MeniscusCup 双层波浪遮罩（最低 5.12:1）、侧栏连按方向键及 12 组多比例/缩放适配。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
-- 正在只读复验：测试 A 首轮 2327faf 通过（无阻断，2 项 Low：非模态 GlassSelect 末位 Tab 边界、MeniscusCup 端点夹在 4–98%），已追加 2327faf..93a61c2 增量复验；测试 B 改用 Copilot 新会话独立只读复验最终候选 93a61c2 并保持双盲（原 Opus 会话已由上级停止，后续测试 B 只用 Copilot）；独立盲审已完成 2327faf 与增量 93a61c2 两轮，增量通过，唯一保留意见为阶段二范围的前端 SQL 接线/capability，审查工作树 rwin11new-del/phase1-review。
+- 正在只读复验：测试 A 首轮 2327faf 通过（无阻断，2 项 Low：非模态 GlassSelect 末位 Tab 边界、MeniscusCup 端点夹在 4–98%），已追加 2327faf..93a61c2 增量复验；测试 B 固定只用 Copilot 独立会话（ctx_f49d62f90b50 / task_407cf2529402）。**Opus 5.6 测试 B 会话（ctx_5385953776c9 / task_dfc97841272c）的 2327faf 及 93a61c2 任何报告与结论全部作废、不计入验收，不得引用；Opus 会话已停止并禁用。** Copilot 测试 B 必须从头只读复验最终候选 93a61c2（覆盖 2327faf 全量改动与 2327faf..93a61c2 增量），不引用任何 Opus 报告或结论，待其独立回报后方可合并 main。
+- 独立盲审已完成 2327faf 与增量 93a61c2 两轮，增量通过，唯一保留意见为阶段二范围的前端 SQL 接线/capability，审查工作树 rwin11new-del/phase1-review。
 - 盲审复核结论：4 项 app-craft audit FAIL 为脚本单文件目标误报（总控用候选全套源码组装后本地审计 100/100、0 FAIL/0 WARN），浏览器 9 组视口矩阵五页与弹窗通过；其唯一阻断项“前端未接入可调用的 Tauri SQL 权限/持久化”属阶段二范围（计划阶段一用 mock 数据），记入阶段二待办；原生 Tauri 构建因本机缺 Rust 未测。
 - 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、前端 SQLite 持久化与 capability。总控将自测合并后候选并请 A/B 增量复验，通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
 ## 刚干完什么
