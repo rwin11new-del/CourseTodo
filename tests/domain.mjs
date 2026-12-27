@@ -2,16 +2,19 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import * as mock from '../src/domain/mock.ts'
+import { createExam, deleteExam, sortExamsByTime, updateExam, validateExamInput } from '../src/domain/exams.ts'
 
 const db = new DatabaseSync(':memory:')
-db.exec(readFileSync(new URL('../src-tauri/migrations/001_initial.sql', import.meta.url), 'utf8'))
+const migrations = ['001_initial', '002_exams'].map(name =>
+  readFileSync(new URL('../src-tauri/migrations/' + name + '.sql', import.meta.url), 'utf8'))
+for (const sql of migrations) db.exec(sql)
 const rows = table => db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all().map(row => ({ ...row }))
 assert.equal(mock.mockPeriods.length, 12)
 assert.deepEqual(rows('periods'), mock.mockPeriods)
 for (const [table, data] of Object.entries({
   semesters: mock.mockSemesters, courses: mock.mockCourses, components: mock.mockComponents,
   sessions: mock.mockSessions, adjustments: mock.mockAdjustments, todoGroups: mock.mockGroups,
-  todos: mock.mockTodos, reminders: mock.mockReminders,
+  todos: mock.mockTodos, reminders: mock.mockReminders, exams: mock.mockExams,
 })) {
   const expected = data.map(item => {
     const keys = Object.keys(item)
@@ -21,6 +24,33 @@ for (const [table, data] of Object.entries({
   })
   assert.deepEqual(rows(table), expected)
 }
+const extra = { id: 'extra', name: '英语', date: '2028-02-29', startTime: '23:59', location: '' }
+assert.ok(validateExamInput(extra))
+db.prepare('INSERT INTO exams(id, name, date, startTime) VALUES (?, ?, ?, ?)')
+  .run(extra.id, extra.name, extra.date, extra.startTime)
+const added = createExam(mock.mockExams, extra)
+assert.deepEqual(rows('exams'), added)
+assert.throws(() => createExam(added, extra), /重复/)
+for (const [key, value] of Object.entries({
+  name: '  ', date: '2027-02-29', startTime: '24:00', location: null,
+})) {
+  const changes = { [key]: value }
+  assert.equal(validateExamInput({ ...extra, ...changes }), false)
+  assert.throws(() => updateExam(added, extra.id, changes), /无效/)
+  assert.throws(() => db.prepare('UPDATE exams SET ' + key + ' = ?').run(value), /constraint failed/i)
+}
+const edited = updateExam(added, extra.id, { date: '2026-12-30', startTime: '08:30' })
+db.exec("UPDATE exams SET date='2026-12-30', startTime='08:30' WHERE id='extra'")
+assert.deepEqual(rows('exams'), edited)
+assert.deepEqual(sortExamsByTime(edited).map(item => item.id),
+  db.prepare('SELECT id FROM exams ORDER BY date, startTime').all().map(row => row.id))
+assert.equal(edited.at(-1).id, extra.id)
+assert.deepEqual(added.at(-1), extra)
+db.exec("DELETE FROM exams WHERE id='extra'")
+assert.deepEqual(deleteExam(edited, extra.id), mock.mockExams)
+assert.deepEqual(rows('exams'), mock.mockExams)
+assert.equal(edited.length, mock.mockExams.length + 1)
+
 assert.deepEqual(db.prepare('SELECT id, firstPeriod FROM effectiveSessions ORDER BY id').all()
   .map(row => [row.id, row.firstPeriod]), [['a', 3], ['c', 7]])
 for (const sql of [
@@ -43,16 +73,15 @@ db.close()
 
 // SQLx wraps migrations in a transaction. A PRAGMA inside BEGIN cannot
 // repair a misconfigured connection, so the migration must reject it.
-const migration = readFileSync(new URL('../src-tauri/migrations/001_initial.sql', import.meta.url), 'utf8')
 for (const enabled of [false, true]) {
   const connection = new DatabaseSync(':memory:', { enableForeignKeyConstraints: enabled })
   connection.exec('BEGIN')
   if (enabled) {
-    connection.exec(migration)
+    for (const sql of migrations) connection.exec(sql)
     connection.exec('COMMIT')
     assert.equal(connection.prepare('SELECT count(*) AS n FROM periods').get().n, 12)
   } else {
-    assert.throws(() => connection.exec(migration), /CHECK constraint failed/)
+    assert.throws(() => connection.exec(migrations[0]), /CHECK constraint failed/)
     connection.exec('ROLLBACK')
   }
   connection.close()
