@@ -10,15 +10,15 @@
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
 | 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase2-ui（rwin11new-del/phase2-ui） |
 | 后端工程师 | Codex · GPT-6.3-Astra | phase2-data（rwin11new-del/phase2-data）已提交 `bcd1c3e`。测试 B 复测修复完成，首周日期须为有效周一，周次支持中英文分号，三学期课次数不变。按课程记录/固定/无固定/课次/warnings 统计，2025-2026-2 为 24/22/2/226/0，2026-2027-1 为 20/18/2/122/0，2026-2027-2 为 28/25/3/178/0。`node tests/pdf.test.mjs` 5/5，`node tests/domain.mjs`、`npx tsc --noEmit`、Vite 解析模块打包通过。未测浏览器 Worker、Tauri 联调及其他模板。无分隔符网课暂按末三字识别教师。 |
-| 测试工程师 A（双盲） | Claude · Swift-Qwen4 35B A3B 512K | phase2-test-a（待建） |
-| 测试工程师 B（双盲） | Copilot（独立测试会话；主人指定，不使用 Opus） | phase2-test-b（待建） |
-| 独立代码审查员 | Copilot（默认模型，独立盲审会话） | phase2-review（待建） |
+| 测试工程师 A（双盲） | Claude · Swift-Qwen4 35B A3B 512K | phase2-test-a（rwin11new-del/phase2-test-a） |
+| 测试工程师 B（双盲） | Copilot（独立测试会话；主人指定，不使用 Opus） | phase2-test-b（rwin11new-del/phase2-test-b） |
+| 独立代码审查员 | Copilot（默认模型，全新独立盲审会话） | phase2-review2（rwin11new-del/phase2-review2；旧 phase2-review 盲审因暂停中止） |
 
 ## 现在在做什么
 
 - **阶段二开发已完成并合并候选**：后端 `bcd1c3e`（pdfjs-dist 按坐标解析三份真实 PDF：课程/固定/无固定/课次分别 24/22/2/226、20/18/2/122、28/25/3/178，0 警告；周次解析、课次展开、`tests/pdf.test.mjs` 5/5）与前端 `a314c74`（PDF 导入入口、预览确认与行内单课编辑、学期/首周/总周设置、localStorage 课表持久化、今天/日历周月日/统计按学期与周次过滤并合并连续节次、无固定时段课程分区、previewAdapter 读取 mockSemesters）已合并为 `phase2-candidate`（产品候选 `4075622`）。
 - 总控自测候选：`npm run build`、`node tests/domain.mjs`、`node tests/pdf.test.mjs`（三份真实 PDF 5/5）通过；Orca 浏览器实测真实 PDF 2026-2027-1 端到端导入（20 门：18 固定 + 2 无固定；首周默认 2026/09/07；日历第 16 周显示合并后的课程块与无固定时段网课）、2026-2027-2（28 门）深色导入预览与取消、2026-2025-2 编辑单课流程、导入后今天/日历/统计数据联动；控制台 0 错误。截图在 `C:\Users\Qwaoyin\Desktop\课迹阶段二预览\`（导入预览深浅、日历周/月深浅、今天深浅、统计深浅、设置、390×844）。
-- 阶段二复验：测试 A 对 52c170e 通过（0 阻断、5 非阻断观察）；Copilot 测试 B 对 52c170e 发现 1 项阻断（首周周一未强制校验，选周二仍可导入导致课次错位）与 2 项非阻断（今天页无固定时段课程未按周过滤、周次分号/人工上限），已由前端 6a9a927（导入预览/Settings 强制周一并可一键调整为周一、今天页按当前周过滤无固定时段课程、pdfjs 错误中文化+重试）与后端 55e9e88（expandSessions 拒绝非周一、parseWeeks 支持中英文分号）修复并合并；总控自测 `npm run build`、`node tests/domain.mjs`、`node tests/pdf.test.mjs` 5/5、`cargo check` 通过。等待独立盲审报告并交 A/B 对修复增量做最终只读复验，通过后合并 main、推送 GitHub、更新累计预览与汇报。
+- 阶段二复验（主人暂停后于 19:29 恢复）：测试 A 对 52c170e 通过（0 阻断、5 非阻断观察）；Copilot 测试 B 对 52c170e 发现 1 项阻断（首周周一未强制校验）与 2 项非阻断（今天页无固定时段课程未按周过滤、周次分号/人工上限），已由前端 6a9a927 与后端 55e9e88 修复并合并为候选 c127d0c；总控自测 `npm run build`、`node tests/domain.mjs`、`node tests/pdf.test.mjs` 5/5、`cargo check` 通过。原独立盲审（phase2-review）因暂停中止未出结论；现已重新安排全新 Copilot 盲审工作树 phase2-review2（task_0056acb11aeb / ctx_cb26bf35e958，候选 c127d0c），并交测试 A（task_266b977d51b1）与 Copilot 测试 B（task_6d3e60c3513e）只读双盲复验修复增量 52c170e..c127d0c。通过后合并 main、推送 GitHub、更新阶段二累计预览与截图并向主人汇报。
 - 阶段一工作树（phase1-ui、phase1-data、phase1-test-a、phase1-test-b、phase1-review）已按主人确认清理完毕，主仓库与 memory 报告证据（review 报告在 memory/evidence/phase1/）保留。
 - GitHub 私有仓库已创建并推送 main：`https://github.com/rwin11new-del/CourseTodo`（仅 main 分支，未推送阶段工作树分支）。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话的历史报告与结论全部作废、不计入验收，不得引用。**
