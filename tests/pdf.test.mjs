@@ -9,6 +9,7 @@ test('周次范围、单双周、去重及部分非法输入', () => {
     ['3-16周', range(3, 16)], ['第1周', [1]], ['1-8周,10-17周', [...range(1, 8), ...range(10, 17)]],
     ['11-13周,16周', [11, 12, 13, 16]], ['2-4周(双),8-16周(双)', [2, 4, 8, 10, 12, 14, 16]],
     ['3-15周(单)', [3, 5, 7, 9, 11, 13, 15]], [' 第 4 周，1-5周（双），2周', [2, 4]],
+    ['1-2周;4周', [1, 2, 4]], ['1-2周；4周', [1, 2, 4]],
     ['', []], ['非法', []], ['0周,8-2周,第3周', [3]],
   ]) assert.deepEqual(parseWeeks(text), expected)
 })
@@ -25,6 +26,9 @@ test('按日期和节次排序，跨月跨年并跳过无效排课', () => {
   ])
   assert.deepEqual(expandSessions(courses, '2026-12-28', 2), sessions.slice(0, 4))
   assert.deepEqual(expandSessions(courses, '2026-02-30'), [])
+  assert.deepEqual(expandSessions(courses, '2026-13-01'), [])
+  assert.deepEqual(expandSessions(courses, '2026-12-29'), []) // 周二
+  assert.deepEqual(expandSessions(courses, '2026-12-27'), []) // 周日
 })
 
 const samples = [
