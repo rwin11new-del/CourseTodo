@@ -15,8 +15,16 @@
 
 > 流程简化（主人 2026-12-27 指示，已写入 plan.md）：每阶段 1 次快速只读功能测试（单人 Copilot）+ 1 次轻量盲审（只报阻断）；只验证核心日常功能，跳过极端边界/像素对比度/多比例全矩阵/增量反复复验；非阻断不阻塞合并；通过后直接合并 main、推送 GitHub、更新累计预览并汇报，然后进入下一阶段。
 
+## 最终交付（2026-12-27，主人验收通过后执行）
+
+- **最终安装包**：`E:\project for Orca git\CourseTodo\installer\output\CourseTodo-Setup-0.1.0.exe`，24,484,705 字节，SHA256 `F9C06432EA27585E47BF6EAF5630DC5788ABC18A8B9F725E671CAD8AC8CD5E20`；由 `installer/build.ps1` 基于 main `4de3112` 重建最新前端（`tsc --noEmit && vite build`）与 Tauri release（`cargo build --release --features tauri/custom-protocol`，内嵌 dist）后经 Inno Setup 6 编译（`Successful compile`）；随包内置 Microsoft 签名 VC++ Redistributable x64 14.52.37029.0，安装时检测 VC++/WebView2 注册表：已存在跳过、VC++ 缺失静默安装随包组件、WebView2 缺失在线下载官方引导并校验 Microsoft 签名后静默安装、失败中止并提示；支持自选安装路径、开始菜单/可选桌面快捷方式与卸载（保留 AppData）。
+- **GitHub 交付**：本地 main 已推送至 `https://github.com/rwin11new-del/CourseTodo`（`origin/main` 与本地 HEAD 一致）；创建 Release `v1.0.0` 并上传安装包资产（链接见 `memory/phase-final-report.md`）。
+- **清理**：`phase2-data`、`phase2-review2`、`phase34-data`、`phase34-review`、`phase34-ui` 工作树与本地阶段分支均已清理，仅保留主仓库（main）与 `memory/` 证据、`tests/`、`installer/`、本地 `fixtures-private/`。
+- **最终报告**：`memory/phase-final-report.md`（交付物/hash、安装包依赖策略、功能清单、测试与证据、清理、未测项）。未测项：安装包/卸载实际运行（本会话非管理员需 UAC）、WebView2 离线引导未内置（需联网）、原生桌面通知/托盘/自启长时回归、SQLite 实库升级、安装包未 Authenticode 签名。
+
 ## 现在在做什么
 
+- 所有开发、验收修订与最终交付已完成（最终包与报告见上；阶段工作树已清理，仅保留主仓库与 memory 证据）。过程记录保留在下方各阶段与“刚干完什么”历史中。
 - **阶段二开发已完成并合并候选**：后端 `bcd1c3e`（pdfjs-dist 按坐标解析三份真实 PDF：课程/固定/无固定/课次分别 24/22/2/226、20/18/2/122、28/25/3/178，0 警告；周次解析、课次展开、`tests/pdf.test.mjs` 5/5）与前端 `a314c74`（PDF 导入入口、预览确认与行内单课编辑、学期/首周/总周设置、localStorage 课表持久化、今天/日历周月日/统计按学期与周次过滤并合并连续节次、无固定时段课程分区、previewAdapter 读取 mockSemesters）已合并为 `phase2-candidate`（产品候选 `4075622`）。
 - 总控自测候选：`npm run build`、`node tests/domain.mjs`、`node tests/pdf.test.mjs`（三份真实 PDF 5/5）通过；Orca 浏览器实测真实 PDF 2026-2027-1 端到端导入（20 门：18 固定 + 2 无固定；首周默认 2026/09/07；日历第 16 周显示合并后的课程块与无固定时段网课）、2026-2027-2（28 门）深色导入预览与取消、2026-2025-2 编辑单课流程、导入后今天/日历/统计数据联动；控制台 0 错误。截图在 `C:\Users\Qwaoyin\Desktop\课迹阶段二预览\`（导入预览深浅、日历周/月深浅、今天深浅、统计深浅、设置、390×844）。
 - **阶段二已完成并交付**：main 已合并 `b9734e4` 并推送 GitHub（`https://github.com/rwin11new-del/CourseTodo`）。阶段二成果：PDF 课表按坐标解析（三份真实 PDF 课程/课次 24/22/2/226、20/18/2/122、28/25/3/178，0 警告）、导入预览与单课编辑、首周周一强制校验、重复导入幂等覆盖、localStorage 持久化与修复提示、学期切换、今天/日历周月日/统计按周次过滤与连续节次合并、无固定时段课程按周过滤；测试 A/B 最终增量均通过、独立盲审阻断已修复；累计预览 `http://127.0.0.1:4310/`，截图 `C:\Users\Qwaoyin\Desktop\课迹阶段二预览\`。
