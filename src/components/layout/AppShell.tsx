@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
+  BookOpen,
   Calendar,
   ChevronDown,
   ChevronLeft,
@@ -15,8 +16,6 @@ import {
   Sun,
   Moon,
   Monitor,
-  Pause,
-  Play,
   X,
 } from '../icons';
 import type { NavTab, ThemePreference } from '../../data/types';
@@ -27,6 +26,7 @@ export const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: LucideIcon }> =
   { id: 'today', label: '今天', icon: Clock },
   { id: 'calendar', label: '日历', icon: Calendar },
   { id: 'todos', label: '待办', icon: CheckSquare },
+  { id: 'exams', label: '考试', icon: BookOpen },
   { id: 'stats', label: '统计', icon: BarChart3 },
   { id: 'settings', label: '设置', icon: Settings },
 ];
@@ -36,11 +36,6 @@ interface AppShellProps {
   onSelectTab: (tab: NavTab) => void;
   themePreference: ThemePreference;
   onCycleTheme: () => void;
-  focusSecondsLeft: number | null;
-  focusRunning: boolean;
-  onToggleFocusRunning: () => void;
-  onStopFocus: () => void;
-  focusTargetRef: React.RefObject<HTMLDivElement>;
   onOpenNewTodo: (el: HTMLElement) => void;
   topNotice?: string | null;
   onDismissTopNotice?: () => void;
@@ -81,11 +76,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   onSelectTab,
   themePreference,
   onCycleTheme,
-  focusSecondsLeft,
-  focusRunning,
-  onToggleFocusRunning,
-  onStopFocus,
-  focusTargetRef,
   onOpenNewTodo,
   topNotice,
   onDismissTopNotice,
@@ -141,12 +131,6 @@ export const AppShell: React.FC<AppShellProps> = ({
     themePreference === 'light' ? '日光' : themePreference === 'dark' ? '暗夜' : '自动';
   const ThemeIcon =
     themePreference === 'light' ? Sun : themePreference === 'dark' ? Moon : Monitor;
-
-  const formatTimer = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
 
   return (
     <div
@@ -244,31 +228,6 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="workbench-main">
         <header className="top-toolbar" style={{ justifyContent: 'flex-end' }}>
           <div className="toolbar-right">
-            <div ref={focusTargetRef} style={{ display: 'inline-flex', alignItems: 'center' }}>
-              {focusSecondsLeft !== null ? (
-                <div className="focus-pill" role="status" aria-live="polite">
-                  <span className="focus-dot" aria-hidden="true" />
-                  <span className="tabular-nums">{formatTimer(focusSecondsLeft)}</span>
-                  <button
-                    type="button"
-                    onClick={onToggleFocusRunning}
-                    aria-label={focusRunning ? '暂停专注' : '继续专注'}
-                    style={{ display: 'inline-flex', padding: 2 }}
-                  >
-                    {focusRunning ? <Pause size={14} /> : <Play size={14} />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onStopFocus}
-                    aria-label="结束专注"
-                    style={{ display: 'inline-flex', padding: 2 }}
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ) : null}
-            </div>
-
             <button
               type="button"
               className="btn-primary pressable toolbar-new-btn"

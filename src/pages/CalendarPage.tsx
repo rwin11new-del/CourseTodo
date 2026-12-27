@@ -1,7 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, CalendarDays, FileText, RotateCcw } from '../components/icons';
-import type { CalendarViewMode, CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
+import type {
+  CalendarJumpTarget,
+  CalendarViewMode,
+  CourseItem,
+  Exam,
+  PeriodTime,
+  SemesterOption,
+  SessionOverride,
+  TodoItem,
+} from '../data/types';
 import type { ParseTimetableResult } from '../data/pdfImport';
 import { PdfImportButton } from '../components/import/PdfImportControl';
 import {
@@ -11,7 +20,9 @@ import {
   formatPeriodRange,
   getMondayOfWeek,
   getWeekNumber,
+  parseIsoDate,
   toIsoDate,
+  toMinutes,
 } from '../data/schedule';
 import {
   formatOverrideActionLabel,
@@ -28,9 +39,23 @@ import {
   getLunarInfo,
   getSemesterStatusBadge,
 } from '../data/calendarExtras';
+import {
+  formatExamTimeRange,
+  getExamEffectiveDeadline,
+  isExamEnded,
+  isValidExamTime,
+  isValidIsoDate,
+  normalizeExamType,
+} from '../data/exams';
+import {
+  assignCollisionLanes,
+  timeRangeToPeriodSpan,
+  type TimedGridItem,
+} from '../data/calendarLayout';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { PAGE_SWITCH_TRANSITION } from '../components/motion/springs';
 import { TodoDetailModal } from '../components/modals/TodoDetailModal';
+import { ExamDetailModal } from '../components/modals/ExamDetailModal';
 
 function sortTodosForCalendar(items: TodoItem[]): TodoItem[] {
   return [...items].sort((a, b) => {
@@ -48,6 +73,97 @@ function formatTodoTimeCompact(t: TodoItem): string {
   return t.allDay ? '全天' : `${t.startTime ?? ''}–${t.endTime ?? ''}`;
 }
 
+function getExamEndTimeOnStartDay(exam: Exam): string {
+  if (exam.endTime && isValidExamTime(exam.endTime)) {
+    return toMinutes(exam.endTime) > toMinutes(exam.startTime) ? exam.endTime : '23:59';
+  }
+  const dl = getExamEffectiveDeadline(exam);
+  if (dl.date === exam.date && isValidExamTime(dl.time) && toMinutes(dl.time) > toMinutes(exam.startTime)) {
+    return dl.time;
+  }
+  if (dl.date && dl.date > exam.date) return '23:59';
+  // Fallback +2h clamped to 23:59
+  const endMin = Math.min(23 * 60 + 59, toMinutes(exam.startTime) + 120);
+  const hh = String(Math.floor(endMin / 60)).padStart(2, '0');
+  const mm = String(endMin % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+type WeekTimedEvent =
+  | (TimedGridItem & { kind: 'course'; course: CourseItem })
+  | (TimedGridItem & { kind: 'todo'; todo: TodoItem })
+  | (TimedGridItem & { kind: 'exam'; exam: Exam; ended: boolean });
+
+type UnifiedDayEvent =
+  | { kind: 'todo'; id: string; sortKey: number; isAllDay: boolean; todo: TodoItem; label: string }
+  | { kind: 'course'; id: string; sortKey: number; isAllDay: false; course: CourseItem; label: string }
+  | { kind: 'exam'; id: string; sortKey: number; isAllDay: false; exam: Exam; ended: boolean; label: string };
+
+const KIND_ORDER: Record<UnifiedDayEvent['kind'], number> = {
+  exam: 0,
+  course: 1,
+  todo: 2,
+};
+
+function buildUnifiedEventsForDate(
+  iso: string,
+  dayCourses: CourseItem[],
+  dayTodos: TodoItem[],
+  dayExams: Exam[],
+  periods: PeriodTime[],
+  nowMs: number
+): UnifiedDayEvent[] {
+  const events: UnifiedDayEvent[] = [];
+
+  for (const t of dayTodos) {
+    events.push({
+      kind: 'todo',
+      id: `todo-${t.id}`,
+      sortKey: t.allDay ? -1 : toMinutes(t.startTime ?? '00:00'),
+      isAllDay: t.allDay,
+      todo: t,
+      label: t.title,
+    });
+  }
+
+  for (const c of dayCourses) {
+    const rng = formatPeriodRange(c.startPeriod, c.endPeriod, periods);
+    events.push({
+      kind: 'course',
+      id: `course-${c.id}`,
+      sortKey: rng.start === '--:--' ? 0 : toMinutes(rng.start),
+      isAllDay: false,
+      course: c,
+      label: c.name,
+    });
+  }
+
+  for (const ex of dayExams) {
+    events.push({
+      kind: 'exam',
+      id: `exam-${ex.id}`,
+      sortKey: isValidExamTime(ex.startTime) ? toMinutes(ex.startTime) : 0,
+      isAllDay: false,
+      exam: ex,
+      ended: isExamEnded(ex, nowMs),
+      label: ex.name,
+    });
+  }
+
+  events.sort((a, b) => {
+    if (a.isAllDay !== b.isAllDay) return a.isAllDay ? -1 : 1;
+    if (a.sortKey !== b.sortKey) return a.sortKey - b.sortKey;
+    if (KIND_ORDER[a.kind] !== KIND_ORDER[b.kind]) {
+      return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
+    }
+    return a.label.localeCompare(b.label, 'zh-CN');
+  });
+
+  // Suppress unused param warning while keeping signature self-documenting
+  void iso;
+  return events;
+}
+
 interface CalendarPageProps {
   semester?: SemesterOption;
   allSemesters: SemesterOption[];
@@ -58,12 +174,16 @@ interface CalendarPageProps {
   holidayOverrides: Record<string, HolidayOverride>;
   anniversaries: AnniversaryItem[];
   dataSource: 'empty' | 'imported';
+  jumpTarget?: CalendarJumpTarget | null;
+  onJumpHandled?: () => void;
   onDeleteOverride: (overrideId: string) => void;
   todos: TodoItem[];
   periods: PeriodTime[];
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
   onEditTodo: (todo: TodoItem, el: HTMLElement | null) => void;
   onDeleteTodo: (id: string) => void;
+  onEditExam: (exam: Exam, el: HTMLElement | null) => void;
+  onDeleteExamConfirmed: (exam: Exam) => void;
   onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
   onNavigateSettings: () => void;
 }
@@ -78,12 +198,16 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   holidayOverrides,
   anniversaries,
   dataSource,
+  jumpTarget,
+  onJumpHandled,
   onDeleteOverride,
   todos,
   periods,
   onOpenCourse,
   onEditTodo,
   onDeleteTodo,
+  onEditExam,
+  onDeleteExamConfirmed,
   onPdfParsed,
   onNavigateSettings,
 }) => {
@@ -93,14 +217,90 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const [todoDetailAnchorRect, setTodoDetailAnchorRect] = useState<DOMRect | null>(null);
   const [todoDetailSourceEl, setTodoDetailSourceEl] = useState<HTMLElement | null>(null);
 
+  const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
+  const [examDetailAnchorRect, setExamDetailAnchorRect] = useState<DOMRect | null>(null);
+  const [examDetailSourceEl, setExamDetailSourceEl] = useState<HTMLElement | null>(null);
+
+  const [highlightedTarget, setHighlightedTarget] = useState<{
+    type: 'todo' | 'exam';
+    id: string;
+    date: string;
+  } | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
+
+  // React to cross-page "前往日历修改" jump target
+  useEffect(() => {
+    if (!jumpTarget) return;
+    if (isValidIsoDate(jumpTarget.date)) {
+      setAnchorDate(parseIsoDate(jumpTarget.date));
+    }
+    setMode('day');
+    setHighlightedTarget({
+      type: jumpTarget.type,
+      id: jumpTarget.id,
+      date: jumpTarget.date,
+    });
+    if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedTarget(null);
+    }, 6000);
+    onJumpHandled?.();
+  }, [jumpTarget, onJumpHandled]);
+
+  // Smoothly scroll highlighted entry into view after render
+  useEffect(() => {
+    if (!highlightedTarget) return;
+    const selector =
+      highlightedTarget.type === 'todo'
+        ? `[data-calendar-todo-id="${highlightedTarget.id}"]`
+        : `[data-calendar-exam-id="${highlightedTarget.id}"]`;
+    const timer = window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(selector);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [highlightedTarget, mode, anchorDate]);
+
+  const clearHighlightIfMatches = (type: 'todo' | 'exam', id: string) => {
+    if (highlightedTarget && highlightedTarget.type === type && highlightedTarget.id === id) {
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+      setHighlightedTarget(null);
+    }
+  };
+
   const selectedTodo = selectedTodoId
     ? todos.find((t) => t.id === selectedTodoId) ?? null
     : null;
+  const selectedExam = selectedExamId
+    ? exams.find((e) => e.id === selectedExamId) ?? null
+    : null;
 
   const handleOpenTodoDetail = (todo: TodoItem, el: HTMLElement) => {
+    clearHighlightIfMatches('todo', todo.id);
     setTodoDetailAnchorRect(el.getBoundingClientRect());
     setTodoDetailSourceEl(el);
     setSelectedTodoId(todo.id);
+  };
+
+  const handleOpenExamDetail = (exam: Exam, el: HTMLElement) => {
+    clearHighlightIfMatches('exam', exam.id);
+    setExamDetailAnchorRect(el.getBoundingClientRect());
+    setExamDetailSourceEl(el);
+    setSelectedExamId(exam.id);
   };
 
   const todosByDate = useMemo(() => {
@@ -144,6 +344,74 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     return false;
   }, [weekCoursesByDate]);
 
+  // Only ALL-DAY todos go into the top all-day strip
+  const weekAllDayTodosByDate = useMemo(() => {
+    const map = new Map<string, TodoItem[]>();
+    for (const iso of weekDateIsos) {
+      const list = (todosByDate.get(iso) ?? []).filter((t) => t.allDay);
+      map.set(iso, list);
+    }
+    return map;
+  }, [weekDateIsos, todosByDate]);
+
+  const weekHasAnyAllDayTodo = useMemo(
+    () => weekDateIsos.some((iso) => (weekAllDayTodosByDate.get(iso)?.length ?? 0) > 0),
+    [weekDateIsos, weekAllDayTodosByDate]
+  );
+
+  // Unified timed events per week day column with collision lane assignment
+  const weekPositionedByDate = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof assignCollisionLanes<WeekTimedEvent>>>();
+    for (const iso of weekDateIsos) {
+      const colItems: WeekTimedEvent[] = [];
+
+      const colCourses = weekCoursesByDate.get(iso) ?? [];
+      for (const c of colCourses) {
+        colItems.push({
+          kind: 'course',
+          id: `course-${c.id}`,
+          start: c.startPeriod - 1,
+          end: Math.max(c.startPeriod, c.endPeriod),
+          kindOrder: 1,
+          course: c,
+        });
+      }
+
+      const colTimedTodos = (todosByDate.get(iso) ?? []).filter(
+        (t) => !t.allDay && t.startTime && t.endTime
+      );
+      for (const t of colTimedTodos) {
+        const span = timeRangeToPeriodSpan(t.startTime!, t.endTime!, periods);
+        colItems.push({
+          kind: 'todo',
+          id: `todo-${t.id}`,
+          start: span.start,
+          end: span.end,
+          kindOrder: 2,
+          todo: t,
+        });
+      }
+
+      const colExams = getExamsForDate(iso, exams);
+      for (const ex of colExams) {
+        const endOnDay = getExamEndTimeOnStartDay(ex);
+        const span = timeRangeToPeriodSpan(ex.startTime, endOnDay, periods);
+        colItems.push({
+          kind: 'exam',
+          id: `exam-${ex.id}`,
+          start: span.start,
+          end: span.end,
+          kindOrder: 0,
+          exam: ex,
+          ended: isExamEnded(ex, nowMs),
+        });
+      }
+
+      map.set(iso, assignCollisionLanes(colItems));
+    }
+    return map;
+  }, [weekDateIsos, weekCoursesByDate, todosByDate, exams, periods, nowMs]);
+
   const dayWeekRaw = semester ? getWeekNumber(anchorDate, semester.firstWeekMonday) : 0;
   const dayInSemester = Boolean(semester && dayWeekRaw >= 1 && dayWeekRaw <= semester.totalWeeks);
   const dayIso = toIsoDate(anchorDate);
@@ -173,12 +441,12 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     [dayIso, semester, courses, overrides, adjustDays]
   );
 
-  const weekHasAnyTodo = useMemo(
-    () => weekDateIsos.some((iso) => (todosByDate.get(iso)?.length ?? 0) > 0),
-    [weekDateIsos, todosByDate]
+  const dayTodos = todosByDate.get(dayIso) ?? [];
+  const dayUnifiedEvents = useMemo(
+    () => buildUnifiedEventsForDate(dayIso, dayCourses, dayTodos, dayExams, periods, nowMs),
+    [dayIso, dayCourses, dayTodos, dayExams, periods, nowMs]
   );
 
-  const dayTodos = todosByDate.get(dayIso) ?? [];
   const todayIso = toIsoDate(new Date());
 
   const monthCells = useMemo(() => {
@@ -214,7 +482,20 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           : '未开学'
         : `${anchorDate.getMonth() + 1} 月 ${anchorDate.getDate()} 日`;
 
+  // Empty-timetable state: keep red pill & import guidance, yet still render todos/exams & support jump highlights!
   if (!hasTimetable || !semester) {
+    const sortedTodos = [...todos].sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.allDay ? -1 : 1) ||
+        (a.startTime ?? '').localeCompare(b.startTime ?? '')
+    );
+    const sortedExams = [...exams].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)
+    );
+    const focusDateIso = highlightedTarget?.date ?? dayIso;
+    const hasExtras = sortedTodos.length > 0 || sortedExams.length > 0;
+
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div className="prism-glass-panel calendar-toolbar-panel">
@@ -235,6 +516,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           <h2 className="empty-import-title">尚未导入课表</h2>
           <p className="empty-import-desc">
             导入教务系统 PDF 后，即可在周、月、日视图中查看全部课程、节假日、农历与调休安排。
+            {hasExtras ? ' 当前已录入的待办与考试仍可在下方查看与修改。' : ''}
           </p>
           <div className="empty-import-actions">
             <PdfImportButton onParsed={onPdfParsed} />
@@ -244,23 +526,74 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           </div>
         </section>
 
-        {todos.length > 0 ? (
+        {sortedExams.length > 0 ? (
+          <section className="prism-glass-panel" aria-label="未导入课表时的考试安排">
+            <div className="section-head">
+              <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                <span className="cal-legend-swatch is-amber" aria-hidden="true" />
+                考试安排
+              </span>
+              <span className="section-meta tabular-nums">{sortedExams.length} 场</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {sortedExams.map((ex) => {
+                const ended = isExamEnded(ex, nowMs);
+                const isHighlighted =
+                  highlightedTarget?.type === 'exam' && highlightedTarget.id === ex.id;
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    data-calendar-exam-id={ex.id}
+                    className={`prism-glass-panel-inner cal-exam-day-card ${ended ? 'is-past' : ''} ${isHighlighted ? 'cal-jump-highlight' : ''}`}
+                    onClick={(e) => handleOpenExamDetail(ex, e.currentTarget)}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="cal-todo-card-title" style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                        <span>{ex.name}</span>
+                        <span className={`tag-pill ${ended ? 'exam-ended-pill' : 'cal-tag-amber'}`} style={{ height: 20, padding: '0 7px', fontSize: 11 }}>
+                          {ended ? '已结束' : normalizeExamType(ex.type)}
+                        </span>
+                        {ex.date === focusDateIso && highlightedTarget ? (
+                          <span className="tag-pill" style={{ height: 20, padding: '0 7px', fontSize: 11, background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}>
+                            当前定位日期
+                          </span>
+                        ) : null}
+                      </div>
+                      <div style={{ fontSize: 12.5, opacity: 0.86, marginTop: 2 }} className="tabular-nums">
+                        {ex.date} · {[ex.campus, ex.location].filter(Boolean).join(' · ') || '地点待定'}
+                        {ex.seatNumber ? ` · 座号 ${ex.seatNumber}` : ''}
+                      </div>
+                    </div>
+                    <span className="tag-pill cal-tag-amber tabular-nums" style={{ fontSize: 12, flexShrink: 0 }}>
+                      {formatExamTimeRange(ex)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {sortedTodos.length > 0 ? (
           <section className="prism-glass-panel" aria-label="未导入课表时的待办清单">
             <div className="section-head">
               <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                 <span className="cal-todo-dot" aria-hidden="true" />
                 待办事项
               </span>
-              <span className="section-meta tabular-nums">{todos.length} 条</span>
+              <span className="section-meta tabular-nums">{sortedTodos.length} 条</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {[...todos]
-                .sort((a, b) => a.date.localeCompare(b.date) || (a.allDay ? -1 : 1) || (a.startTime ?? '').localeCompare(b.startTime ?? ''))
-                .map((t) => (
+              {sortedTodos.map((t) => {
+                const isHighlighted =
+                  highlightedTarget?.type === 'todo' && highlightedTarget.id === t.id;
+                return (
                   <button
                     key={t.id}
                     type="button"
-                    className={`prism-glass-panel-inner cal-todo-card ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''}`}
+                    data-calendar-todo-id={t.id}
+                    className={`prism-glass-panel-inner cal-todo-card ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''} ${isHighlighted ? 'cal-jump-highlight' : ''}`}
                     onClick={(e) => handleOpenTodoDetail(t, e.currentTarget)}
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>
@@ -276,7 +609,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       {formatTodoTimeCompact(t)}
                     </span>
                   </button>
-                ))}
+                );
+              })}
             </div>
           </section>
         ) : null}
@@ -293,6 +627,22 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           onDelete={(id) => {
             setSelectedTodoId(null);
             onDeleteTodo(id);
+          }}
+        />
+
+        <ExamDetailModal
+          exam={selectedExam}
+          anchorRect={examDetailAnchorRect}
+          sourceEl={examDetailSourceEl}
+          readOnly={false}
+          onClose={() => setSelectedExamId(null)}
+          onEdit={(exam, origin) => {
+            setSelectedExamId(null);
+            onEditExam(exam, origin);
+          }}
+          onDelete={(exam) => {
+            setSelectedExamId(null);
+            onDeleteExamConfirmed(exam);
           }}
         />
       </div>
@@ -375,7 +725,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           </span>
           <span className="cal-legend-item">
             <span className="cal-legend-swatch is-todo" aria-hidden="true" />
-            <span>待办（左条全天 · 细框时段）</span>
+            <span>待办</span>
           </span>
           <span className="cal-legend-item">
             <span className="cal-legend-swatch is-anniv" aria-hidden="true" />
@@ -469,17 +819,21 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap', justifyContent: 'center' }}>
                         {colExams.length > 0 ? (
-                          <span className="cal-holiday-label cal-tag-amber">考试</span>
-                        ) : hasMakeup ? (
+                          <span className="cal-holiday-label cal-tag-amber tabular-nums">
+                            考 {colExams.length}
+                          </span>
+                        ) : null}
+                        {hasMakeup ? (
                           <span className="cal-holiday-label cal-tag-amber">加课</span>
                         ) : hasRest ? (
                           <span className="cal-holiday-label cal-tag-amber">调休</span>
-                        ) : colAnnivs.length > 0 ? (
+                        ) : null}
+                        {colAnnivs.length > 0 ? (
                           <span className="cal-holiday-label cal-tag-anniv">{colAnnivs[0].name}</span>
                         ) : null}
                         {colTodos.length > 0 ? (
                           <span className="cal-holiday-label cal-todo-badge tabular-nums">
-                            待办 {colTodos.length}
+                            待 {colTodos.length}
                           </span>
                         ) : null}
                       </div>
@@ -488,41 +842,43 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 })}
               </div>
 
-              {/* Dedicated non-overlapping Todo track above the period grid */}
-              {weekHasAnyTodo ? (
-                <div className="cal-todo-track-row" aria-label="本周待办轨道">
-                  <div className="cal-todo-track-label">待办</div>
+              {/* All-day strip: ONLY all-day todos (never timed todos or exams!) */}
+              {weekHasAnyAllDayTodo ? (
+                <div className="cal-todo-track-row" aria-label="本周全天待办">
+                  <div className="cal-todo-track-label">全天</div>
                   {weekDays.map((d) => {
                     const iso = toIsoDate(d);
-                    const colTodos = todosByDate.get(iso) ?? [];
+                    const colAllDayTodos = weekAllDayTodosByDate.get(iso) ?? [];
                     return (
                       <div
-                        key={`todo-track-${iso}`}
-                        className={`cal-todo-track-cell ${colTodos.length > 0 ? 'has-todos' : ''}`}
+                        key={`allday-${iso}`}
+                        className={`cal-todo-track-cell ${colAllDayTodos.length > 0 ? 'has-todos' : ''}`}
                       >
-                        {colTodos.map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            className={`cal-todo-chip ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''}`}
-                            data-calendar-todo-id={t.id}
-                            aria-label={`查看待办详情：${t.title}，${formatTodoTimeCompact(t)}${t.done ? '，已完成' : ''}`}
-                            title={`${t.title}（${formatTodoTimeCompact(t)}）${t.done ? ' · 已完成' : ''}`}
-                            onClick={(e) => handleOpenTodoDetail(t, e.currentTarget)}
-                          >
-                            <span className="cal-todo-chip-title">{t.title}</span>
-                            <span className="cal-todo-chip-time tabular-nums">
-                              {t.allDay ? '全天' : t.startTime}
-                            </span>
-                          </button>
-                        ))}
+                        {colAllDayTodos.map((t) => {
+                          const isHighlighted =
+                            highlightedTarget?.type === 'todo' && highlightedTarget.id === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              className={`cal-todo-chip is-allday ${t.done ? 'is-done' : ''} ${isHighlighted ? 'cal-jump-highlight' : ''}`}
+                              data-calendar-todo-id={t.id}
+                              aria-label={`查看全天待办详情：${t.title}${t.done ? '，已完成' : ''}`}
+                              title={`${t.title}（全天）${t.done ? ' · 已完成' : ''}`}
+                              onClick={(e) => handleOpenTodoDetail(t, e.currentTarget)}
+                            >
+                              <span className="cal-todo-chip-title">{t.title}</span>
+                              <span className="cal-todo-chip-time">全天</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     );
                   })}
                 </div>
               ) : null}
 
-              {/* Period grid */}
+              {/* Unified Period grid: courses + timed todos + exams with collision lanes */}
               <div
                 style={{
                   position: 'relative',
@@ -558,10 +914,11 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 {/* 7 day columns */}
                 {weekDays.map((d) => {
                   const iso = toIsoDate(d);
-                  const colCourses = weekCoursesByDate.get(iso) ?? [];
+                  const positioned = weekPositionedByDate.get(iso) ?? [];
                   return (
                     <div
                       key={iso}
+                      data-calendar-week-col={iso}
                       style={{
                         position: 'relative',
                         height: `calc(var(--cal-row-h) * ${periods.length})`,
@@ -582,34 +939,92 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                           }}
                         />
                       ))}
-                      {colCourses.map((c) => {
-                        const top = `calc((${c.startPeriod - 1}) * var(--cal-row-h) + 2px)`;
-                        const height = `calc((${c.endPeriod - c.startPeriod + 1}) * var(--cal-row-h) - 4px)`;
-                        const meta = COURSE_TYPE_META[c.type];
-                        const span = c.endPeriod - c.startPeriod + 1;
+                      {positioned.map(({ item, lane, laneCount }) => {
+                        const top = `calc((${item.start.toFixed(4)}) * var(--cal-row-h) + 2px)`;
+                        const height = `calc((${(item.end - item.start).toFixed(4)}) * var(--cal-row-h) - 4px)`;
+                        const left =
+                          laneCount === 1
+                            ? '3px'
+                            : `calc(${(lane / laneCount) * 100}% + 2px)`;
+                        const width =
+                          laneCount === 1
+                            ? 'calc(100% - 6px)'
+                            : `calc(${100 / laneCount}% - 4px)`;
+                        const span = item.end - item.start;
+
+                        if (item.kind === 'course') {
+                          const c = item.course;
+                          const meta = COURSE_TYPE_META[c.type];
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              data-week-event-kind="course"
+                              className={`calendar-week-block ${c.overrideAction ? 'cal-tag-amber' : meta.className}`}
+                              aria-label={`${c.name}，${c.location}，${c.teacher}，第 ${c.startPeriod}-${c.endPeriod} 节`}
+                              onClick={(e) => onOpenCourse(c, e.currentTarget)}
+                              style={{ position: 'absolute', left, width, top, height }}
+                            >
+                              <span className="calendar-week-block-title">
+                                {c.overrideAction ? `[${c.overrideAction === 'moved' ? '调' : '补'}] ` : ''}
+                                {c.name}
+                              </span>
+                              <span className="calendar-week-block-meta">{c.location}</span>
+                              {span >= 1.6 ? (
+                                <span className="calendar-week-block-meta">{c.teacher}</span>
+                              ) : null}
+                            </button>
+                          );
+                        }
+
+                        if (item.kind === 'exam') {
+                          const ex = item.exam;
+                          const isHighlighted =
+                            highlightedTarget?.type === 'exam' && highlightedTarget.id === ex.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              data-week-event-kind="exam"
+                              data-calendar-exam-id={ex.id}
+                              className={`calendar-week-block cal-week-exam-block ${item.ended ? 'is-past' : ''} ${isHighlighted ? 'cal-jump-highlight' : ''}`}
+                              aria-label={`查看考试详情：${ex.name}，${formatExamTimeRange(ex)}`}
+                              title={`考试：${ex.name}（${formatExamTimeRange(ex)}）${ex.location ? ` · ${ex.location}` : ''}`}
+                              onClick={(e) => handleOpenExamDetail(ex, e.currentTarget)}
+                              style={{ position: 'absolute', left, width, top, height }}
+                            >
+                              <span className="calendar-week-block-title">
+                                考·{ex.name}
+                              </span>
+                              <span className="calendar-week-block-meta tabular-nums">
+                                {formatExamTimeRange(ex)}
+                              </span>
+                              {span >= 1.5 && ex.location ? (
+                                <span className="calendar-week-block-meta">{ex.location}</span>
+                              ) : null}
+                            </button>
+                          );
+                        }
+
+                        const t = item.todo;
+                        const isHighlighted =
+                          highlightedTarget?.type === 'todo' && highlightedTarget.id === t.id;
                         return (
                           <button
-                            key={c.id}
+                            key={item.id}
                             type="button"
-                            className={`calendar-week-block ${c.overrideAction ? 'cal-tag-amber' : meta.className}`}
-                            aria-label={`${c.name}，${c.location}，${c.teacher}，第 ${c.startPeriod}-${c.endPeriod} 节`}
-                            onClick={(e) => onOpenCourse(c, e.currentTarget)}
-                            style={{
-                              position: 'absolute',
-                              left: 3,
-                              right: 3,
-                              top,
-                              height,
-                            }}
+                            data-week-event-kind="todo"
+                            data-calendar-todo-id={t.id}
+                            className={`calendar-week-block cal-week-todo-block ${t.done ? 'is-done' : ''} ${isHighlighted ? 'cal-jump-highlight' : ''}`}
+                            aria-label={`查看待办详情：${t.title}，${formatTodoTimeCompact(t)}${t.done ? '，已完成' : ''}`}
+                            title={`待办：${t.title}（${formatTodoTimeCompact(t)}）${t.done ? ' · 已完成' : ''}`}
+                            onClick={(e) => handleOpenTodoDetail(t, e.currentTarget)}
+                            style={{ position: 'absolute', left, width, top, height }}
                           >
-                            <span className="calendar-week-block-title">
-                              {c.overrideAction ? `[${c.overrideAction === 'moved' ? '调' : '补'}] ` : ''}
-                              {c.name}
+                            <span className="calendar-week-block-title">{t.title}</span>
+                            <span className="calendar-week-block-meta tabular-nums">
+                              {formatTodoTimeCompact(t)}
                             </span>
-                            <span className="calendar-week-block-meta">{c.location}</span>
-                            {span >= 2 ? (
-                              <span className="calendar-week-block-meta">{c.teacher}</span>
-                            ) : null}
                           </button>
                         );
                       })}
@@ -660,7 +1075,11 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 const hasRest = cellAdjusts.some((a) => a.kind === 'rest');
                 const hasMakeup = cellAdjusts.some((a) => a.kind === 'makeup');
                 const isHol = Boolean(cellLunar.holiday) || cellStatus.kind === 'vacation';
-                const isAmb = cellExams.length > 0 || hasMakeup || hasRest || cellCourses.some((c) => c.overrideAction === 'makeup');
+                const isAmb =
+                  cellExams.length > 0 ||
+                  hasMakeup ||
+                  hasRest ||
+                  cellCourses.some((c) => c.overrideAction === 'makeup');
                 const dayNumClass = isAmb
                   ? 'cal-date-amber'
                   : isHol
@@ -668,6 +1087,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     : cellCourses.length > 0
                       ? 'cal-date-normal'
                       : '';
+
+                const unifiedEvents = buildUnifiedEventsForDate(
+                  iso,
+                  cellCourses,
+                  cellTodos,
+                  cellExams,
+                  periods,
+                  nowMs
+                );
+                const MAX_VISIBLE = 4;
+                const visibleEvents = unifiedEvents.slice(0, MAX_VISIBLE);
+                const overflowCount = Math.max(0, unifiedEvents.length - MAX_VISIBLE);
+
                 return (
                   <div
                     key={iso}
@@ -728,67 +1160,86 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     {hasMakeup ? (
                       <span className="cal-holiday-label cal-tag-amber">加课</span>
                     ) : null}
-                    {cellExams.slice(0, 1).map((ex) => (
-                      <span key={ex.id} className="cal-holiday-label cal-tag-amber">
-                        考·{ex.name}
-                      </span>
-                    ))}
                     {cellAnnivs.slice(0, 1).map((ann) => (
                       <span key={ann.id} className="cal-holiday-label cal-tag-anniv">
                         {ann.name}
                       </span>
                     ))}
-                    {cellCourses.slice(0, 2).map((c) => (
-                      <span
-                        key={c.id}
-                        className={`calendar-month-tag ${c.overrideAction ? 'cal-tag-amber' : COURSE_TYPE_META[c.type].className}`}
-                        style={{
-                          width: '100%',
-                          padding: '2px 5px',
-                          borderRadius: 6,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {c.overrideAction === 'makeup' ? '补·' : ''}
-                        {c.name}
-                      </span>
-                    ))}
-                    {cellCourses.length > 2 ? (
-                      <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-                        +{cellCourses.length - 2} 门
-                      </span>
-                    ) : null}
-                    {cellTodos.slice(0, 2).map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        className={`calendar-month-tag cal-todo-chip ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''}`}
-                        data-calendar-todo-id={t.id}
-                        aria-label={`查看待办详情：${t.title}，${formatTodoTimeCompact(t)}${t.done ? '，已完成' : ''}`}
-                        title={`${t.title}（${formatTodoTimeCompact(t)}）${t.done ? ' · 已完成' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenTodoDetail(t, e.currentTarget);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.stopPropagation();
-                          }
-                        }}
-                      >
-                        <span className="cal-todo-chip-title">{t.title}</span>
-                        <span className="cal-todo-chip-time tabular-nums">
-                          {t.allDay ? '全天' : t.startTime}
+
+                    {visibleEvents.map((ev) => {
+                      if (ev.kind === 'exam') {
+                        const ex = ev.exam;
+                        return (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            className={`calendar-month-tag cal-month-exam-chip ${ev.ended ? 'is-past' : ''}`}
+                            data-calendar-exam-id={ex.id}
+                            aria-label={`查看考试详情：${ex.name}，${formatExamTimeRange(ex)}`}
+                            title={`考试：${ex.name}（${formatExamTimeRange(ex)}）`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenExamDetail(ex, e.currentTarget);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+                            }}
+                          >
+                            <span className="cal-todo-chip-title">考·{ex.name}</span>
+                            <span className="cal-todo-chip-time tabular-nums">{ex.startTime}</span>
+                          </button>
+                        );
+                      }
+                      if (ev.kind === 'todo') {
+                        const t = ev.todo;
+                        return (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            className={`calendar-month-tag cal-todo-chip ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''}`}
+                            data-calendar-todo-id={t.id}
+                            aria-label={`查看待办详情：${t.title}，${formatTodoTimeCompact(t)}${t.done ? '，已完成' : ''}`}
+                            title={`${t.title}（${formatTodoTimeCompact(t)}）${t.done ? ' · 已完成' : ''}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenTodoDetail(t, e.currentTarget);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+                            }}
+                          >
+                            <span className="cal-todo-chip-title">{t.title}</span>
+                            <span className="cal-todo-chip-time tabular-nums">
+                              {t.allDay ? '全天' : t.startTime}
+                            </span>
+                          </button>
+                        );
+                      }
+                      const c = ev.course;
+                      return (
+                        <span
+                          key={ev.id}
+                          className={`calendar-month-tag ${c.overrideAction ? 'cal-tag-amber' : COURSE_TYPE_META[c.type].className}`}
+                          style={{
+                            width: '100%',
+                            padding: '2px 5px',
+                            borderRadius: 6,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {c.overrideAction === 'makeup' ? '补·' : ''}
+                          {c.name}
                         </span>
-                      </button>
-                    ))}
-                    {cellTodos.length > 2 ? (
-                      <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--todo-ink)' }}>
-                        +{cellTodos.length - 2} 条待办
+                      );
+                    })}
+
+                    {overflowCount > 0 ? (
+                      <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                        +{overflowCount} 项
                       </span>
                     ) : null}
                   </div>
@@ -807,27 +1258,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           >
             <div className="section-head">
               <span className="section-title">当日日程</span>
-              <span className="section-meta tabular-nums">
+              <span className="section-meta tabular-nums" data-testid="calendar-day-stats">
                 {`${dayStatusBadge?.label ?? '未开学'} · 农历${dayLunar.fullLabel} · `}
-                {dayCourses.length} 门课程 · {dayTodos.length} 条待办
+                课程 {dayCourses.length} · 待办 {dayTodos.length} · 考试 {dayExams.length}
               </span>
             </div>
-            {(dayLunar.holiday || dayAdjusts.length > 0 || dayExams.length > 0 || dayAnniversaries.length > 0) ? (
+            {(dayLunar.holiday || dayAdjusts.length > 0 || dayAnniversaries.length > 0) ? (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '0 8px 10px' }}>
                 {dayLunar.holiday ? (
                   <span className="tag-pill cal-tag-holiday">{dayLunar.holiday}</span>
                 ) : null}
                 {dayAdjusts.map((adj) => (
-                  <span
-                    key={adj.id}
-                    className="tag-pill cal-tag-amber"
-                  >
+                  <span key={adj.id} className="tag-pill cal-tag-amber">
                     {adj.kind === 'rest' ? (adj.name && adj.name !== '调休' ? adj.name : '调休') : '加课'}
-                  </span>
-                ))}
-                {dayExams.map((ex) => (
-                  <span key={ex.id} className="tag-pill cal-tag-amber">
-                    考试 · {ex.name} ({ex.startTime})
                   </span>
                 ))}
                 {dayAnniversaries.map((ann) => (
@@ -837,112 +1280,149 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 ))}
               </div>
             ) : null}
+
+            {/* Unified chronological timeline */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {dayCourses.map((c) => {
-                const rng = formatPeriodRange(c.startPeriod, c.endPeriod, periods);
-                const meta = COURSE_TYPE_META[c.type];
+              {dayUnifiedEvents.map((ev) => {
+                if (ev.kind === 'course') {
+                  const c = ev.course;
+                  const rng = formatPeriodRange(c.startPeriod, c.endPeriod, periods);
+                  const meta = COURSE_TYPE_META[c.type];
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      data-day-event-kind="course"
+                      className={`prism-glass-panel-inner ${meta.className}`}
+                      onClick={(e) => onOpenCourse(c, e.currentTarget)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '14px 16px',
+                        border: '1px solid',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span>{c.name}</span>
+                          {c.overrideAction ? (
+                            <span
+                              className="tag-pill"
+                              style={{
+                                background: 'var(--amber-soft)',
+                                color: 'var(--amber-ink)',
+                                fontSize: 11,
+                                height: 20,
+                                padding: '0 6px',
+                              }}
+                            >
+                              {c.overrideAction === 'moved' ? '已调课' : '补课'}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2 }}>
+                          {c.location} · {c.teacher} · {meta.label}
+                        </div>
+                      </div>
+                      <div className="tabular-nums" style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div style={{ fontSize: 14, fontWeight: 700 }}>
+                          {rng.start}–{rng.end}
+                        </div>
+                        <div style={{ fontSize: 12, opacity: 0.82 }}>{rng.label}</div>
+                      </div>
+                    </button>
+                  );
+                }
+
+                if (ev.kind === 'exam') {
+                  const ex = ev.exam;
+                  const isHighlighted =
+                    highlightedTarget?.type === 'exam' && highlightedTarget.id === ex.id;
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      data-day-event-kind="exam"
+                      data-calendar-exam-id={ex.id}
+                      className={`prism-glass-panel-inner cal-exam-day-card ${ev.ended ? 'is-past' : ''} ${isHighlighted ? 'cal-jump-highlight' : ''}`}
+                      aria-label={`查看考试详情：${ex.name}，${formatExamTimeRange(ex)}`}
+                      onClick={(e) => handleOpenExamDetail(ex, e.currentTarget)}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="cal-todo-card-title" style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                          <span>{ex.name}</span>
+                          <span
+                            className={`tag-pill ${ev.ended ? 'exam-ended-pill' : 'cal-tag-amber'}`}
+                            style={{ height: 20, padding: '0 8px', fontSize: 11.5 }}
+                          >
+                            {ev.ended ? '已结束' : `考试 · ${normalizeExamType(ex.type)}`}
+                          </span>
+                          {ex.seatNumber ? (
+                            <span
+                              className="tag-pill tabular-nums"
+                              style={{ height: 20, padding: '0 7px', fontSize: 11, background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+                            >
+                              座号 {ex.seatNumber}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div style={{ fontSize: 13, opacity: 0.88, marginTop: 3 }}>
+                          {[ex.campus, ex.location].filter(Boolean).join(' · ') || '地点待定'}
+                          {ex.examMode ? ` · ${ex.examMode}` : ''}
+                          {ex.note ? ` · ${ex.note}` : ''}
+                        </div>
+                      </div>
+                      <div className="tabular-nums" style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div style={{ fontSize: 14, fontWeight: 700 }}>{formatExamTimeRange(ex)}</div>
+                        <div style={{ fontSize: 11.5, opacity: 0.82 }}>考试</div>
+                      </div>
+                    </button>
+                  );
+                }
+
+                const t = ev.todo;
+                const isHighlighted =
+                  highlightedTarget?.type === 'todo' && highlightedTarget.id === t.id;
                 return (
                   <button
-                    key={c.id}
+                    key={ev.id}
                     type="button"
-                    className={`prism-glass-panel-inner ${meta.className}`}
-                    onClick={(e) => onOpenCourse(c, e.currentTarget)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                      padding: '14px 16px',
-                      border: '1px solid',
-                      textAlign: 'left',
-                    }}
+                    data-day-event-kind="todo"
+                    data-calendar-todo-id={t.id}
+                    className={`prism-glass-panel-inner cal-todo-card ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''} ${isHighlighted ? 'cal-jump-highlight' : ''}`}
+                    aria-label={`查看待办详情：${t.title}，${formatTodoTimeCompact(t)}${t.done ? '，已完成' : ''}`}
+                    onClick={(e) => handleOpenTodoDetail(t, e.currentTarget)}
                   >
-                    <div>
-                      <div style={{ fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span>{c.name}</span>
-                        {c.overrideAction ? (
-                          <span
-                            className="tag-pill"
-                            style={{
-                              background: 'var(--amber-soft)',
-                              color: 'var(--amber-ink)',
-                              fontSize: 11,
-                              height: 20,
-                              padding: '0 6px',
-                            }}
-                          >
-                            {c.overrideAction === 'moved' ? '已调课' : '补课'}
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="cal-todo-card-title">{t.title}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, opacity: 0.88, marginTop: 3 }}>
+                        <span>分组：{t.group}</span>
+                        {t.done ? (
+                          <span>· 已完成{t.doneAt ? `（${t.doneAt}）` : ''}</span>
+                        ) : (
+                          <span>· 待完成</span>
+                        )}
+                        {t.note ? (
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 280 }}>
+                            · {t.note}
                           </span>
                         ) : null}
                       </div>
-                      <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2 }}>
-                        {c.location} · {c.teacher} · {meta.label}
-                      </div>
                     </div>
-                    <div className="tabular-nums" style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: 14, fontWeight: 700 }}>
-                        {rng.start}–{rng.end}
-                      </div>
-                      <div style={{ fontSize: 12, opacity: 0.82 }}>{rng.label}</div>
-                    </div>
+                    <span
+                      className={`tag-pill tabular-nums ${t.allDay ? 'cal-todo-pill-allday' : 'cal-todo-pill'}`}
+                      style={{ fontSize: 12, flexShrink: 0 }}
+                    >
+                      {formatTodoTimeCompact(t)}
+                    </span>
                   </button>
                 );
               })}
 
-              {dayTodos.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: dayCourses.length > 0 ? 6 : 0 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      paddingTop: dayCourses.length > 0 ? 8 : 0,
-                      borderTop: dayCourses.length > 0 ? '1px solid var(--divider)' : 'none',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      color: 'var(--todo-ink)',
-                    }}
-                  >
-                    <span className="cal-todo-dot" aria-hidden="true" />
-                    <span>待办事项（{dayTodos.length}）</span>
-                  </div>
-                  {dayTodos.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className={`prism-glass-panel-inner cal-todo-card ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''}`}
-                      data-calendar-todo-id={t.id}
-                      aria-label={`查看待办详情：${t.title}，${formatTodoTimeCompact(t)}${t.done ? '，已完成' : ''}`}
-                      onClick={(e) => handleOpenTodoDetail(t, e.currentTarget)}
-                    >
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div className="cal-todo-card-title">{t.title}</div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, opacity: 0.88, marginTop: 3 }}>
-                          <span>分组：{t.group}</span>
-                          {t.done ? (
-                            <span>· 已完成{t.doneAt ? `（${t.doneAt}）` : ''}</span>
-                          ) : (
-                            <span>· 待完成</span>
-                          )}
-                          {t.note ? (
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 280 }}>
-                              · {t.note}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                      <span
-                        className={`tag-pill tabular-nums ${t.allDay ? 'cal-todo-pill-allday' : 'cal-todo-pill'}`}
-                        style={{ fontSize: 12, flexShrink: 0 }}
-                      >
-                        {formatTodoTimeCompact(t)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
-              {dayCourses.length === 0 && dayTodos.length === 0 ? (
+              {dayUnifiedEvents.length === 0 ? (
                 <div style={{ padding: '28px 16px', textAlign: 'center', color: 'var(--ink-muted)' }}>
                   {dayInSemester ? '这一天暂无安排' : '所选日期不在本学期周次范围内，暂无课程安排'}
                 </div>
@@ -952,7 +1432,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Adjustments affecting current view (makes restoring cancelled sessions 1-click) */}
+      {/* Adjustments affecting current view */}
       {visibleOverrides.length > 0 ? (
         <section className="prism-glass-panel" aria-label="当前周期课程调整">
           <div className="section-head">
@@ -1066,6 +1546,22 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
         onDelete={(id) => {
           setSelectedTodoId(null);
           onDeleteTodo(id);
+        }}
+      />
+
+      <ExamDetailModal
+        exam={selectedExam}
+        anchorRect={examDetailAnchorRect}
+        sourceEl={examDetailSourceEl}
+        readOnly={false}
+        onClose={() => setSelectedExamId(null)}
+        onEdit={(exam, origin) => {
+          setSelectedExamId(null);
+          onEditExam(exam, origin);
+        }}
+        onDelete={(exam) => {
+          setSelectedExamId(null);
+          onDeleteExamConfirmed(exam);
         }}
       />
     </div>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import type {
+  CalendarJumpTarget,
   ConflictItem,
   CourseItem,
   Exam,
@@ -30,6 +31,7 @@ import {
   saveStoredExamTypes,
   saveStoredExams,
 } from './data/exams';
+import type { ExcelExamImportSummary } from './data/excelExams';
 import {
   DEFAULT_FALLBACK_GROUP,
   createTodoId,
@@ -75,7 +77,6 @@ import { AppShell } from './components/layout/AppShell';
 import { ToastSnackbar, type ToastMessage } from './components/layout/ToastSnackbar';
 import { PrismSplash } from './components/motion/PrismSplash';
 import { SakuraTrail } from './components/motion/SakuraTrail';
-import { launchDropletFlight } from './components/motion/DropletFlight';
 import { PAGE_SWITCH_TRANSITION } from './components/motion/springs';
 import { CourseDetailModal } from './components/modals/CourseDetailModal';
 import { CreateTodoModal, type TodoBatchDraft, type TodoDraft } from './components/modals/CreateTodoModal';
@@ -94,6 +95,7 @@ import { AdjustDaysModal } from './components/modals/AdjustDaysModal';
 import { TodayPage } from './pages/TodayPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { TodosPage } from './pages/TodosPage';
+import { ExamsPage } from './pages/ExamsPage';
 import { StatsPage } from './pages/StatsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -150,8 +152,13 @@ export const App: React.FC = () => {
         : null
   );
   const [examSaveFailed, setExamSaveFailed] = useState(false);
+  const [lastExamImportSummary, setLastExamImportSummary] = useState<ExcelExamImportSummary | null>(null);
+  const [examImportError, setExamImportError] = useState<string | null>(null);
   const examsRef = useRef<Exam[]>(initialExamLoad.exams);
+  const customExamTypesRef = useRef<string[]>(customExamTypes);
   const addExamBtnRef = useRef<HTMLButtonElement>(null);
+  const [calendarJumpTarget, setCalendarJumpTarget] = useState<CalendarJumpTarget | null>(null);
+  const jumpNonceRef = useRef(0);
   const [initialAdjustmentsLoad] = useState(() => loadStoredAdjustments());
   const [overrides, setOverrides] = useState<SessionOverride[]>(
     initialAdjustmentsLoad.overrides
@@ -169,11 +176,6 @@ export const App: React.FC = () => {
   const dismissedHolidaySigsRef = useRef<Set<string>>(new Set());
   const firedDateRef = useRef<string>(initialRemindersLoad.firedDate);
   const firedKeysRef = useRef<Set<string>>(new Set(initialRemindersLoad.firedKeys));
-
-  // Cross-region focus timer state (Rule 7 droplet flight target)
-  const focusTargetRef = useRef<HTMLDivElement>(null);
-  const [focusSecondsLeft, setFocusSecondsLeft] = useState<number | null>(null);
-  const [focusRunning, setFocusRunning] = useState(false);
 
   // In-place modal state (Rule 6)
   const [selectedCourse, setSelectedCourse] = useState<CourseItem | null>(null);
@@ -264,22 +266,6 @@ export const App: React.FC = () => {
       return () => mq.removeEventListener('change', apply);
     }
   }, [themePref]);
-
-  // Focus countdown timer
-  useEffect(() => {
-    if (!focusRunning || focusSecondsLeft === null) return;
-    const t = window.setInterval(() => {
-      setFocusSecondsLeft((prev) => {
-        if (prev === null || prev <= 1) {
-          setFocusRunning(false);
-          showToast('专注已完成');
-          return null;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(t);
-  }, [focusRunning, focusSecondsLeft, showToast]);
 
   const activeSemester = useMemo(
     () => semesters.find((s) => s.id === activeSemesterId) ?? semesters[0],
@@ -423,6 +409,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     examsRef.current = exams;
   }, [exams]);
+
+  useEffect(() => {
+    customExamTypesRef.current = customExamTypes;
+  }, [customExamTypes]);
 
   const retrySaveExams = useCallback(() => {
     const res = saveStoredExams(examsRef.current);
@@ -912,27 +902,37 @@ export const App: React.FC = () => {
     setExamModalOpen(true);
   };
 
-  const handleEditExam = (exam: Exam, el: HTMLElement) => {
+  const handleEditExam = (exam: Exam, el: HTMLElement | null) => {
     setEditingExam(exam);
-    setExamAnchorRect(el.getBoundingClientRect());
+    setExamAnchorRect(el ? el.getBoundingClientRect() : null);
     setExamSourceEl(el);
     setExamModalOpen(true);
   };
 
   const handleSubmitExam = (draft: ExamDraft) => {
     if (draft.id) {
-      const nextList = examsRef.current.map((item) =>
-        item.id === draft.id
-          ? {
-              ...item,
-              name: draft.name,
-              date: draft.date,
-              startTime: draft.startTime,
-              location: draft.location,
-              type: draft.type,
-            }
-          : item
-      );
+      const nextList = examsRef.current.map((item) => {
+        if (item.id !== draft.id) return item;
+        const updated: Exam = {
+          ...item,
+          name: draft.name,
+          date: draft.date,
+          startTime: draft.startTime,
+          location: draft.location,
+          type: draft.type,
+        };
+        if (draft.deadlineDate) updated.deadlineDate = draft.deadlineDate;
+        else delete updated.deadlineDate;
+        if (draft.deadlineTime) updated.deadlineTime = draft.deadlineTime;
+        else delete updated.deadlineTime;
+        if (draft.seatNumber) updated.seatNumber = draft.seatNumber;
+        else delete updated.seatNumber;
+        if (draft.campus) updated.campus = draft.campus;
+        else delete updated.campus;
+        if (draft.note) updated.note = draft.note;
+        else delete updated.note;
+        return updated;
+      });
       persistExams(nextList, `已更新「${draft.name}」`);
     } else {
       const next: Exam = {
@@ -942,12 +942,67 @@ export const App: React.FC = () => {
         startTime: draft.startTime,
         location: draft.location,
         type: draft.type,
+        ...(draft.deadlineDate ? { deadlineDate: draft.deadlineDate } : {}),
+        ...(draft.deadlineTime ? { deadlineTime: draft.deadlineTime } : {}),
+        ...(draft.seatNumber ? { seatNumber: draft.seatNumber } : {}),
+        ...(draft.campus ? { campus: draft.campus } : {}),
+        ...(draft.note ? { note: draft.note } : {}),
       };
       persistExams([...examsRef.current, next], `已添加「${draft.name}」`);
     }
     setExamModalOpen(false);
     setEditingExam(null);
   };
+
+  const handleExcelExamsImported = useCallback(
+    (summary: ExcelExamImportSummary) => {
+      setExamImportError(null);
+      setLastExamImportSummary(summary);
+
+      if (summary.newCustomTypes.length > 0) {
+        const seen = new Set<string>([...BUILT_IN_EXAM_TYPES, ...customExamTypesRef.current]);
+        const mergedTypes = [...customExamTypesRef.current];
+        for (const t of summary.newCustomTypes) {
+          if (!seen.has(t)) {
+            seen.add(t);
+            mergedTypes.push(t);
+          }
+        }
+        customExamTypesRef.current = mergedTypes;
+        setCustomExamTypes(mergedTypes);
+        saveStoredExamTypes(mergedTypes);
+      }
+
+      const summaryText = `新增 ${summary.added.length} 条 / 跳过 ${summary.skipped} 条 / 无效 ${summary.invalid} 条`;
+      if (summary.added.length > 0) {
+        const nextList = [...examsRef.current, ...summary.added];
+        persistExams(nextList, `Excel 导入完成：${summaryText}`);
+      } else {
+        showToast(`Excel 导入完成：${summaryText}`);
+      }
+    },
+    [persistExams, showToast]
+  );
+
+  const handleExcelImportError = useCallback(
+    (message: string) => {
+      setExamImportError(message);
+      showToast(message);
+    },
+    [showToast]
+  );
+
+  const handleGoToCalendarItem = useCallback(
+    (target: { type: 'todo' | 'exam'; id: string; date: string }) => {
+      jumpNonceRef.current += 1;
+      setCalendarJumpTarget({
+        ...target,
+        nonce: jumpNonceRef.current,
+      });
+      setActiveTab('calendar');
+    },
+    []
+  );
 
   const handleRequestDeleteExam = (exam: Exam, el: HTMLElement) => {
     setDeleteExamAnchorRect(el.getBoundingClientRect());
@@ -1216,14 +1271,6 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleStartFocus = (triggerEl: HTMLElement) => {
-    launchDropletFlight(triggerEl, focusTargetRef.current, () => {
-      setFocusSecondsLeft(25 * 60);
-      setFocusRunning(true);
-      showToast('已开启 25 分钟专注');
-    });
-  };
-
   const handleCycleTheme = () => {
     setThemePref((prev) => (prev === 'system' ? 'light' : prev === 'light' ? 'dark' : 'system'));
   };
@@ -1307,14 +1354,6 @@ export const App: React.FC = () => {
         onSelectTab={setActiveTab}
         themePreference={themePref}
         onCycleTheme={handleCycleTheme}
-        focusSecondsLeft={focusSecondsLeft}
-        focusRunning={focusRunning}
-        onToggleFocusRunning={() => setFocusRunning((r) => !r)}
-        onStopFocus={() => {
-          setFocusRunning(false);
-          setFocusSecondsLeft(null);
-        }}
-        focusTargetRef={focusTargetRef}
         onOpenNewTodo={handleOpenNewTodo}
         topNotice={timetableNotice}
         onDismissTopNotice={() => setTimetableNotice(null)}
@@ -1355,15 +1394,12 @@ export const App: React.FC = () => {
                 dataSource={dataSource}
                 onOpenCourse={handleOpenCourse}
                 onToggleTodo={handleToggleTodo}
-                onEditTodo={handleOpenEditTodo}
-                onDeleteTodo={handleDeleteTodo}
-                onStartFocus={handleStartFocus}
                 onOpenNewTodo={handleOpenNewTodo}
                 onNavigateTodos={() => setActiveTab('todos')}
+                onNavigateExams={() => setActiveTab('exams')}
                 onNavigateSettings={() => setActiveTab('settings')}
+                onGoToCalendarItem={handleGoToCalendarItem}
                 onAddExam={handleAddExam}
-                onEditExam={handleEditExam}
-                onRequestDeleteExam={handleRequestDeleteExam}
                 onPdfParsed={handlePdfParsed}
               />
             ) : activeTab === 'calendar' ? (
@@ -1377,12 +1413,16 @@ export const App: React.FC = () => {
                 holidayOverrides={calendarExtras.holidayOverrides}
                 anniversaries={calendarExtras.anniversaries}
                 dataSource={dataSource}
+                jumpTarget={calendarJumpTarget}
+                onJumpHandled={() => setCalendarJumpTarget(null)}
                 onDeleteOverride={handleDeleteOverride}
                 todos={todos}
                 periods={periods}
                 onOpenCourse={handleOpenCourse}
                 onEditTodo={handleOpenEditTodo}
                 onDeleteTodo={handleDeleteTodo}
+                onEditExam={handleEditExam}
+                onDeleteExamConfirmed={handleConfirmDeleteExam}
                 onPdfParsed={handlePdfParsed}
                 onNavigateSettings={() => setActiveTab('settings')}
               />
@@ -1399,6 +1439,25 @@ export const App: React.FC = () => {
                 onAddGroup={handleAddGroup}
                 onRenameGroup={handleRenameGroup}
                 onDeleteGroup={handleDeleteGroup}
+              />
+            ) : activeTab === 'exams' ? (
+              <ExamsPage
+                exams={exams}
+                customExamTypes={customExamTypes}
+                storageNotice={examStorageNotice}
+                onDismissNotice={() => setExamStorageNotice(null)}
+                saveFailed={examSaveFailed}
+                onRetrySave={retrySaveExams}
+                lastImportSummary={lastExamImportSummary}
+                importError={examImportError}
+                onDismissImportSummary={() => setLastExamImportSummary(null)}
+                onDismissImportError={() => setExamImportError(null)}
+                onImportComplete={handleExcelExamsImported}
+                onImportError={handleExcelImportError}
+                onAddExam={handleAddExam}
+                onEditExam={handleEditExam}
+                onRequestDeleteExam={handleRequestDeleteExam}
+                onDeleteExamConfirmed={handleConfirmDeleteExam}
               />
             ) : activeTab === 'stats' ? (
               <StatsPage

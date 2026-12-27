@@ -7,16 +7,20 @@ interface TodoDetailModalProps {
   todo: TodoItem | null;
   anchorRect: DOMRect | null;
   sourceEl: HTMLElement | null;
+  readOnly?: boolean;
   onClose: () => void;
+  onGoToCalendar?: (todo: TodoItem) => void;
   onEdit?: (todo: TodoItem, sourceEl: HTMLElement | null) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
 }
 
 export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
   todo,
   anchorRect,
   sourceEl,
+  readOnly = false,
   onClose,
+  onGoToCalendar,
   onEdit,
   onDelete,
 }) => {
@@ -40,7 +44,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
       onClose={handleClose}
     >
       {todo ? (
-        confirmingDelete ? (
+        confirmingDelete && !readOnly && onDelete ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="form-error-banner" role="alert" style={{ alignItems: 'flex-start' }}>
               <AlertTriangle
@@ -178,36 +182,62 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
               </span>
             </div>
 
-            <div className="modal-actions" style={{ marginTop: 4, justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn-danger"
-                onClick={() => setConfirmingDelete(true)}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-                <span>删除待办</span>
-              </button>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {onEdit ? (
+            {readOnly ? (
+              <div className="modal-actions" style={{ marginTop: 4 }}>
+                <button type="button" className="btn-glass" onClick={handleClose}>
+                  <span>关闭</span>
+                </button>
+                {onGoToCalendar ? (
                   <button
                     type="button"
                     className="btn-primary"
                     onClick={() => {
                       const target = todo;
-                      const origin = sourceEl;
-                      setConfirmingDelete(false);
-                      onEdit(target, origin);
+                      handleClose();
+                      onGoToCalendar(target);
                     }}
                   >
-                    <Edit3 size={14} aria-hidden="true" />
-                    <span>编辑待办</span>
+                    <CalendarDays size={14} aria-hidden="true" />
+                    <span>前往日历修改</span>
                   </button>
                 ) : null}
-                <button type="button" className="btn-glass" onClick={handleClose}>
-                  <span>关闭</span>
-                </button>
               </div>
-            </div>
+            ) : (
+              <div className="modal-actions" style={{ marginTop: 4, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                {onDelete ? (
+                  <button
+                    type="button"
+                    className="btn-danger"
+                    onClick={() => setConfirmingDelete(true)}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    <span>删除待办</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {onEdit ? (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => {
+                        const target = todo;
+                        const origin = sourceEl;
+                        setConfirmingDelete(false);
+                        onEdit(target, origin);
+                      }}
+                    >
+                      <Edit3 size={14} aria-hidden="true" />
+                      <span>编辑待办</span>
+                    </button>
+                  ) : null}
+                  <button type="button" className="btn-glass" onClick={handleClose}>
+                    <span>关闭</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )
       ) : null}

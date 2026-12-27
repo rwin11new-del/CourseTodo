@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Clock, MapPin, Play, Check, Plus, Sparkles, RotateCcw, CalendarDays, FileText } from '../components/icons';
+import { Clock, MapPin, Check, Plus, Sparkles, RotateCcw, CalendarDays, FileText } from '../components/icons';
 import type { CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
 import type { ParseTimetableResult } from '../data/pdfImport';
 import { PdfImportButton } from '../components/import/PdfImportControl';
@@ -30,6 +30,7 @@ import {
 import { AnniversariesSection } from '../components/today/AnniversariesSection';
 import { UpcomingHolidaysSection } from '../components/today/UpcomingHolidaysSection';
 import { TodoDetailModal } from '../components/modals/TodoDetailModal';
+import { ExamDetailModal } from '../components/modals/ExamDetailModal';
 import {
   formatOverrideActionLabel,
   getEffectiveCoursesForDate,
@@ -37,7 +38,6 @@ import {
 } from '../data/adjustments';
 import { MeniscusCup } from '../components/motion/MeniscusCup';
 import { OdometerNumber } from '../components/motion/OdometerNumber';
-import { RhythmDial } from '../components/motion/RhythmDial';
 import { burstEmeraldSparkles } from '../components/motion/SparkleBurst';
 import { SPRING_SNAPPY } from '../components/motion/springs';
 import { ExamsSection } from '../components/today/ExamsSection';
@@ -65,15 +65,12 @@ interface TodayPageProps {
   dataSource: 'empty' | 'imported';
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
   onToggleTodo: (id: string) => void;
-  onEditTodo: (todo: TodoItem, el: HTMLElement | null) => void;
-  onDeleteTodo: (id: string) => void;
-  onStartFocus: (triggerEl: HTMLElement) => void;
   onOpenNewTodo: (triggerEl: HTMLElement) => void;
   onNavigateTodos: () => void;
+  onNavigateExams: () => void;
   onNavigateSettings: () => void;
+  onGoToCalendarItem: (target: { type: 'todo' | 'exam'; id: string; date: string }) => void;
   onAddExam: (triggerEl: HTMLElement) => void;
-  onEditExam: (exam: Exam, triggerEl: HTMLElement) => void;
-  onRequestDeleteExam: (exam: Exam, triggerEl: HTMLElement) => void;
   onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
 }
 
@@ -100,29 +97,39 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   dataSource,
   onOpenCourse,
   onToggleTodo,
-  onEditTodo,
-  onDeleteTodo,
-  onStartFocus,
   onOpenNewTodo,
   onNavigateTodos,
+  onNavigateExams,
   onNavigateSettings,
+  onGoToCalendarItem,
   onAddExam,
-  onEditExam,
-  onRequestDeleteExam,
   onPdfParsed,
 }) => {
   const [selectedTodoId, setSelectedTodoId] = useState<string | null>(null);
   const [todoDetailAnchorRect, setTodoDetailAnchorRect] = useState<DOMRect | null>(null);
   const [todoDetailSourceEl, setTodoDetailSourceEl] = useState<HTMLElement | null>(null);
 
+  const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
+  const [examDetailAnchorRect, setExamDetailAnchorRect] = useState<DOMRect | null>(null);
+  const [examDetailSourceEl, setExamDetailSourceEl] = useState<HTMLElement | null>(null);
+
   const selectedTodo = selectedTodoId
     ? todos.find((t) => t.id === selectedTodoId) ?? null
+    : null;
+  const selectedExam = selectedExamId
+    ? exams.find((e) => e.id === selectedExamId) ?? null
     : null;
 
   const handleOpenTodoDetail = (todo: TodoItem, el: HTMLElement) => {
     setTodoDetailAnchorRect(el.getBoundingClientRect());
     setTodoDetailSourceEl(el);
     setSelectedTodoId(todo.id);
+  };
+
+  const handleOpenExamDetail = (exam: Exam, el: HTMLElement) => {
+    setExamDetailAnchorRect(el.getBoundingClientRect());
+    setExamDetailSourceEl(el);
+    setSelectedExamId(exam.id);
   };
 
   const now = new Date();
@@ -388,14 +395,6 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                 <>
                   <button
                     type="button"
-                    className="btn-primary pressable"
-                    onClick={(e) => onStartFocus(e.currentTarget)}
-                  >
-                    <Play size={14} strokeWidth={2.2} />
-                    <span>开启 25 分钟专注</span>
-                  </button>
-                  <button
-                    type="button"
                     className="btn-glass pressable"
                     onClick={(e) => onOpenAdjustDays(e.currentTarget)}
                   >
@@ -405,10 +404,10 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                   {nextCourse ? (
                     <button
                       type="button"
-                      className="btn-glass pressable"
+                      className="btn-primary pressable"
                       onClick={(e) => onOpenCourse(nextCourse, e.currentTarget)}
                     >
-                      查看课程
+                      <span>查看课程</span>
                     </button>
                   ) : null}
                 </>
@@ -440,7 +439,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         </div>
       </section>
 
-      {/* Exams overview & countdown */}
+      {/* Exams overview & countdown (read-only on Home) */}
       <ExamsSection
         exams={exams}
         addExamBtnRef={addExamBtnRef}
@@ -449,8 +448,8 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         saveFailed={examSaveFailed}
         onRetrySave={onRetrySaveExams}
         onAddExam={onAddExam}
-        onEditExam={onEditExam}
-        onRequestDeleteExam={onRequestDeleteExam}
+        onViewExam={handleOpenExamDetail}
+        onNavigateExams={onNavigateExams}
       />
 
       {/* Anniversaries elapsed / countdown */}
@@ -656,7 +655,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
           ) : null}
         </section>
 
-        {/* Right: Today Todos + 24h Rhythm Dial */}
+        {/* Right: Today Todos */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <section className="prism-glass-panel">
             <div className="section-head">
@@ -732,8 +731,6 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               </button>
             </div>
           </section>
-
-          <RhythmDial todayCourses={displayedCourses} periods={periods} />
         </div>
       </div>
 
@@ -741,14 +738,21 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         todo={selectedTodo}
         anchorRect={todoDetailAnchorRect}
         sourceEl={todoDetailSourceEl}
+        readOnly
         onClose={() => setSelectedTodoId(null)}
-        onEdit={(todo, origin) => {
-          setSelectedTodoId(null);
-          onEditTodo(todo, origin);
+        onGoToCalendar={(todo) => {
+          onGoToCalendarItem({ type: 'todo', id: todo.id, date: todo.date });
         }}
-        onDelete={(id) => {
-          setSelectedTodoId(null);
-          onDeleteTodo(id);
+      />
+
+      <ExamDetailModal
+        exam={selectedExam}
+        anchorRect={examDetailAnchorRect}
+        sourceEl={examDetailSourceEl}
+        readOnly
+        onClose={() => setSelectedExamId(null)}
+        onGoToCalendar={(exam) => {
+          onGoToCalendarItem({ type: 'exam', id: exam.id, date: exam.date });
         }}
       />
     </div>
