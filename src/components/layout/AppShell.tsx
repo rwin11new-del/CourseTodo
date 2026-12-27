@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   Calendar,
@@ -18,7 +18,6 @@ import {
 } from '../icons';
 import { GlassSelect } from '../ui/GlassSelect';
 import type { NavTab, SemesterOption, ThemePreference } from '../../data/types';
-import { SPRING_SNAPPY } from '../motion/springs';
 
 import type { LucideIcon } from 'lucide-react';
 
@@ -68,6 +67,13 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const sidebarTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const prefersReduced = useReducedMotion();
+  const navLensTransition = prefersReduced
+    ? { duration: 0 }
+    : { type: 'spring' as const, stiffness: 420, damping: 30, mass: 0.72 };
+  const navIconTransition = prefersReduced
+    ? { duration: 0 }
+    : { type: 'spring' as const, stiffness: 460, damping: 24, mass: 0.6 };
   const activeTitle = NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? '今天';
   const activeNavIdx = Math.max(
     0,
@@ -147,10 +153,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <motion.span
                     layoutId="sidebar-active-pill"
                     className="nav-active-pill"
-                    transition={SPRING_SNAPPY}
+                    transition={navLensTransition}
                   />
                 )}
-                <Icon size={18} strokeWidth={active ? 2.1 : 1.75} />
+                <motion.span
+                  className="nav-item-icon"
+                  animate={{ scale: active && !prefersReduced ? 1.08 : 1 }}
+                  transition={navIconTransition}
+                >
+                  <Icon size={18} strokeWidth={active ? 2.15 : 1.75} />
+                </motion.span>
                 <span className="nav-label">{item.label}</span>
               </button>
             );
@@ -264,7 +276,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* Responsive compact bottom bar for narrow windows */}
+      {/* Responsive floating liquid glass bottom bar for narrow windows */}
       <nav className="mobile-tab-bar" aria-label="底部导航">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -277,8 +289,22 @@ export const AppShell: React.FC<AppShellProps> = ({
               className={`mobile-tab-btn ${active ? 'is-active' : ''}`}
               onClick={() => onSelectTab(item.id)}
             >
-              <Icon size={18} strokeWidth={active ? 2.1 : 1.75} />
-              <span>{item.label}</span>
+              {active && (
+                <motion.span
+                  layoutId="mobile-active-pill"
+                  className="mobile-active-pill"
+                  aria-hidden="true"
+                  transition={navLensTransition}
+                />
+              )}
+              <motion.span
+                className="nav-item-icon"
+                animate={{ scale: active && !prefersReduced ? 1.08 : 1 }}
+                transition={navIconTransition}
+              >
+                <Icon size={18} strokeWidth={active ? 2.15 : 1.75} />
+              </motion.span>
+              <span className="mobile-tab-label">{item.label}</span>
             </button>
           );
         })}

@@ -8,7 +8,7 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui） |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成主人验收 UI 修订：iOS 27 透明液态玻璃滑块/开关、浮动玻璃底栏与 `layoutId` 滑动透镜指示器（桌面侧栏 + 移动底栏 + 图标弹性放大 1.08 + `prefers-reduced-motion` 兼容）、去粗蓝描边改柔和焦点环，保留 `mockCourses` 等原样文案。`npm run build`、`git diff --check`、Playwright 6 张截图与真实 PNG 像素对比度均 ≥5.07:1（0 控制台/页面错误）。 |
 | 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
@@ -27,6 +27,8 @@
 - 阶段 6 打包：Rust 工具链（rustc/cargo 1.101.0，`C:\Users\Qwaoyin\.cargo\bin\`）、MSVC、WebView2 159、Inno Setup 6（`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`）均已就绪；Inno Setup 6 脚本与构建脚本已完成（`installer/course-todo.iss`、`installer/build.ps1`，支持 `DisableDirPage=no` 自选路径、WebView2/VC++ 注册表检测与随包/官方下载静默安装、失败中止、快捷方式/卸载/x64；验证编译在线版 4.69MB 与离线版通过，脚本无发布）。**主人指令：打包与上传前必须先给主人预览验收——阶段三+四合并到本地 main 后先启动最新累计可交互预览与关键截图交主人验收；验收通过前不执行最终 Inno Setup 打包、不推送/上传剩余提交与安装包到 GitHub；验收通过后立即执行 Tauri 构建（installer/build.ps1）、Inno Setup 打包并推送/上传交付。**
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 ## 刚干完什么
+
+- 2026-12-27 前端（phase34-ui，主人验收 UI 修订）：① 分段滑块（`SegmentedDroplet`）与开关（`.glass-switch`）升级为 iOS 27 透明液态玻璃胶囊风格，去除硬蓝描边；② 桌面侧栏（`.nav-active-pill`）与 390px 移动浮动液态玻璃底栏（新增 `layoutId="mobile-active-pill"` 共享布局滑动透镜）统一液态玻璃指示器，增加弹簧拉伸/回弹与选中图标 `scale(1.08)` 反馈，接入 `useReducedMotion()` 兼容减少动态效果；③ 全局 `:focus-visible` 改为柔和细光晕环，键盘焦点清晰且消除选中态粗蓝外框；④ 按主人最新撤销指令，首页与设置页 `dataSource` 标签（`已接入 mockCourses` / `src/domain/mock.ts`）保持原样。已通过 `npm run build`、`git diff --check`、Playwright 实测（0 控制台/页面错误）与 6 张浅/深/390px 截图核对；实测 PNG 像素对比度：浅色侧栏 7.44:1、浅色主题滑块 7.36:1、浅色底栏 7.44:1、深色侧栏 6.77:1、深色主题滑块 5.07:1、深色底栏 6.41:1。
 
 - 2026-12-27 前端（phase34-ui，修复盲审阻断与冒烟问题）：① 新增 `src/data/native.ts`（无新增依赖），通过 `window.__TAURI_INTERNALS__?.invoke` 封装 `isTauriRuntime`、`syncAutostartNative`（`set_autostart`）、`syncTrayResidentNative`（`set_tray_resident`）与 `sendDesktopNotification`（`send_desktop_notification`，非 Tauri 回落 `Notification` API），全部 try/catch 安全降级；② `src/App.tsx` 启动与设置变更时同步托盘/自启到原生，提醒触发统一走 `sendDesktopNotification` 消除重复 `new Notification`；③ `src/App.tsx` 提醒检查纳入 `todo.allDay`（按本地 09:00 应用 `todoLeadMinutes` 并保持同项同日去重）；④ `src/pages/SettingsPage.tsx` 说明文字更新为「桌面端原生生效（托盘常驻/开机自启）」及全天 09:00 提示。已通过 `npm run build`、`git diff --check`、Playwright 专项 10/10（0 控制台/页面错误）；未改 `src/domain` 与 `src-tauri`。
 
