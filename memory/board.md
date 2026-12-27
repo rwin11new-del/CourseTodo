@@ -8,7 +8,7 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成三项追加与顶栏/设置收口：今天页「纪念日」计时卡片、短假「第 N 周 · 假期名」（`getStatusDisplay` 共用）、待办批量模式（普通/批量滑块、单双周与星期多选、实时预览、冲突弹窗 `仍要创建（N 条）`、编辑隐藏批量）、移除顶栏标题/学期下拉与日历导入按钮并在设置页统一学期切换/编辑/持久化。`npm run build`、`git diff --check`、Playwright 13/13 通过（0 控制台/页面错误，5 张截图）。未改 `src-tauri` 与 `src/domain`。 |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成全局液态玻璃时间选择器与下拉圆角复核：新增 `GlassTimePicker`（两列 00–23 / 00–59 圆形透明液态玻璃选项，零方形黑框，选中项居中滚动），替换 `CreateTodoModal` 与 `SettingsPage` 全部 5 处原生 `input[type="time"]`（全局清零），复核 `GlassSelect`（999px 胶囊）与 `GlassDatePicker`（34×34 圆形）。`npm run build`、`git diff --check`、Playwright 9/9 通过（0 控制台/页面错误，4 张截图）。未改 `src-tauri` 与 `src/domain`。 |
 | 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
@@ -28,6 +28,8 @@
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 - **主人界面修订已完成并合并本地 main（`64ab41f`，尚未推送，待主人再次验收）**：透明液态玻璃分段滑块/开关、桌面侧栏与 390px 移动底栏浮动玻璃导航胶囊 + 滑动透镜指示器动画（拉伸/回弹、可打断、减少动态效果降级）、柔和焦点环；首页 mockCourses 标签按主人撤销保持原样。预览 `http://127.0.0.1:4310/` 与截图 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\` 已更新，快速冒烟通过（真实 PDF 导入 20 门、深浅/移动/滑块/开关正常，0 控制台错误）；验收通过后再最终打包与推送。
 ## 刚干完什么
+
+- 2026-12-27 前端（phase34-ui，全局自定义液态玻璃时间选择器）：① 新增 `src/components/ui/GlassTimePicker.tsx`（portal + 视口 clamp + 两列 00–23/00–59 圆形 `34×34` `50%` 透明液态玻璃按钮 + 柔和边缘高光与阴影 + 选中项居中滚动 + 方向键/Home/End/Tab/Escape/外点关闭）；② 替换 `CreateTodoModal.tsx`（普通/批量起止时间）与 `SettingsPage.tsx`（假期可选开始时间 + 12 节作息 24 个时间框）全部 5 处原生 `input[type="time"]`，全局搜索确认 0 残留；③ 复核 `GlassSelect` 胶囊项（`999px`）与 `GlassDatePicker` 圆形日格（`999px`、`34×34`）及 `.glass-dp-link`（`999px`）均无方形黑框。已通过 `npm run build`、`git diff --check`、Playwright 9/9（0 控制台/页面错误，4 张截图复核）；未改 `src-tauri` 与 `src/domain`。
 
 - 2026-12-27 前端（phase34-ui，三项追加与顶栏/设置收口）：① 今天页新增「纪念日」卡片（`AnniversariesSection.tsx`），每 60s 刷新展示已过/还剩/就是今天，空态提示与跳转设置按钮，与设置/日历共用 `calendarExtras.anniversaries`；② `calendarExtras.ts` 新增 `getStatusDisplay`，今天页与日历页共用：教学周内遇法定节日或调休 rest day 显示「第 N 周 · 假期名」（如「第 13 周 · 国庆节」），寒暑假显示假期名；③ `CreateTodoModal.tsx` 新增普通/批量滑块（编辑态隐藏）、起止日期/单双周/星期多选/全天或时段/实时「将生成 N 条待办」预览与上限校验（≤1000），`generateBatchTodoDates` 按开始日所在自然周为第 1 周交替单双周，`ConflictDialog` 支持 `仍要创建（N 条）` 并保留草稿；④ 移除顶栏 `h1.page-title` 与学期下拉、移除日历页「导入课表 PDF」按钮，全部学期切换/编辑（名称、首周周一、总周数）与课表导入统一到设置页并持久化至 `course-todo.timetable.v1`。已通过 `npm run build`、`git diff --check`、Playwright 13/13（含 2026-01-01~2027-01-01 双周周三 13:00-15:00 生成 26 条与冲突弹窗、`第 13 周 · 国庆节`、0 控制台/页面错误，5 张截图）；未改 `src-tauri` 与 `src/domain`。
 

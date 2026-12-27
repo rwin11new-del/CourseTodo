@@ -3,6 +3,7 @@ import { InPlaceModal } from '../motion/InPlaceModal';
 import { SegmentedDroplet } from '../motion/SegmentedDroplet';
 import { GlassSelect } from '../ui/GlassSelect';
 import { GlassDatePicker } from '../ui/GlassDatePicker';
+import { GlassTimePicker } from '../ui/GlassTimePicker';
 import { WEEKDAY_SHORT, toIsoDate } from '../../data/schedule';
 import {
   type BatchWeekParity,
@@ -412,30 +413,28 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
 
         {!allDay ? (
           <div className="form-row-2">
-            <label className="form-field">
+            <div className="form-field">
               <span className="form-label">开始时间</span>
-              <input
-                type="time"
-                className="form-input tabular-nums"
+              <GlassTimePicker
+                ariaLabel="开始时间"
                 value={startTime}
-                onChange={(e) => {
-                  setStartTime(e.target.value);
+                onChange={(v) => {
+                  setStartTime(v);
                   if (error) setError('');
                 }}
               />
-            </label>
-            <label className="form-field">
+            </div>
+            <div className="form-field">
               <span className="form-label">结束时间</span>
-              <input
-                type="time"
-                className="form-input tabular-nums"
+              <GlassTimePicker
+                ariaLabel="结束时间"
                 value={endTime}
-                onChange={(e) => {
-                  setEndTime(e.target.value);
+                onChange={(v) => {
+                  setEndTime(v);
                   if (error) setError('');
                 }}
               />
-            </label>
+            </div>
           </div>
         ) : null}
 
