@@ -78,6 +78,26 @@ select:focus-visible {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* Crisp contrast for native time/date picker indicator icons in BOTH themes */
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: var(--picker-indicator-filter);
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 2px;
+  transition: filter 160ms ease, background-color 160ms ease;
+}
+input[type="time"]::-webkit-calendar-picker-indicator:hover,
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  filter: var(--picker-indicator-filter-hover);
+  background-color: var(--popover-item-hover);
+}
+input[type="time"]::-webkit-calendar-picker-indicator:focus-visible,
+input[type="date"]::-webkit-calendar-picker-indicator:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 button {
   cursor: pointer;
   border: none;
@@ -341,24 +361,183 @@ button:focus-visible,
   width: 100%;
 }
 
-/* === Shared Controls === */
+/* === Shared Transparent Liquid Glass Controls & Optical Alignment === */
+.btn-primary,
+.btn-glass,
+.btn-icon,
+.btn-danger,
+.glass-select-trigger,
+.glass-date-trigger {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+}
+
+/* Smooth edge-flowing marquee beam + hover highlight (defined in motion.css) */
+.btn-primary::before,
+.btn-glass::before,
+.btn-icon::before,
+.btn-danger::before,
+.glass-select-trigger::before,
+.glass-date-trigger::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--beam-angle, 0deg),
+    transparent 0deg,
+    transparent 215deg,
+    var(--beam-glass-b) 275deg,
+    var(--beam-glass-a) 325deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 420ms cubic-bezier(0.25, 0.85, 0.35, 1);
+  will-change: opacity;
+}
+
+.btn-primary::before {
+  background: conic-gradient(
+    from var(--beam-angle, 0deg),
+    transparent 0deg,
+    transparent 190deg,
+    var(--beam-primary-b) 265deg,
+    var(--beam-primary-a) 325deg,
+    transparent 360deg
+  );
+}
+
+.btn-primary::after,
+.btn-glass::after,
+.btn-icon::after,
+.btn-danger::after,
+.glass-select-trigger::after,
+.glass-date-trigger::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    110% 90% at 50% 0%,
+    var(--hover-specular) 0%,
+    transparent 65%
+  );
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 380ms cubic-bezier(0.25, 0.85, 0.35, 1);
+  will-change: opacity;
+}
+
+.btn-primary > *,
+.btn-glass > *,
+.btn-icon > *,
+.btn-danger > *,
+.glass-select-trigger > *,
+.glass-date-trigger > * {
+  position: relative;
+  z-index: 1;
+}
+
+.btn-primary:hover::before,
+.btn-primary:focus-visible::before,
+.btn-glass:hover::before,
+.btn-glass:focus-visible::before,
+.btn-icon:hover::before,
+.btn-icon:focus-visible::before,
+.btn-danger:hover::before,
+.btn-danger:focus-visible::before,
+.glass-select-trigger:hover::before,
+.glass-select-trigger:focus-visible::before,
+.glass-select-trigger.is-open::before,
+.glass-date-trigger:hover::before,
+.glass-date-trigger:focus-visible::before,
+.glass-date-trigger.is-open::before {
+  opacity: 0.9;
+}
+
+.btn-primary:hover::after,
+.btn-glass:hover::after,
+.btn-icon:hover::after,
+.btn-danger:hover::after,
+.glass-select-trigger:hover::after,
+.glass-date-trigger:hover::after {
+  opacity: 0.85;
+}
+
+/* Optical SVG + CJK glyph alignment inside centered pill buttons */
+.btn-primary svg,
+.btn-glass svg,
+.btn-icon svg,
+.btn-danger svg,
+.tag-pill svg,
+.done-stamp-pill svg,
+.focus-pill svg,
+.nav-item svg,
+.mobile-tab-btn svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.btn-primary > span,
+.btn-glass > span,
+.btn-danger > span {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  transform: translateY(-0.5px);
+}
+
+.btn-primary > svg:first-child:not(:last-child),
+.btn-glass > svg:first-child:not(:last-child),
+.btn-danger > svg:first-child:not(:last-child) {
+  margin-left: -2px;
+}
+
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 5px;
   height: 38px;
-  padding: 0 15px;
+  padding: 0 16px;
   border-radius: var(--r-pill);
-  background: var(--accent);
+  /* Transparent tinted liquid glass keeping white text >= 4.7:1 */
+  background: rgba(11, 111, 214, 0.80);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   color: #ffffff;
   font-size: var(--text-sm);
   font-weight: 600;
-  box-shadow: 0 10px 22px -10px rgba(11, 111, 214, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: background-color 160ms ease, transform 140ms var(--ease-spring);
+  line-height: 1;
+  box-shadow:
+    0 10px 24px -10px rgba(11, 111, 214, 0.52),
+    inset 0 1.2px 0 rgba(255, 255, 255, 0.38);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 140ms var(--ease-spring), box-shadow 220ms ease;
+}
+[data-theme="dark"] .btn-primary {
+  background: rgba(20, 118, 218, 0.72);
+  border-color: rgba(125, 211, 252, 0.34);
+  box-shadow:
+    0 12px 26px -10px rgba(14, 165, 233, 0.42),
+    inset 0 1.2px 0 rgba(255, 255, 255, 0.28);
 }
 .btn-primary:hover {
-  background: var(--accent-hover);
+  background: rgba(8, 96, 190, 0.86);
+  border-color: rgba(255, 255, 255, 0.52);
+}
+[data-theme="dark"] .btn-primary:hover {
+  background: rgba(28, 128, 230, 0.82);
+  border-color: rgba(186, 230, 253, 0.54);
 }
 .btn-primary:active {
   transform: scale(0.96);
@@ -368,20 +547,32 @@ button:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   height: 38px;
-  padding: 0 13px;
+  padding: 0 14px;
   border-radius: var(--r-pill);
-  background: var(--glass-subtle-bg);
-  border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  /* True transparent liquid glass button */
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52);
   color: var(--ink-primary);
   font-size: var(--text-sm);
   font-weight: 500;
-  transition: background-color 160ms ease, transform 140ms var(--ease-spring);
+  line-height: 1;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 140ms var(--ease-spring);
+}
+[data-theme="dark"] .btn-glass {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 .btn-glass:hover {
-  background: var(--glass-hover-bg);
+  background: rgba(255, 255, 255, 0.34);
+  border-color: var(--glass-rim);
+}
+[data-theme="dark"] .btn-glass:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
 }
 .btn-glass:active {
   transform: scale(0.96);
@@ -394,14 +585,26 @@ button:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--glass-subtle-bg);
+  background: rgba(255, 255, 255, 0.16);
   border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
   color: var(--ink-secondary);
-  transition: background-color 160ms ease, color 160ms ease, transform 140ms var(--ease-spring);
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 140ms var(--ease-spring);
+}
+[data-theme="dark"] .btn-icon {
+  background: rgba(255, 255, 255, 0.025);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 .btn-icon:hover {
-  background: var(--glass-hover-bg);
+  background: rgba(255, 255, 255, 0.32);
   color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+[data-theme="dark"] .btn-icon:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-primary);
+  border-color: rgba(255, 255, 255, 0.26);
 }
 .btn-icon:active {
   transform: scale(0.96);
@@ -417,62 +620,270 @@ button:focus-visible,
   border-radius: var(--r-pill);
   background: var(--rose-soft);
   color: var(--rose);
-  border: 1px solid rgba(225, 29, 72, 0.25);
+  border: 1px solid rgba(225, 29, 72, 0.28);
   font-size: var(--text-sm);
   font-weight: 600;
+  line-height: 1;
 }
 .btn-danger:active {
   transform: scale(0.96);
 }
 
-/* Semester select pill */
-.semester-select-wrap {
-  position: relative;
+/* Custom Theme-Synced GlassSelect & GlassDatePicker */
+.glass-select-trigger,
+.glass-date-trigger {
   display: inline-flex;
   align-items: center;
-}
-.semester-select {
-  appearance: none;
-  -webkit-appearance: none;
-  height: 36px;
-  padding: 0 32px 0 13px;
-  border-radius: var(--r-pill);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  background: var(--glass-subtle-bg);
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: var(--r-control);
+  background: var(--surface-input);
   border: 1px solid var(--border-subtle);
   color: var(--ink-primary);
-  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.glass-select-trigger.is-pill {
+  width: auto;
+  height: 36px;
+  padding: 0 11px 0 13px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.18);
+  border-color: var(--border-subtle);
+  font-size: var(--text-sm);
+}
+[data-theme="dark"] .glass-select-trigger.is-pill {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+.glass-select-trigger:focus-visible,
+.glass-select-trigger.is-open,
+.glass-date-trigger:focus-visible,
+.glass-date-trigger.is-open {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.glass-select-value,
+.glass-date-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1;
+}
+.glass-select-chevron {
+  flex-shrink: 0;
+  color: var(--ink-secondary);
+  transition: transform 180ms var(--ease-spring);
+}
+.glass-select-chevron.is-rotated {
+  transform: rotate(180deg);
+}
+.glass-date-icon {
+  flex-shrink: 0;
+  color: var(--ink-secondary);
 }
 
-.semester-chevron {
-  position: absolute;
-  right: 11px;
-  pointer-events: none;
+.glass-popover {
+  position: fixed;
+  z-index: 200;
+  border-radius: var(--r-panel);
+  padding: 6px;
+  background: var(--popover-bg);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1.2px solid var(--glass-rim);
+  box-shadow: var(--glass-bevel), var(--glass-caustic-blue);
+  color: var(--ink-primary);
+  outline: none;
+  animation: popoverReveal 160ms var(--ease-spring) forwards;
+}
+
+.glass-select-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.glass-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.glass-select-option.is-active {
+  background: var(--popover-item-hover);
+}
+.glass-select-option.is-selected {
+  background: var(--popover-item-active);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.glass-select-option-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.glass-select-option-check {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--accent-ink);
+}
+
+.glass-datepicker-pop {
+  width: 286px;
+  padding: 12px;
+}
+.glass-dp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 10px;
+}
+.glass-dp-month {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1;
+}
+.glass-dp-nav {
+  display: inline-flex;
+  gap: 4px;
+}
+.glass-dp-nav-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.glass-dp-nav-btn:hover {
+  background: var(--popover-item-hover);
+  border-color: var(--border-strong);
+}
+.glass-dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+.glass-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.glass-dp-day {
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.glass-dp-day:hover {
+  background: var(--popover-item-hover);
+}
+.glass-dp-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0px;
+}
+.glass-dp-day.is-outside {
+  color: var(--ink-muted);
+  opacity: 0.56;
+}
+.glass-dp-day.is-today {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.glass-dp-day.is-selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+  opacity: 1;
+}
+.glass-dp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  margin-top: 8px;
+  border-top: 1px solid var(--divider);
+}
+.glass-dp-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  padding: 5px 10px;
+  border-radius: 999px;
+  line-height: 1;
+}
+.glass-dp-link:hover {
+  background: var(--popover-item-hover);
 }
 
 /* Tags & status pills */
 .tag-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   height: 24px;
   padding: 0 9px;
   border-radius: var(--r-pill);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
   white-space: nowrap;
 }
 
 .done-stamp-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 2px 9px;
+  height: 22px;
+  padding: 0 9px;
   border-radius: var(--r-pill);
   font-size: 11.5px;
   font-weight: 600;
+  line-height: 1;
   color: var(--emerald-ink);
   background: var(--emerald-soft);
   font-variant-numeric: tabular-nums;
@@ -481,15 +892,17 @@ button:focus-visible,
 .focus-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   height: 36px;
-  padding: 0 13px;
+  padding: 0 12px;
   border-radius: var(--r-pill);
   background: var(--emerald-soft);
   border: 1px solid rgba(16, 185, 129, 0.34);
   color: var(--emerald-ink);
   font-size: var(--text-sm);
   font-weight: 600;
+  line-height: 1;
   box-shadow: 0 8px 20px -10px rgba(16, 185, 129, 0.45);
 }
 
@@ -918,14 +1331,11 @@ button:focus-visible,
   .page-title {
     font-size: 17px;
   }
-  .semester-select {
+  .glass-select-trigger.is-pill {
     height: 32px;
-    padding: 0 24px 0 9px;
+    padding: 0 8px 0 10px;
     font-size: 12px;
     max-width: 118px;
-  }
-  .semester-chevron {
-    right: 7px;
   }
   .toolbar-right {
     gap: 6px;
@@ -938,7 +1348,7 @@ button:focus-visible,
   }
   .toolbar-new-btn {
     height: 32px;
-    padding: 0 10px;
+    padding: 0 12px;
     font-size: 12.5px;
     gap: 4px;
   }

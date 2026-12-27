@@ -27,12 +27,64 @@
   transform: translateY(0);
 }
 
-/* Rule 5: Segmented droplet pill control */
+/* Edge-flowing marquee beam animation for liquid glass buttons */
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes beamOrbit {
+  from {
+    --beam-angle: 0deg;
+  }
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+/* Base paused orbit keeps exact --beam-angle on exit so fade-out & mid-way reversal never snap */
+.btn-primary::before,
+.btn-glass::before,
+.btn-icon::before,
+.btn-danger::before,
+.glass-select-trigger::before,
+.glass-date-trigger::before {
+  animation: beamOrbit 3.4s linear infinite;
+  animation-play-state: paused;
+}
+
+.btn-primary:hover::before,
+.btn-primary:focus-visible::before,
+.btn-glass:hover::before,
+.btn-glass:focus-visible::before,
+.btn-icon:hover::before,
+.btn-icon:focus-visible::before,
+.btn-danger:hover::before,
+.btn-danger:focus-visible::before,
+.glass-select-trigger:hover::before,
+.glass-select-trigger:focus-visible::before,
+.glass-select-trigger.is-open::before,
+.glass-date-trigger:hover::before,
+.glass-date-trigger:focus-visible::before,
+.glass-date-trigger.is-open::before {
+  animation-play-state: running;
+}
+
+@keyframes popoverReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Rule 5: Segmented droplet pill control (inner track = exact offsetLeft alignment) */
 .segmented-droplet {
-  position: relative;
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  display: inline-flex;
   align-items: center;
   max-width: 100%;
   padding: 4px;
@@ -41,17 +93,38 @@
   border: 1px solid var(--border-subtle);
 }
 
+.segmented-droplet-track {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  width: 100%;
+}
+
 .segmented-droplet-btn {
   position: relative;
   z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 32px;
-  padding: 0 14px;
+  padding: 0 15px;
   border-radius: var(--r-pill);
   font-size: var(--text-sm);
   font-weight: 500;
+  line-height: 1;
   color: var(--ink-secondary);
   white-space: nowrap;
   transition: color 150ms ease;
+}
+
+.segmented-droplet-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transform: translateY(-0.5px);
 }
 
 @media (max-width: 720px) {
@@ -68,13 +141,13 @@
 
 .segmented-droplet-thumb {
   position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
+  top: 0;
+  left: 0;
+  height: 32px;
   border-radius: var(--r-pill);
   background: var(--surface-segment-thumb);
   border: 1px solid var(--glass-rim);
-  box-shadow: inset 0 1.2px 0 rgba(255, 255, 255, 0.7), 0 4px 12px -4px rgba(11, 28, 60, 0.16);
+  box-shadow: inset 0 1.2px 0 rgba(255, 255, 255, 0.72), 0 4px 12px -4px rgba(11, 28, 60, 0.16);
   z-index: 1;
   pointer-events: none;
   will-change: transform;
@@ -199,7 +272,13 @@
     scroll-behavior: auto !important;
   }
   .meniscus-wave-back,
-  .meniscus-wave-front {
+  .meniscus-wave-front,
+  .btn-primary::before,
+  .btn-glass::before,
+  .btn-icon::before,
+  .btn-danger::before,
+  .glass-select-trigger::before,
+  .glass-date-trigger::before {
     animation: none !important;
   }
 }

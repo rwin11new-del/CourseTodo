@@ -7,6 +7,7 @@ import type {
   ThemePreference,
 } from '../data/types';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
+import { GlassDatePicker } from '../components/ui/GlassDatePicker';
 
 interface SettingsPageProps {
   themePreference: ThemePreference;
@@ -110,12 +111,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 {activeSemester.label}
               </div>
             </div>
-            <input
-              type="date"
-              className="form-input tabular-nums"
+            <GlassDatePicker
+              ariaLabel="当前学期首周周一"
               style={{ width: 180, height: 38 }}
               value={activeSemester.firstWeekMonday}
-              onChange={(e) => onUpdateSemesterStart(activeSemester.id, e.target.value)}
+              onChange={(iso) => onUpdateSemesterStart(activeSemester.id, iso)}
             />
           </div>
 

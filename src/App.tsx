@@ -23,6 +23,7 @@ import { loadPreviewCourses } from './data/previewAdapter';
 import { AppShell } from './components/layout/AppShell';
 import { ToastSnackbar, type ToastMessage } from './components/layout/ToastSnackbar';
 import { PrismSplash } from './components/motion/PrismSplash';
+import { SakuraTrail } from './components/motion/SakuraTrail';
 import { launchDropletFlight } from './components/motion/DropletFlight';
 import { PAGE_SWITCH_TRANSITION } from './components/motion/springs';
 import { CourseDetailModal } from './components/modals/CourseDetailModal';
@@ -99,8 +100,11 @@ export const App: React.FC = () => {
     const apply = () => {
       const resolved = resolveTheme(themePref);
       document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.style.colorScheme = resolved;
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0A0D12' : '#DCE7F5');
+      const csMeta = document.querySelector('meta[name="color-scheme"]');
+      if (csMeta) csMeta.setAttribute('content', resolved);
     };
     apply();
     localStorage.setItem('coursetodo.theme', themePref);
@@ -236,6 +240,7 @@ export const App: React.FC = () => {
   return (
     <MotionConfig reducedMotion="user">
       <PrismSplash visible={showSplash} onFinish={() => setShowSplash(false)} />
+      <SakuraTrail />
 
       <AppShell
         activeTab={activeTab}

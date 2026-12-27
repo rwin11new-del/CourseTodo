@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { InPlaceModal } from '../motion/InPlaceModal';
+import { GlassSelect } from '../ui/GlassSelect';
+import { GlassDatePicker } from '../ui/GlassDatePicker';
 import { toIsoDate } from '../../data/schedule';
 
 export interface TodoDraft {
@@ -99,30 +101,24 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
         </label>
 
         <div className="form-row-2">
-          <label className="form-field">
+          <div className="form-field">
             <span className="form-label">分组</span>
-            <select
-              className="form-input"
+            <GlassSelect
+              ariaLabel="待办分组"
               value={group}
-              onChange={(e) => setGroup(e.target.value)}
-            >
-              {usableGroups.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="form-field">
-            <span className="form-label">日期</span>
-            <input
-              type="date"
-              className="form-input tabular-nums"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={setGroup}
+              options={usableGroups.map((g) => ({ value: g, label: g }))}
             />
-          </label>
+          </div>
+
+          <div className="form-field">
+            <span className="form-label">日期</span>
+            <GlassDatePicker
+              ariaLabel="选择日期"
+              value={date}
+              onChange={setDate}
+            />
+          </div>
         </div>
 
         <div
@@ -197,10 +193,10 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
 
         <div className="modal-actions">
           <button type="button" className="btn-glass" onClick={onClose}>
-            取消
+            <span>取消</span>
           </button>
           <button type="submit" className="btn-primary">
-            保存待办
+            <span>保存待办</span>
           </button>
         </div>
       </form>
