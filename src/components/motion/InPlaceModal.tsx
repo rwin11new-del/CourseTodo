@@ -8,6 +8,7 @@ interface InPlaceModalProps {
   sourceEl?: HTMLElement | null;
   fallbackFocusRef?: React.RefObject<HTMLElement | null>;
   wide?: boolean;
+  className?: string;
   onClose: () => void;
   children: React.ReactNode;
 }
@@ -25,6 +26,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
   sourceEl,
   fallbackFocusRef,
   wide = false,
+  className = '',
   onClose,
   children,
 }) => {
@@ -241,7 +243,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
     >
       <div
         ref={shellRef}
-        className={`modal-sheet detail-morph-shell scroll-contain ${wide ? 'modal-sheet-wide' : ''} ${
+        className={`modal-sheet detail-morph-shell scroll-contain ${wide ? 'modal-sheet-wide' : ''} ${className} ${
           open && isOpenVisual ? 'is-open' : ''
         }`}
       >

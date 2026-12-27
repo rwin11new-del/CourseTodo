@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, ChevronRight } from '../components/icons';
+import { ChevronLeft, ChevronRight, CalendarDays } from '../components/icons';
 import type { CalendarViewMode, CourseItem, PeriodTime, SemesterOption, TodoItem } from '../data/types';
 import {
   COURSE_TYPE_META,
@@ -13,6 +13,8 @@ import {
   mergeConsecutiveCourses,
   toIsoDate,
 } from '../data/schedule';
+import type { ParseTimetableResult } from '../data/pdfImport';
+import { PdfImportButton } from '../components/import/PdfImportControl';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { PAGE_SWITCH_TRANSITION } from '../components/motion/springs';
 
@@ -22,6 +24,7 @@ interface CalendarPageProps {
   todos: TodoItem[];
   periods: PeriodTime[];
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
+  onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
 }
 
 export const CalendarPage: React.FC<CalendarPageProps> = ({
@@ -30,16 +33,47 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   todos,
   periods,
   onOpenCourse,
+  onPdfParsed,
 }) => {
   const [mode, setMode] = useState<CalendarViewMode>('week');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
+  const [importError, setImportError] = useState<string | null>(null);
 
-  const mergedCourses = useMemo(() => mergeConsecutiveCourses(courses), [courses]);
   const unscheduled = useMemo(() => courses.filter((c) => c.isUnscheduled), [courses]);
+  const scheduled = useMemo(() => courses.filter((c) => !c.isUnscheduled), [courses]);
 
-  const currentWeekRaw = getWeekNumber(anchorDate, semester.firstWeekMonday);
-  const displayWeek = Math.max(1, Math.min(semester.totalWeeks, currentWeekRaw));
+  const weekStart = getMondayOfWeek(anchorDate);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekNumberRaw = getWeekNumber(weekStart, semester.firstWeekMonday);
+  const weekInSemester = weekNumberRaw >= 1 && weekNumberRaw <= semester.totalWeeks;
+
+  const weekMergedCourses = useMemo(() => {
+    if (!weekInSemester) return [];
+    const active = scheduled.filter((c) => c.weeks.includes(weekNumberRaw));
+    return mergeConsecutiveCourses(active);
+  }, [scheduled, weekInSemester, weekNumberRaw]);
+
+  const dayWeekRaw = getWeekNumber(anchorDate, semester.firstWeekMonday);
+  const dayInSemester = dayWeekRaw >= 1 && dayWeekRaw <= semester.totalWeeks;
+  const dayWeekday = getIsoWeekday(anchorDate);
+  const dayIso = toIsoDate(anchorDate);
+
+  const dayCourses = useMemo(() => {
+    if (!dayInSemester) return [];
+    const active = scheduled.filter(
+      (c) => c.dayOfWeek === dayWeekday && c.weeks.includes(dayWeekRaw)
+    );
+    return mergeConsecutiveCourses(active);
+  }, [scheduled, dayInSemester, dayWeekday, dayWeekRaw]);
+
+  const dayTodos = todos.filter((t) => t.date === dayIso);
   const todayIso = toIsoDate(new Date());
+
+  const monthCells = useMemo(() => {
+    const first = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1);
+    const start = getMondayOfWeek(first);
+    return Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  }, [anchorDate]);
 
   const shiftAnchor = (dir: -1 | 1) => {
     setAnchorDate((prev) => {
@@ -49,86 +83,98 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     });
   };
 
-  const weekStart = getMondayOfWeek(anchorDate);
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-
-  const monthCells = useMemo(() => {
-    const first = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1);
-    const start = getMondayOfWeek(first);
-    return Array.from({ length: 42 }, (_, i) => addDays(start, i));
-  }, [anchorDate]);
-
   const headerText =
     mode === 'month'
       ? `${anchorDate.getFullYear()} 年 ${anchorDate.getMonth() + 1} 月`
       : mode === 'week'
-        ? `第 ${displayWeek} 周`
+        ? weekInSemester
+          ? `第 ${weekNumberRaw} 周`
+          : weekNumberRaw < 1
+            ? '未开学'
+            : '已结课'
         : `${anchorDate.getMonth() + 1} 月 ${anchorDate.getDate()} 日`;
 
-  const dayWeekday = getIsoWeekday(anchorDate);
-  const dayIso = toIsoDate(anchorDate);
-  const dayCourses = mergedCourses.filter((c) => c.dayOfWeek === dayWeekday);
-  const dayTodos = todos.filter((t) => t.date === dayIso);
+  const subHeaderText =
+    mode === 'week' && !weekInSemester
+      ? `首周周一 ${semester.firstWeekMonday} · 共 ${semester.totalWeeks} 周`
+      : mode === 'day'
+        ? dayInSemester
+          ? `第 ${dayWeekRaw} 周`
+          : '非学期周'
+        : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Calendar toolbar */}
-      <div
-        className="prism-glass-panel"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          padding: '10px 14px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button
-            type="button"
-            className="btn-icon"
-            style={{ width: 34, height: 34 }}
-            onClick={() => shiftAnchor(-1)}
-            aria-label="上一周期"
-          >
-            <ChevronLeft size={17} />
-          </button>
-          <span
-            className="tabular-nums"
-            style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink-primary)', minWidth: 96, textAlign: 'center' }}
-          >
-            {headerText}
-          </span>
-          <button
-            type="button"
-            className="btn-icon"
-            style={{ width: 34, height: 34 }}
-            onClick={() => shiftAnchor(1)}
-            aria-label="下一周期"
-          >
-            <ChevronRight size={17} />
-          </button>
-          <button
-            type="button"
-            className="btn-glass"
-            style={{ height: 34, padding: '0 12px' }}
-            onClick={() => setAnchorDate(new Date())}
-          >
-            今天
-          </button>
+      <div className="prism-glass-panel calendar-toolbar-panel">
+        <div className="calendar-toolbar-row">
+          <div className="calendar-toolbar-nav">
+            <button
+              type="button"
+              className="btn-icon"
+              style={{ width: 34, height: 34 }}
+              onClick={() => shiftAnchor(-1)}
+              aria-label="上一周期"
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <div className="calendar-header-label">
+              <span className="tabular-nums calendar-header-title">{headerText}</span>
+              {subHeaderText ? (
+                <span className="tabular-nums calendar-header-sub">{subHeaderText}</span>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="btn-icon"
+              style={{ width: 34, height: 34 }}
+              onClick={() => shiftAnchor(1)}
+              aria-label="下一周期"
+            >
+              <ChevronRight size={17} />
+            </button>
+            <button
+              type="button"
+              className="btn-glass"
+              style={{ height: 34, padding: '0 12px' }}
+              onClick={() => setAnchorDate(new Date())}
+            >
+              今天
+            </button>
+          </div>
+
+          <div className="calendar-toolbar-actions">
+            <PdfImportButton
+              compact
+              showInlineError={false}
+              onParsed={onPdfParsed}
+              onErrorChange={setImportError}
+            />
+            <SegmentedDroplet<CalendarViewMode>
+              ariaLabel="切换日历视图"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'month', label: '月' },
+                { value: 'week', label: '周' },
+                { value: 'day', label: '日' },
+              ]}
+            />
+          </div>
         </div>
 
-        <SegmentedDroplet<CalendarViewMode>
-          ariaLabel="切换日历视图"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'month', label: '月' },
-            { value: 'week', label: '周' },
-            { value: 'day', label: '日' },
-          ]}
-        />
+        {importError ? (
+          <div className="form-error-banner calendar-import-error" role="alert">
+            <span>{importError}</span>
+            <button
+              type="button"
+              className="btn-glass exams-retry-btn"
+              onClick={() => setImportError(null)}
+            >
+              <span>关闭</span>
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {/* Main calendar canvas */}
@@ -143,7 +189,23 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             transition={PAGE_SWITCH_TRANSITION}
             style={{ overflowX: 'auto', padding: 12 }}
           >
-            <div style={{ minWidth: 'min(100%, 660px)' }}>
+            {!weekInSemester ? (
+              <div className="calendar-week-notice" role="status">
+                <CalendarDays size={15} aria-hidden="true" />
+                <span>
+                  {weekNumberRaw < 1
+                    ? `所选周尚未开学（首周周一：${semester.firstWeekMonday}），请切换至学期周次或点击「今天」。`
+                    : `所选周已超出本学期总周数（共 ${semester.totalWeeks} 周），请向前切换周次。`}
+                </span>
+              </div>
+            ) : weekMergedCourses.length === 0 ? (
+              <div className="calendar-week-notice" role="status">
+                <CalendarDays size={15} aria-hidden="true" />
+                <span>第 {weekNumberRaw} 周暂无固定时段课程。</span>
+              </div>
+            ) : null}
+
+            <div style={{ minWidth: 660 }}>
               {/* Day headers */}
               <div
                 style={{
@@ -158,8 +220,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                   const iso = toIsoDate(d);
                   const isToday = iso === todayIso;
                   return (
-                    <div
+                    <button
                       key={iso}
+                      type="button"
+                      onClick={() => {
+                        setAnchorDate(d);
+                        setMode('day');
+                      }}
                       style={{
                         display: 'flex',
                         flexDirection: 'column',
@@ -174,7 +241,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       <span className="tabular-nums" style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>
                         {d.getDate()}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -216,7 +283,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 {weekDays.map((d, idx) => {
                   const wd = idx + 1;
                   const iso = toIsoDate(d);
-                  const colCourses = mergedCourses.filter((c) => c.dayOfWeek === wd);
+                  const colCourses = weekMergedCourses.filter((c) => c.dayOfWeek === wd);
                   return (
                     <div
                       key={iso}
@@ -244,11 +311,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                         const top = `calc((${c.startPeriod - 1}) * var(--cal-row-h) + 2px)`;
                         const height = `calc((${c.endPeriod - c.startPeriod + 1}) * var(--cal-row-h) - 4px)`;
                         const meta = COURSE_TYPE_META[c.type];
+                        const span = c.endPeriod - c.startPeriod + 1;
                         return (
                           <button
                             key={c.id}
                             type="button"
-                            className={meta.className}
+                            className={`calendar-week-block ${meta.className}`}
+                            aria-label={`${c.name}，${c.location}，${c.teacher}，第 ${c.startPeriod}-${c.endPeriod} 节`}
                             onClick={(e) => onOpenCourse(c, e.currentTarget)}
                             style={{
                               position: 'absolute',
@@ -256,42 +325,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                               right: 3,
                               top,
                               height,
-                              borderRadius: 10,
-                              border: '1px solid',
-                              padding: '6px 7px',
-                              textAlign: 'left',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              justifyContent: 'flex-start',
-                              gap: 2,
-                              overflow: 'hidden',
-                              transition: 'transform 140ms var(--ease-spring)',
                             }}
                           >
-                            <span
-                              style={{
-                                fontSize: 12.5,
-                                fontWeight: 700,
-                                lineHeight: 1.25,
-                                display: '-webkit-box',
-                                WebkitLineClamp: 2,
-                                WebkitBoxOrient: 'vertical',
-                                overflow: 'hidden',
-                              }}
-                            >
-                              {c.name}
-                            </span>
-                            <span
-                              style={{
-                                fontSize: 11,
-                                opacity: 0.85,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                              }}
-                            >
-                              {c.location}
-                            </span>
+                            <span className="calendar-week-block-title">{c.name}</span>
+                            <span className="calendar-week-block-meta">{c.location}</span>
+                            {span >= 2 ? (
+                              <span className="calendar-week-block-meta">{c.teacher}</span>
+                            ) : null}
                           </button>
                         );
                       })}
@@ -333,12 +373,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 const inMonth = d.getMonth() === anchorDate.getMonth();
                 const isToday = iso === todayIso;
                 const wd = getIsoWeekday(d);
-                const cellCourses = mergedCourses.filter((c) => c.dayOfWeek === wd);
+                const cellWeek = getWeekNumber(d, semester.firstWeekMonday);
+                const cellInSemester = cellWeek >= 1 && cellWeek <= semester.totalWeeks;
+                const cellCourses = cellInSemester
+                  ? mergeConsecutiveCourses(
+                      scheduled.filter((c) => c.dayOfWeek === wd && c.weeks.includes(cellWeek))
+                    )
+                  : [];
                 return (
                   <button
                     key={iso}
                     type="button"
                     className="calendar-month-cell"
+                    aria-label={`${iso}，${cellCourses.length} 门课`}
                     onClick={() => {
                       setAnchorDate(d);
                       setMode('day');
@@ -349,16 +396,28 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       opacity: inMonth ? 1 : 0.42,
                     }}
                   >
-                    <span
-                      className="tabular-nums"
-                      style={{
-                        fontSize: 13,
-                        fontWeight: isToday ? 700 : 600,
-                        color: isToday ? 'var(--accent-ink)' : 'var(--ink-primary)',
-                      }}
-                    >
-                      {d.getDate()}
-                    </span>
+                    <div className="calendar-month-cell-head">
+                      <span
+                        className="tabular-nums"
+                        style={{
+                          fontSize: 13,
+                          fontWeight: isToday ? 700 : 600,
+                          color: isToday ? 'var(--accent-ink)' : 'var(--ink-primary)',
+                        }}
+                      >
+                        {d.getDate()}
+                      </span>
+                      {cellCourses.length > 0 ? (
+                        <span className="calendar-month-dots" aria-hidden="true">
+                          {cellCourses.slice(0, 3).map((c) => (
+                            <span
+                              key={c.id}
+                              className={`calendar-dot calendar-dot-${c.type}`}
+                            />
+                          ))}
+                        </span>
+                      ) : null}
+                    </div>
                     {cellCourses.slice(0, 2).map((c) => (
                       <span
                         key={c.id}
@@ -399,17 +458,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             <div className="section-head">
               <span className="section-title">当日日程</span>
               <span className="section-meta tabular-nums">
+                {dayInSemester ? `第 ${dayWeekRaw} 周 · ` : '非学期周 · '}
                 {dayCourses.length} 门课程 · {dayTodos.length} 条待办
               </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {dayCourses.map((c) => {
                 const rng = formatPeriodRange(c.startPeriod, c.endPeriod, periods);
+                const meta = COURSE_TYPE_META[c.type];
                 return (
                   <button
                     key={c.id}
                     type="button"
-                    className={`prism-glass-panel-inner ${COURSE_TYPE_META[c.type].className}`}
+                    className={`prism-glass-panel-inner ${meta.className}`}
                     onClick={(e) => onOpenCourse(c, e.currentTarget)}
                     style={{
                       display: 'flex',
@@ -423,15 +484,15 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                   >
                     <div>
                       <div style={{ fontSize: 16, fontWeight: 700 }}>{c.name}</div>
-                      <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>
-                        {c.location} · {c.teacher}
+                      <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2 }}>
+                        {c.location} · {c.teacher} · {meta.label}
                       </div>
                     </div>
                     <div className="tabular-nums" style={{ textAlign: 'right' }}>
                       <div style={{ fontSize: 14, fontWeight: 700 }}>
                         {rng.start}–{rng.end}
                       </div>
-                      <div style={{ fontSize: 12, opacity: 0.8 }}>{rng.label}</div>
+                      <div style={{ fontSize: 12, opacity: 0.82 }}>{rng.label}</div>
                     </div>
                   </button>
                 );
@@ -461,7 +522,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
               {dayCourses.length === 0 && dayTodos.length === 0 ? (
                 <div style={{ padding: '28px 16px', textAlign: 'center', color: 'var(--ink-muted)' }}>
-                  这一天暂无安排
+                  {dayInSemester ? '这一天暂无安排' : '所选日期不在本学期周次范围内，暂无课程安排'}
                 </div>
               ) : null}
             </div>
@@ -469,42 +530,46 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Unscheduled practice / online courses */}
-      {unscheduled.length > 0 ? (
-        <section className="prism-glass-panel">
-          <div className="section-head">
-            <span className="section-title">实践课程 / 其他课程</span>
-            <span className="section-meta">无固定时段</span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, padding: '0 6px 6px' }}>
+      {/* Unscheduled practice / online / other courses */}
+      <section className="prism-glass-panel" aria-label="无固定时段课程">
+        <div className="section-head">
+          <span className="section-title">无固定时段课程</span>
+          <span className="section-meta tabular-nums">
+            实践 / 网课 / 其他 · {unscheduled.length} 门
+          </span>
+        </div>
+        {unscheduled.length > 0 ? (
+          <div className="unscheduled-grid">
             {unscheduled.map((c) => {
+              const meta = COURSE_TYPE_META[c.type];
               return (
                 <button
                   key={c.id}
                   type="button"
-                  className={`prism-glass-panel-inner ${COURSE_TYPE_META[c.type].className}`}
+                  className={`prism-glass-panel-inner unscheduled-card ${meta.className}`}
                   onClick={(e) => onOpenCourse(c, e.currentTarget)}
-                  style={{
-                    padding: '10px 14px',
-                    border: '1px solid',
-                    textAlign: 'left',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 2,
-                  }}
                 >
-                  <span style={{ fontSize: 14, fontWeight: 700 }}>
-                    {c.name}
-                  </span>
-                  <span style={{ fontSize: 12.5, opacity: 0.85 }}>
-                    {c.teacher} · {c.weeksText}
-                  </span>
+                  <div className="unscheduled-card-head">
+                    <span className="unscheduled-card-title">{c.name}</span>
+                    <span className="tag-pill unscheduled-type-pill">{meta.label}</span>
+                  </div>
+                  <div className="unscheduled-card-meta tabular-nums">
+                    <span>{c.teacher}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{c.weeksText}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{c.location}</span>
+                  </div>
                 </button>
               );
             })}
           </div>
-        </section>
-      ) : null}
+        ) : (
+          <div style={{ padding: '16px 12px', textAlign: 'center', color: 'var(--ink-muted)', fontSize: 13.5 }}>
+            当前学期暂无无固定时段课程
+          </div>
+        )}
+      </section>
     </div>
   );
 };

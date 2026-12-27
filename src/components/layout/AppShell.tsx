@@ -179,7 +179,19 @@ export const AppShell: React.FC<AppShellProps> = ({
               variant="pill"
               value={activeSemesterId}
               onChange={onChangeSemester}
-              options={semesters.map((s) => ({ value: s.id, label: s.termCode }))}
+              options={semesters.map((s) => {
+                const dupCount = semesters.filter((x) => x.termCode === s.termCode).length;
+                if (dupCount > 1 && s.id.startsWith('imp-')) {
+                  const idxMatch = /导入\s+(\d+)/.exec(s.label);
+                  return {
+                    value: s.id,
+                    label: idxMatch
+                      ? `${s.termCode} · 导入${idxMatch[1]}`
+                      : `${s.termCode} · 导入`,
+                  };
+                }
+                return { value: s.id, label: s.termCode };
+              })}
             />
           </div>
 

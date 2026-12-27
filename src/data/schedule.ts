@@ -25,6 +25,7 @@ export const COURSE_TYPE_META: Record<
   computer: { label: '上机', symbol: '上机', className: 'course-computer' },
   practice: { label: '实践', symbol: '实践', className: 'course-practice' },
   online: { label: '网课', symbol: '网课', className: 'course-online' },
+  other: { label: '其他', symbol: '其他', className: 'course-other' },
 };
 
 export const WEEKDAY_SHORT = ['一', '二', '三', '四', '五', '六', '日'];
@@ -78,8 +79,9 @@ export function getMondayOfWeek(date: Date): Date {
 
 export function getWeekNumber(date: Date, firstWeekMondayIso: string): number {
   const start = parseIsoDate(firstWeekMondayIso);
-  const diffMs = date.getTime() - start.getTime();
-  const diffDays = Math.floor(diffMs / 86_400_000);
+  const utcDate = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const utcStart = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+  const diffDays = Math.floor((utcDate - utcStart) / 86_400_000);
   return Math.floor(diffDays / 7) + 1;
 }
 
@@ -97,29 +99,41 @@ export function formatChineseDateHeader(date: Date): string {
 
 /** Merge consecutive sessions of the same course on the same day into one block */
 export function mergeConsecutiveCourses(courses: CourseItem[]): CourseItem[] {
-  const scheduled = courses.filter((c) => !c.isUnscheduled && c.dayOfWeek >= 1 && c.startPeriod >= 1);
+  const scheduled = courses.filter(
+    (c) => !c.isUnscheduled && c.dayOfWeek >= 1 && c.dayOfWeek <= 7 && c.startPeriod >= 1
+  );
   const sorted = [...scheduled].sort((a, b) => {
     if (a.dayOfWeek !== b.dayOfWeek) return a.dayOfWeek - b.dayOfWeek;
     if (a.startPeriod !== b.startPeriod) return a.startPeriod - b.startPeriod;
+    const locCmp = a.location.localeCompare(b.location);
+    if (locCmp !== 0) return locCmp;
     return a.name.localeCompare(b.name);
   });
 
   const merged: CourseItem[] = [];
   for (const item of sorted) {
-    const prev = merged[merged.length - 1];
-    if (
-      prev &&
-      prev.name === item.name &&
-      prev.dayOfWeek === item.dayOfWeek &&
-      prev.location === item.location &&
-      prev.endPeriod + 1 === item.startPeriod
-    ) {
-      merged[merged.length - 1] = {
+    const safeEnd = Math.max(item.startPeriod, item.endPeriod);
+    let matchIdx = -1;
+    for (let i = merged.length - 1; i >= 0; i -= 1) {
+      const candidate = merged[i];
+      if (candidate.dayOfWeek !== item.dayOfWeek) break;
+      if (
+        candidate.name === item.name &&
+        candidate.location === item.location &&
+        candidate.endPeriod + 1 === item.startPeriod
+      ) {
+        matchIdx = i;
+        break;
+      }
+    }
+    if (matchIdx !== -1) {
+      const prev = merged[matchIdx];
+      merged[matchIdx] = {
         ...prev,
-        endPeriod: item.endPeriod,
+        endPeriod: safeEnd,
       };
     } else {
-      merged.push({ ...item });
+      merged.push({ ...item, endPeriod: safeEnd });
     }
   }
   return merged;

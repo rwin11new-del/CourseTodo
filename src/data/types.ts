@@ -6,7 +6,31 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export type ResolvedTheme = 'light' | 'dark';
 
-export type CourseType = 'theory' | 'lab' | 'computer' | 'practice' | 'online';
+export type CourseType = 'theory' | 'lab' | 'computer' | 'practice' | 'online' | 'other';
+
+export interface ParsedCourse {
+  name: string;
+  type: CourseType;
+  teacher: string;
+  location: string;
+  campus: string;
+  dayOfWeek: number;    // 1..7, 0 for unscheduled
+  startPeriod: number;  // 1..12, 0 for unscheduled
+  endPeriod: number;    // 1..12, 0 for unscheduled
+  weeksText: string;
+  weeks: number[];
+  credits: number;
+  hours: number;
+  teachingClass?: string;
+  note?: string;
+  isUnscheduled: boolean;
+}
+
+export interface ParsedTimetable {
+  semesterName: string;
+  courses: ParsedCourse[];
+  warnings: string[];
+}
 
 export interface PeriodTime {
   period: number; // 1..12

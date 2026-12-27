@@ -30,6 +30,10 @@ export {
   Layers,
   Wind,
   Timer,
+  Upload,
+  FileText,
+  Loader2,
+  Undo2,
 } from 'lucide-react';
 
 /** Minimal geometric prism brand mark for 课迹 (zero emoji) */
