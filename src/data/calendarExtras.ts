@@ -1,0 +1,471 @@
+import { Solar } from 'lunar-typescript';
+import type { Exam, SemesterOption } from './types';
+import { isValidIsoDate } from './exams';
+import { addDays, getWeekNumber, parseIsoDate, toIsoDate, toMinutes } from './schedule';
+
+export const CALENDAR_EXTRAS_STORAGE_KEY = 'course-todo.calendar-extras.v1';
+
+export interface HolidayOverride {
+  name: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+  startTime?: string; // optional HH:mm
+}
+
+export interface AnniversaryItem {
+  id: string;
+  name: string;
+  date: string; // YYYY-MM-DD or MM-DD
+  repeatYearly: boolean;
+}
+
+export type AdjustDayKind = 'rest' | 'makeup';
+
+export interface AdjustDayItem {
+  id: string;
+  date: string; // YYYY-MM-DD
+  kind: AdjustDayKind;
+  name: string;
+  /** Optional 1 (Mon) .. 7 (Sun): for 'makeup', follow that weekday's courses */
+  followWeekday?: number;
+}
+
+export interface CalendarExtrasState {
+  version: 1;
+  holidayOverrides: Record<string, HolidayOverride>;
+  anniversaries: AnniversaryItem[];
+  adjustDays: AdjustDayItem[];
+}
+
+export interface LoadedCalendarExtrasResult {
+  state: CalendarExtrasState;
+  storageUnavailable: boolean;
+  repaired: boolean;
+  notice?: string;
+}
+
+export const EMPTY_CALENDAR_EXTRAS: CalendarExtrasState = {
+  version: 1,
+  holidayOverrides: {},
+  anniversaries: [],
+  adjustDays: [],
+};
+
+const MM_DD_RE = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+function makeId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function createAnniversaryId(): string {
+  return makeId('ann');
+}
+
+export function createAdjustDayId(): string {
+  return makeId('adj');
+}
+
+export function isValidAnniversaryDate(value: string): boolean {
+  const trimmed = value.trim();
+  return isValidIsoDate(trimmed) || MM_DD_RE.test(trimmed);
+}
+
+export function loadStoredCalendarExtras(): LoadedCalendarExtrasResult {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return {
+        state: EMPTY_CALENDAR_EXTRAS,
+        storageUnavailable: true,
+        repaired: false,
+        notice: '浏览器本地存储不可用，假期/纪念日/调休更改仅保留在本次会话',
+      };
+    }
+    const raw = window.localStorage.getItem(CALENDAR_EXTRAS_STORAGE_KEY);
+    if (raw === null) {
+      return { state: EMPTY_CALENDAR_EXTRAS, storageUnavailable: false, repaired: false };
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') {
+      return {
+        state: EMPTY_CALENDAR_EXTRAS,
+        storageUnavailable: false,
+        repaired: true,
+        notice: '日历扩展数据格式异常，已重置',
+      };
+    }
+    const obj = parsed as Partial<CalendarExtrasState>;
+    let repaired = false;
+
+    const holidayOverrides: Record<string, HolidayOverride> = {};
+    if (obj.holidayOverrides && typeof obj.holidayOverrides === 'object') {
+      for (const [semId, val] of Object.entries(obj.holidayOverrides)) {
+        if (
+          val &&
+          typeof val === 'object' &&
+          typeof val.name === 'string' &&
+          val.name.trim() &&
+          typeof val.startDate === 'string' &&
+          isValidIsoDate(val.startDate) &&
+          typeof val.endDate === 'string' &&
+          isValidIsoDate(val.endDate)
+        ) {
+          holidayOverrides[semId] = {
+            name: val.name.trim(),
+            startDate: val.startDate.trim(),
+            endDate: val.endDate.trim(),
+            ...(typeof val.startTime === 'string' && val.startTime.trim()
+              ? { startTime: val.startTime.trim() }
+              : {}),
+          };
+        } else {
+          repaired = true;
+        }
+      }
+    }
+
+    const anniversaries: AnniversaryItem[] = [];
+    if (Array.isArray(obj.anniversaries)) {
+      for (const item of obj.anniversaries) {
+        if (
+          item &&
+          typeof item === 'object' &&
+          typeof item.id === 'string' &&
+          item.id.trim() &&
+          typeof item.name === 'string' &&
+          item.name.trim() &&
+          typeof item.date === 'string' &&
+          isValidAnniversaryDate(item.date)
+        ) {
+          anniversaries.push({
+            id: item.id.trim(),
+            name: item.name.trim(),
+            date: item.date.trim(),
+            repeatYearly: Boolean(item.repeatYearly),
+          });
+        } else {
+          repaired = true;
+        }
+      }
+    }
+
+    const adjustDays: AdjustDayItem[] = [];
+    if (Array.isArray(obj.adjustDays)) {
+      for (const item of obj.adjustDays) {
+        if (
+          item &&
+          typeof item === 'object' &&
+          typeof item.id === 'string' &&
+          item.id.trim() &&
+          typeof item.date === 'string' &&
+          isValidIsoDate(item.date) &&
+          (item.kind === 'rest' || item.kind === 'makeup') &&
+          typeof item.name === 'string' &&
+          item.name.trim()
+        ) {
+          const fw =
+            typeof item.followWeekday === 'number' &&
+            Number.isInteger(item.followWeekday) &&
+            item.followWeekday >= 1 &&
+            item.followWeekday <= 7
+              ? item.followWeekday
+              : undefined;
+          adjustDays.push({
+            id: item.id.trim(),
+            date: item.date.trim(),
+            kind: item.kind,
+            name: item.name.trim(),
+            ...(fw ? { followWeekday: fw } : {}),
+          });
+        } else {
+          repaired = true;
+        }
+      }
+    }
+
+    return {
+      state: { version: 1, holidayOverrides, anniversaries, adjustDays },
+      storageUnavailable: false,
+      repaired,
+      notice: repaired ? '部分无效日历扩展记录已自动清理' : undefined,
+    };
+  } catch {
+    return {
+      state: EMPTY_CALENDAR_EXTRAS,
+      storageUnavailable: false,
+      repaired: true,
+      notice: '日历扩展数据读取失败，已重置',
+    };
+  }
+}
+
+export function saveStoredCalendarExtras(
+  state: CalendarExtrasState
+): { ok: true } | { ok: false; error: 'unavailable' | 'quota' | 'unknown' } {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { ok: false, error: 'unavailable' };
+    }
+    window.localStorage.setItem(
+      CALENDAR_EXTRAS_STORAGE_KEY,
+      JSON.stringify({ ...state, version: 1 })
+    );
+    return { ok: true };
+  } catch (err) {
+    const isQuota =
+      err instanceof DOMException &&
+      (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED');
+    return { ok: false, error: isQuota ? 'quota' : 'unknown' };
+  }
+}
+
+export interface LunarDayInfo {
+  shortLabel: string; // e.g. "正月" on 初一, else "初二"
+  fullLabel: string;  // e.g. "冬月十九"
+  holiday: string | null; // e.g. "元旦" | "除夕" | "春节" | "清明节" | "劳动节" | "端午节" | "中秋节" | "国庆节"
+}
+
+const KNOWN_SOLAR_HOLIDAYS: Record<string, string> = {
+  '01-01': '元旦',
+  '05-01': '劳动节',
+  '10-01': '国庆节',
+};
+
+const KNOWN_LUNAR_HOLIDAYS = new Set(['除夕', '春节', '端午节', '中秋节']);
+
+const lunarCache = new Map<string, LunarDayInfo>();
+
+export function getLunarInfo(iso: string): LunarDayInfo {
+  const cached = lunarCache.get(iso);
+  if (cached) return cached;
+
+  const [y, m, d] = iso.split('-').map((n) => parseInt(n, 10));
+  if (!y || !m || !d) {
+    return { shortLabel: '', fullLabel: '', holiday: null };
+  }
+
+  try {
+    const solar = Solar.fromYmd(y, m, d);
+    const lunar = solar.getLunar();
+    const monthCn = lunar.getMonthInChinese();
+    const dayCn = lunar.getDayInChinese();
+    const shortLabel = dayCn === '初一' ? `${monthCn}月` : dayCn;
+    const fullLabel = `${monthCn}月${dayCn}`;
+
+    let holiday: string | null = null;
+    const mmdd = `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (KNOWN_SOLAR_HOLIDAYS[mmdd]) {
+      holiday = KNOWN_SOLAR_HOLIDAYS[mmdd];
+    } else {
+      const jieqi = lunar.getJieQi();
+      if (jieqi === '清明') {
+        holiday = '清明节';
+      } else {
+        const lunarFests = lunar.getFestivals();
+        const found = lunarFests.find((f) => KNOWN_LUNAR_HOLIDAYS.has(f));
+        if (found) holiday = found;
+      }
+    }
+
+    const info: LunarDayInfo = { shortLabel, fullLabel, holiday };
+    lunarCache.set(iso, info);
+    return info;
+  } catch {
+    return { shortLabel: '', fullLabel: '', holiday: null };
+  }
+}
+
+export interface ResolvedVacation {
+  name: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+  startTime?: string; // HH:mm
+  isOverridden: boolean;
+  defaultName: string;
+  defaultStartDate: string;
+  defaultEndDate: string;
+  defaultStartTime?: string;
+  startBasis: string;
+  endBasis: string;
+}
+
+function addTwoHoursHHMM(startTime: string): string {
+  const total = Math.min(23 * 60 + 59, toMinutes(startTime) + 120);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function inferVacationNameFromSemester(semester: SemesterOption): string {
+  const label = `${semester.label} ${semester.termCode}`;
+  if (label.includes('春') || label.endsWith('-2')) return '寒假';
+  if (label.includes('秋') || label.endsWith('-1')) return '暑假';
+  const month = parseIsoDate(semester.firstWeekMonday).getMonth() + 1;
+  if (month >= 1 && month <= 4) return '寒假';
+  if (month >= 7 && month <= 10) return '暑假';
+  return '寒假';
+}
+
+export function resolveVacationForSemester(
+  semester: SemesterOption,
+  allSemesters: SemesterOption[],
+  exams: Exam[],
+  override?: HolidayOverride
+): ResolvedVacation {
+  const sortedSemesters = [...allSemesters].sort((a, b) =>
+    a.firstWeekMonday.localeCompare(b.firstWeekMonday)
+  );
+  const nextSemester = sortedSemesters.find(
+    (s) => s.id !== semester.id && s.firstWeekMonday > semester.firstWeekMonday
+  );
+
+  // Default start: latest exam end (startTime + 2h), else semester end date
+  const validExams = [...exams]
+    .filter((e) => isValidIsoDate(e.date))
+    .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
+  const lastExam = validExams[validExams.length - 1];
+
+  const defaultStartDate = lastExam
+    ? lastExam.date
+    : toIsoDate(addDays(parseIsoDate(semester.firstWeekMonday), semester.totalWeeks * 7));
+  const defaultStartTime = lastExam ? addTwoHoursHHMM(lastExam.startTime || '09:00') : undefined;
+  const startBasis = lastExam
+    ? `按最后一门考试「${lastExam.name}」结束估算（${lastExam.startTime} + 2 小时）`
+    : '当前无考试记录，按学期结束推算';
+
+  // Default end: next semester first Monday, else defaultStart + 60 days
+  const defaultEndDate = nextSemester
+    ? nextSemester.firstWeekMonday
+    : toIsoDate(addDays(parseIsoDate(defaultStartDate), 60));
+  const endBasis = nextSemester
+    ? `下一学期「${nextSemester.label}」首周周一`
+    : '无后续学期，默认开始后 60 天';
+
+  // Infer holiday name from next semester (or current semester fallback)
+  let defaultName: string;
+  if (nextSemester) {
+    defaultName = inferVacationNameFromSemester(nextSemester);
+  } else {
+    const startMonth = parseIsoDate(defaultStartDate).getMonth() + 1;
+    defaultName = startMonth >= 6 && startMonth <= 9 ? '暑假' : '寒假';
+  }
+
+  return {
+    name: override?.name || defaultName,
+    startDate: override?.startDate || defaultStartDate,
+    endDate: override?.endDate || defaultEndDate,
+    startTime: override?.startTime ?? defaultStartTime,
+    isOverridden: Boolean(override),
+    defaultName,
+    defaultStartDate,
+    defaultEndDate,
+    defaultStartTime,
+    startBasis,
+    endBasis,
+  };
+}
+
+export interface SemesterDayBadge {
+  kind: 'week' | 'vacation';
+  label: string;
+  weekNumber: number;
+  inSemester: boolean;
+}
+
+export function getSemesterStatusBadge(
+  dateIso: string,
+  semester: SemesterOption,
+  allSemesters: SemesterOption[],
+  exams: Exam[],
+  holidayOverrides: Record<string, HolidayOverride>
+): SemesterDayBadge {
+  const dateObj = parseIsoDate(dateIso);
+  const weekNum = getWeekNumber(dateObj, semester.firstWeekMonday);
+  const inSemester = weekNum >= 1 && weekNum <= semester.totalWeeks;
+  const override = holidayOverrides[semester.id];
+  const resolved = resolveVacationForSemester(semester, allSemesters, exams, override);
+
+  // Explicit user override range takes priority
+  if (override && dateIso >= override.startDate && dateIso <= override.endDate) {
+    return {
+      kind: 'vacation',
+      label: override.name,
+      weekNumber: weekNum,
+      inSemester: false,
+    };
+  }
+
+  // Before semester first week Monday -> upcoming semester's preceding vacation (e.g. 2027 春季 -> 寒假)
+  if (weekNum < 1) {
+    return {
+      kind: 'vacation',
+      label: override?.name || inferVacationNameFromSemester(semester),
+      weekNumber: weekNum,
+      inSemester: false,
+    };
+  }
+
+  // After semester total weeks -> resolved vacation name
+  if (weekNum > semester.totalWeeks) {
+    return {
+      kind: 'vacation',
+      label: resolved.name,
+      weekNumber: weekNum,
+      inSemester: false,
+    };
+  }
+
+  // Default computed vacation range (e.g. after last exam even if within totalWeeks)
+  if (!override && resolved.startDate && resolved.endDate && dateIso >= resolved.startDate && dateIso <= resolved.endDate) {
+    return {
+      kind: 'vacation',
+      label: resolved.name,
+      weekNumber: weekNum,
+      inSemester: true,
+    };
+  }
+
+  return {
+    kind: 'week',
+    label: `第 ${weekNum} 周`,
+    weekNumber: weekNum,
+    inSemester,
+  };
+}
+
+export function getAnniversariesForDate(
+  dateIso: string,
+  anniversaries: AnniversaryItem[]
+): AnniversaryItem[] {
+  const mmdd = dateIso.slice(5, 10);
+  return anniversaries.filter((a) => {
+    if (a.repeatYearly) {
+      return a.date.length === 5 ? a.date === mmdd : a.date.slice(5, 10) === mmdd;
+    }
+    return a.date === dateIso;
+  });
+}
+
+export function getAdjustDaysForDate(
+  dateIso: string,
+  adjustDays: AdjustDayItem[]
+): AdjustDayItem[] {
+  return adjustDays.filter((a) => a.date === dateIso);
+}
+
+export function getExamsForDate(dateIso: string, exams: Exam[]): Exam[] {
+  return exams.filter((e) => e.date === dateIso);
+}
+
+export function isDateInVacation(
+  dateIso: string,
+  semester: SemesterOption,
+  allSemesters: SemesterOption[],
+  exams: Exam[],
+  holidayOverrides: Record<string, HolidayOverride>
+): { inVacation: boolean; name: string } {
+  const badge = getSemesterStatusBadge(dateIso, semester, allSemesters, exams, holidayOverrides);
+  return { inVacation: badge.kind === 'vacation', name: badge.label };
+}

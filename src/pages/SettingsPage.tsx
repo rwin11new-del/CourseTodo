@@ -1,11 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Bell, FileText, RotateCcw } from '../components/icons';
+import { AlertTriangle, Bell, CalendarDays, FileText, Plus, RotateCcw, Trash2 } from '../components/icons';
 import type {
+  Exam,
   PeriodTime,
   ReminderSettings,
   SemesterOption,
   ThemePreference,
 } from '../data/types';
+import {
+  type AnniversaryItem,
+  type HolidayOverride,
+  createAnniversaryId,
+  isValidAnniversaryDate,
+  resolveVacationForSemester,
+} from '../data/calendarExtras';
 import { isValidIsoDate } from '../data/exams';
 import { isMondayIso, snapToMondayIso } from '../data/timetable';
 import type { ParseTimetableResult } from '../data/pdfImport';
@@ -24,6 +32,13 @@ interface SettingsPageProps {
   periods: PeriodTime[];
   onUpdatePeriod: (period: number, field: 'start' | 'end', value: string) => void;
   onResetPeriods: () => void;
+  exams: Exam[];
+  holidayOverrides: Record<string, HolidayOverride>;
+  onSaveHolidayOverride: (semesterId: string, override: HolidayOverride) => void;
+  onClearHolidayOverride: (semesterId: string) => void;
+  anniversaries: AnniversaryItem[];
+  onAddAnniversary: (item: AnniversaryItem) => void;
+  onDeleteAnniversary: (id: string) => void;
   reminders: ReminderSettings;
   onChangeReminders: (next: ReminderSettings) => void;
   onCheckRemindersNow?: () => void;
@@ -65,6 +80,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   periods,
   onUpdatePeriod,
   onResetPeriods,
+  exams,
+  holidayOverrides,
+  onSaveHolidayOverride,
+  onClearHolidayOverride,
+  anniversaries,
+  onAddAnniversary,
+  onDeleteAnniversary,
   reminders,
   onChangeReminders,
   onCheckRemindersNow,
@@ -72,6 +94,37 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   dataSource,
 }) => {
   const activeSemester = semesters.find((s) => s.id === activeSemesterId) ?? semesters[0];
+  const resolvedVacation = resolveVacationForSemester(
+    activeSemester,
+    semesters,
+    exams,
+    holidayOverrides[activeSemester.id]
+  );
+
+  const [vacName, setVacName] = useState(resolvedVacation.name);
+  const [vacStart, setVacStart] = useState(resolvedVacation.startDate);
+  const [vacEnd, setVacEnd] = useState(resolvedVacation.endDate);
+  const [vacStartTime, setVacStartTime] = useState(resolvedVacation.startTime ?? '');
+  const [vacError, setVacError] = useState('');
+
+  useEffect(() => {
+    setVacName(resolvedVacation.name);
+    setVacStart(resolvedVacation.startDate);
+    setVacEnd(resolvedVacation.endDate);
+    setVacStartTime(resolvedVacation.startTime ?? '');
+    setVacError('');
+  }, [
+    activeSemester.id,
+    resolvedVacation.name,
+    resolvedVacation.startDate,
+    resolvedVacation.endDate,
+    resolvedVacation.startTime,
+  ]);
+
+  const [annName, setAnnName] = useState('');
+  const [annDate, setAnnDate] = useState('01-01');
+  const [annRepeat, setAnnRepeat] = useState(true);
+  const [annError, setAnnError] = useState('');
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     return Notification.permission;
@@ -370,6 +423,260 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </section>
 
+      {/* Vacation settings (per semester) */}
+      <section className="prism-glass-panel" aria-label="寒暑假设置">
+        <div className="section-head">
+          <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <CalendarDays size={16} aria-hidden="true" />
+            寒暑假设置
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              className={`tag-pill ${resolvedVacation.isOverridden ? 'cal-tag-amber' : 'cal-tag-holiday'}`}
+            >
+              {resolvedVacation.isOverridden ? '已自定义覆盖' : '默认推算'}
+            </span>
+            {resolvedVacation.isOverridden ? (
+              <button
+                type="button"
+                className="btn-glass"
+                style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                onClick={() => onClearHolidayOverride(activeSemester.id)}
+              >
+                <RotateCcw size={12} />
+                <span>恢复默认</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 8px 8px' }}>
+          <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', lineHeight: 1.5 }}>
+            当前学期：{activeSemester.label}。开始：{resolvedVacation.startBasis}；结束：{resolvedVacation.endBasis}。
+          </div>
+
+          <div className="form-row-2">
+            <label className="form-field">
+              <span className="form-label">假期名称</span>
+              <input
+                className="form-input"
+                style={{ height: 38 }}
+                placeholder="例如：寒假 / 暑假"
+                value={vacName}
+                onChange={(e) => {
+                  setVacName(e.target.value);
+                  if (vacError) setVacError('');
+                }}
+              />
+            </label>
+            <label className="form-field">
+              <span className="form-label">开始时间（选填）</span>
+              <input
+                type="time"
+                className="form-input tabular-nums period-time-input"
+                style={{ height: 38 }}
+                value={vacStartTime}
+                onChange={(e) => setVacStartTime(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="form-row-2">
+            <div className="form-field">
+              <span className="form-label">开始日期</span>
+              <GlassDatePicker
+                ariaLabel="假期开始日期"
+                value={vacStart}
+                onChange={(v) => {
+                  setVacStart(v);
+                  if (vacError) setVacError('');
+                }}
+              />
+            </div>
+            <div className="form-field">
+              <span className="form-label">结束日期</span>
+              <GlassDatePicker
+                ariaLabel="假期结束日期"
+                value={vacEnd}
+                onChange={(v) => {
+                  setVacEnd(v);
+                  if (vacError) setVacError('');
+                }}
+              />
+            </div>
+          </div>
+
+          {vacError ? (
+            <p role="alert" style={{ fontSize: 12.5, color: 'var(--rose)', fontWeight: 500 }}>
+              {vacError}
+            </p>
+          ) : null}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ height: 34, padding: '0 14px', fontSize: 13 }}
+              onClick={() => {
+                if (!vacName.trim()) {
+                  setVacError('请填写假期名称');
+                  return;
+                }
+                if (!isValidIsoDate(vacStart) || !isValidIsoDate(vacEnd)) {
+                  setVacError('请填写有效的起止日期');
+                  return;
+                }
+                if (vacEnd < vacStart) {
+                  setVacError('结束日期不能早于开始日期');
+                  return;
+                }
+                onSaveHolidayOverride(activeSemester.id, {
+                  name: vacName.trim(),
+                  startDate: vacStart,
+                  endDate: vacEnd,
+                  ...(vacStartTime.trim() ? { startTime: vacStartTime.trim() } : {}),
+                });
+              }}
+            >
+              <span>保存假期设置</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Anniversary management */}
+      <section className="prism-glass-panel" aria-label="纪念日管理">
+        <div className="section-head">
+          <span className="section-title">纪念日管理</span>
+          <span className="section-meta tabular-nums">{anniversaries.length} 条</span>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 8px 8px' }}>
+          <form
+            style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!annName.trim()) {
+                setAnnError('请填写纪念日名称');
+                return;
+              }
+              if (!isValidAnniversaryDate(annDate)) {
+                setAnnError('日期格式须为 YYYY-MM-DD 或 MM-DD');
+                return;
+              }
+              onAddAnniversary({
+                id: createAnniversaryId(),
+                name: annName.trim(),
+                date: annDate.trim(),
+                repeatYearly: annRepeat,
+              });
+              setAnnName('');
+              setAnnError('');
+            }}
+          >
+            <label className="form-field" style={{ flex: '1 1 160px', minWidth: 140 }}>
+              <span className="form-label">名称</span>
+              <input
+                className="form-input"
+                style={{ height: 36 }}
+                placeholder="例如：生日 / 校庆"
+                value={annName}
+                onChange={(e) => {
+                  setAnnName(e.target.value);
+                  if (annError) setAnnError('');
+                }}
+              />
+            </label>
+            <label className="form-field" style={{ flex: '0 1 178px', minWidth: 148 }}>
+              <span className="form-label">日期</span>
+              <input
+                className="form-input tabular-nums"
+                style={{ height: 36 }}
+                placeholder="YYYY-MM-DD 或 MM-DD"
+                value={annDate}
+                onChange={(e) => {
+                  setAnnDate(e.target.value);
+                  if (annError) setAnnError('');
+                }}
+              />
+            </label>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                height: 36,
+                fontSize: 13,
+                color: 'var(--ink-secondary)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={annRepeat}
+                onChange={(e) => setAnnRepeat(e.target.checked)}
+              />
+              <span>每年重复</span>
+            </label>
+            <button type="submit" className="btn-primary" style={{ height: 36, padding: '0 13px', fontSize: 13 }}>
+              <Plus size={14} strokeWidth={2.2} />
+              <span>添加纪念日</span>
+            </button>
+          </form>
+
+          {annError ? (
+            <p role="alert" style={{ fontSize: 12.5, color: 'var(--rose)', fontWeight: 500 }}>
+              {annError}
+            </p>
+          ) : null}
+
+          {anniversaries.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {anniversaries.map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '7px 10px',
+                    borderRadius: 'var(--r-control)',
+                    background: 'var(--glass-subtle-bg)',
+                    border: '1px solid var(--divider)',
+                    fontSize: 13,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="tag-pill cal-tag-anniv" style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}>
+                      纪念日
+                    </span>
+                    <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{item.name}</span>
+                    <span className="tabular-nums" style={{ color: 'var(--ink-secondary)' }}>{item.date}</span>
+                    {item.repeatYearly ? (
+                      <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>每年重复</span>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    style={{ width: 30, height: 30 }}
+                    aria-label={`删除纪念日 ${item.name}`}
+                    onClick={() => onDeleteAnniversary(item.id)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ padding: '10px 4px', fontSize: 13, color: 'var(--ink-muted)' }}>
+              暂未添加纪念日，添加后将在日历对应日期显示标记。
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Editable 12-period bell schedule */}
       <section className="prism-glass-panel">
         <div className="section-head">
@@ -380,14 +687,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </button>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))',
-            gap: 8,
-            padding: '2px 4px 6px',
-          }}
-        >
+        <div className="period-grid">
           {periods.map((p) => (
             <div
               key={p.period}
@@ -395,7 +695,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 8,
+                gap: 6,
                 padding: '8px 10px',
                 background: 'var(--glass-subtle-bg)',
                 border: '1px solid var(--divider)',
@@ -404,15 +704,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             >
               <span
                 className="tabular-nums"
-                style={{ width: 28, flexShrink: 0, fontSize: 13, fontWeight: 700, color: 'var(--ink-secondary)' }}
+                style={{ width: 24, flexShrink: 0, fontSize: 13, fontWeight: 700, color: 'var(--ink-secondary)' }}
               >
                 {String(p.period).padStart(2, '0')}
               </span>
               <input
                 type="time"
                 aria-label={`第 ${p.period} 节开始时间`}
-                className="form-input tabular-nums"
-                style={{ height: 34, padding: '0 6px', fontSize: 13, flex: 1, minWidth: 0 }}
+                className="form-input tabular-nums period-time-input"
                 value={p.start}
                 onChange={(e) => onUpdatePeriod(p.period, 'start', e.target.value)}
               />
@@ -420,8 +719,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <input
                 type="time"
                 aria-label={`第 ${p.period} 节结束时间`}
-                className="form-input tabular-nums"
-                style={{ height: 34, padding: '0 6px', fontSize: 13, flex: 1, minWidth: 0 }}
+                className="form-input tabular-nums period-time-input"
                 value={p.end}
                 onChange={(e) => onUpdatePeriod(p.period, 'end', e.target.value)}
               />

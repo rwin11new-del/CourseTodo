@@ -8,8 +8,8 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成首页 `domain-mock` 警示标签修改：`暂时接入 mockCourses · 未导入课表 · 仅供展示`（专用液态玻璃红系 `.tag-pill-mock-warn`，浅色实测 5.14:1、深色 6.22:1），`imported` 保持「已导入课表」。`npm run build`、`git diff --check`、Playwright 浅/深核对通过（0 控制台/页面错误）。 |
-| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data）f322a69 已完成迁移 003、假期估算、纪念日校验与调休加课。calendar 4/4、domain、phase34 4/4、PDF 5/5、tsc 和 cargo check 通过。未测桌面旧库升级与前端联调。 |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui） |
+| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
 
@@ -28,6 +28,8 @@
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 - **主人界面修订已完成并合并本地 main（`64ab41f`，尚未推送，待主人再次验收）**：透明液态玻璃分段滑块/开关、桌面侧栏与 390px 移动底栏浮动玻璃导航胶囊 + 滑动透镜指示器动画（拉伸/回弹、可打断、减少动态效果降级）、柔和焦点环；首页 mockCourses 标签按主人撤销保持原样。预览 `http://127.0.0.1:4310/` 与截图 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\` 已更新，快速冒烟通过（真实 PDF 导入 20 门、深浅/移动/滑块/开关正常，0 控制台错误）；验收通过后再最终打包与推送。
 ## 刚干完什么
+
+- 2026-12-27 前端（phase34-ui，界面修订与日历扩展）：① UI 修订：深色玻璃通透化（降透明度与 blur，保留清晰对比度）；`GlassSelect` 菜单项统一透明液态玻璃胶囊（`999px`）；`GlassDatePicker` 日格改为正圆（`34×34`、`999px`）；设置页 12 节作息网格扩宽至 `minmax(min(276px, 100%), 1fr)` 确保 `HH:mm` 完整不裁切；`.content-stage` 增加 `scrollbar-gutter: stable` 彻底消除日历月/周/日切换跳动（实测 `title`/`toolbar`/`seg` 坐标零偏移）。② 新增日历扩展（`lunar-typescript@1.9.0`、`src/data/calendarExtras.ts`、`course-todo.calendar-extras.v1`）：农历与法定节假日（元旦/除夕/春节/清明节/劳动节/端午节/中秋节/国庆节）；寒暑假默认推算（末场考试+2h 至下学期首周周一）与按学期覆盖/恢复默认；纪念日增删与日历展示；首页与日历原「未开学」替换为具体假期名称（如「寒假」「暑假」或覆盖名）；四色语义（上课蓝/假期节日调休绿/考试加课补课琥珀/未导入 mock 红）；首页新增「设置调休」弹窗（`AdjustDaysModal`）支持调休隐藏常规课与加课按星期套课并联动日历/提醒/冲突检测。已通过 `npm run build`、`git diff --check`、Playwright 15/15（0 控制台/页面错误，8 张截图复核）；未改 `src-tauri` 与 `src/domain`。
 
 - 2026-12-27 前端（phase34-ui，首页 mock 标签修订）：`src/pages/TodayPage.tsx` 中 `dataSource === 'domain-mock'` 标签改为「暂时接入 mockCourses · 未导入课表 · 仅供展示」，`src/styles/base.css` 新增专用半透明红玻璃样式 `.tag-pill-mock-warn`（含深色变体，浅色实测对比度 5.14:1、深色 6.22:1）；`imported`「已导入课表」与其他页面保持不变。已通过 `npm run build`、`git diff --check`、Playwright 浅/深截图核对（0 控制台/页面错误）。
 

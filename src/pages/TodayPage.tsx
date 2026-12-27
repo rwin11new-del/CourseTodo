@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Clock, MapPin, Play, Check, Plus, Sparkles, RotateCcw } from '../components/icons';
+import { Clock, MapPin, Play, Check, Plus, Sparkles, RotateCcw, CalendarDays } from '../components/icons';
 import type { CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
 import {
   COURSE_TYPE_META,
@@ -10,6 +10,16 @@ import {
   toIsoDate,
   toMinutes,
 } from '../data/schedule';
+import {
+  type AdjustDayItem,
+  type AnniversaryItem,
+  type HolidayOverride,
+  getAdjustDaysForDate,
+  getAnniversariesForDate,
+  getExamsForDate,
+  getLunarInfo,
+  getSemesterStatusBadge,
+} from '../data/calendarExtras';
 import {
   formatOverrideActionLabel,
   getEffectiveCoursesForDate,
@@ -24,8 +34,13 @@ import { ExamsSection } from '../components/today/ExamsSection';
 
 interface TodayPageProps {
   semester: SemesterOption;
+  allSemesters: SemesterOption[];
   courses: CourseItem[];
   overrides: SessionOverride[];
+  adjustDays: AdjustDayItem[];
+  holidayOverrides: Record<string, HolidayOverride>;
+  anniversaries: AnniversaryItem[];
+  onOpenAdjustDays: (triggerEl: HTMLElement) => void;
   onDeleteOverride: (overrideId: string) => void;
   todos: TodoItem[];
   exams: Exam[];
@@ -49,8 +64,13 @@ interface TodayPageProps {
 
 export const TodayPage: React.FC<TodayPageProps> = ({
   semester,
+  allSemesters,
   courses,
   overrides,
+  adjustDays,
+  holidayOverrides,
+  anniversaries,
+  onOpenAdjustDays,
   onDeleteOverride,
   todos,
   exams,
@@ -75,14 +95,27 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   const todayIso = toIsoDate(now);
   const currentWeekRaw = getWeekNumber(now, semester.firstWeekMonday);
   const inSemester = currentWeekRaw >= 1 && currentWeekRaw <= semester.totalWeeks;
-  const weekBadgeText =
-    currentWeekRaw < 1
-      ? '未开学'
-      : currentWeekRaw > semester.totalWeeks
-        ? '已结课'
-        : `第 ${currentWeekRaw} 周`;
+  const statusBadge = getSemesterStatusBadge(
+    todayIso,
+    semester,
+    allSemesters,
+    exams,
+    holidayOverrides
+  );
+  const weekBadgeText = statusBadge.label;
+  const isVacationToday = statusBadge.kind === 'vacation';
+  const todayLunar = getLunarInfo(todayIso);
+  const todayAdjusts = getAdjustDaysForDate(todayIso, adjustDays);
+  const todayAnniversaries = getAnniversariesForDate(todayIso, anniversaries);
+  const todayExams = getExamsForDate(todayIso, exams);
 
-  const todayCourses = getEffectiveCoursesForDate(todayIso, semester, courses, overrides);
+  const todayCourses = getEffectiveCoursesForDate(
+    todayIso,
+    semester,
+    courses,
+    overrides,
+    adjustDays
+  );
   const todayOverrides = getOverridesTouchingDates([todayIso], courses, overrides);
   const unscheduled = inSemester
     ? courses.filter(
@@ -124,17 +157,42 @@ export const TodayPage: React.FC<TodayPageProps> = ({
           <div className="today-hero-copy">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span
-                className="tag-pill tabular-nums"
-                style={{
-                  background: inSemester ? 'var(--accent-soft)' : 'var(--slate-tag-soft)',
-                  color: inSemester ? 'var(--accent-ink)' : 'var(--slate-tag)',
-                }}
+                className={`tag-pill tabular-nums ${isVacationToday ? 'cal-tag-holiday' : ''}`}
+                style={
+                  isVacationToday
+                    ? undefined
+                    : {
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent-ink)',
+                      }
+                }
               >
                 {weekBadgeText}
               </span>
               <span style={{ fontSize: 13.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                {formatChineseDateHeader(now)}
+                {formatChineseDateHeader(now)} · 农历{todayLunar.fullLabel}
               </span>
+              {todayLunar.holiday ? (
+                <span className="tag-pill cal-tag-holiday">{todayLunar.holiday}</span>
+              ) : null}
+              {todayAdjusts.map((adj) => (
+                <span
+                  key={adj.id}
+                  className={`tag-pill ${adj.kind === 'rest' ? 'cal-tag-holiday' : 'cal-tag-amber'}`}
+                >
+                  {adj.kind === 'rest' ? `调休 · ${adj.name}` : `加课 · ${adj.name}`}
+                </span>
+              ))}
+              {todayExams.map((ex) => (
+                <span key={ex.id} className="tag-pill cal-tag-amber">
+                  考试 · {ex.name}
+                </span>
+              ))}
+              {todayAnniversaries.map((ann) => (
+                <span key={ann.id} className="tag-pill cal-tag-anniv">
+                  {ann.name}
+                </span>
+              ))}
               {dataSource === 'domain-mock' ? (
                 <span className="tag-pill tag-pill-mock-warn">
                   暂时接入 mockCourses · 未导入课表 · 仅供展示
@@ -188,6 +246,14 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               >
                 <Play size={14} strokeWidth={2.2} />
                 <span>开启 25 分钟专注</span>
+              </button>
+              <button
+                type="button"
+                className="btn-glass pressable"
+                onClick={(e) => onOpenAdjustDays(e.currentTarget)}
+              >
+                <CalendarDays size={14} />
+                <span>设置调休</span>
               </button>
               {nextCourse ? (
                 <button
@@ -321,9 +387,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             >
               {inSemester
                 ? `第 ${currentWeekRaw} 周今天暂无排课，适合推进待办或复习。`
-                : currentWeekRaw < 1
-                  ? `当前尚未开学（首周周一 ${semester.firstWeekMonday}），暂无今日课程。`
-                  : `当前学期已结课（共 ${semester.totalWeeks} 周），暂无今日课程。`}
+                : `当前为${statusBadge.label}（首周周一 ${semester.firstWeekMonday}），暂无今日固定课程。`}
             </div>
           )}
 

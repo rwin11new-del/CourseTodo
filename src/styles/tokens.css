@@ -202,23 +202,23 @@
   /* Dropdown / popover tokens */
   --popover-bg: linear-gradient(
     160deg,
-    rgba(255, 255, 255, 0.94) 0%,
-    rgba(242, 243, 246, 0.92) 100%
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(245, 247, 250, 0.72) 100%
   );
-  --popover-item-hover: rgba(55, 101, 246, 0.08);
-  --popover-item-active: rgba(55, 101, 246, 0.13);
+  --popover-item-hover: rgba(24, 29, 37, 0.05);
+  --popover-item-active: rgba(255, 255, 255, 0.86);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* === Dark Mode: Anchored on #181D25 + Bright Crisp Text + Cobalt #3765F6 === */
+  /* === Dark Mode: Crisp Translucent Glass over #141922 with Vibrant Ambient Field === */
   --ambient-light-field:
-    radial-gradient(54% 60% at 16% 18%, rgba(55, 101, 246, 0.18) 0%, transparent 64%),
-    radial-gradient(46% 52% at 86% 20%, rgba(195, 206, 215, 0.07) 0%, transparent 60%),
-    radial-gradient(50% 56% at 78% 82%, rgba(112, 252, 142, 0.10) 0%, transparent 64%),
-    radial-gradient(42% 48% at 20% 84%, rgba(40, 73, 200, 0.14) 0%, transparent 60%),
-    #181d25;
+    radial-gradient(58% 62% at 14% 16%, rgba(55, 101, 246, 0.28) 0%, transparent 62%),
+    radial-gradient(48% 54% at 86% 18%, rgba(120, 155, 255, 0.14) 0%, transparent 58%),
+    radial-gradient(52% 58% at 78% 84%, rgba(112, 252, 142, 0.16) 0%, transparent 62%),
+    radial-gradient(46% 52% at 18% 86%, rgba(40, 73, 200, 0.24) 0%, transparent 60%),
+    #141922;
 
   --ink-primary: #f3f5f9;
   --ink-secondary: #b4c0cf;
@@ -251,22 +251,22 @@
 
   --glass-neutral-bg: linear-gradient(
     154deg,
-    rgba(255, 255, 255, 0.08) 0%,
-    rgba(30, 36, 48, 0.62) 52%,
-    rgba(255, 255, 255, 0.04) 100%
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(20, 26, 36, 0.34) 55%,
+    rgba(255, 255, 255, 0.025) 100%
   );
   --glass-sidebar-bg: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.055) 0%,
-    rgba(20, 24, 32, 0.72) 100%
+    rgba(255, 255, 255, 0.035) 0%,
+    rgba(16, 21, 30, 0.38) 100%
   );
-  --glass-topbar-bg: rgba(24, 29, 37, 0.62);
-  --glass-subtle-bg: rgba(255, 255, 255, 0.045);
-  --glass-hover-bg: rgba(255, 255, 255, 0.09);
-  --glass-rim: rgba(195, 206, 215, 0.22);
+  --glass-topbar-bg: rgba(18, 23, 32, 0.36);
+  --glass-subtle-bg: rgba(255, 255, 255, 0.03);
+  --glass-hover-bg: rgba(255, 255, 255, 0.07);
+  --glass-rim: rgba(215, 226, 240, 0.18);
   --glass-bevel:
-    inset 0 1.4px 0 rgba(255, 255, 255, 0.20),
-    inset 1px 0 0 rgba(255, 255, 255, 0.10);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08);
 
   --glass-caustic-blue:
     0 24px 52px -18px rgba(0, 0, 0, 0.56),
@@ -292,12 +292,12 @@
 
   --surface-sheet: linear-gradient(
     158deg,
-    rgba(32, 39, 51, 0.94) 0%,
-    rgba(24, 29, 37, 0.92) 100%
+    rgba(26, 33, 46, 0.72) 0%,
+    rgba(16, 21, 30, 0.66) 100%
   );
-  --surface-overlay: rgba(10, 13, 18, 0.58);
-  --surface-input: rgba(255, 255, 255, 0.06);
-  --surface-segment: rgba(255, 255, 255, 0.06);
+  --surface-overlay: rgba(8, 11, 16, 0.42);
+  --surface-input: rgba(255, 255, 255, 0.04);
+  --surface-segment: rgba(255, 255, 255, 0.045);
   /* iOS 27 translucent light-glass capsule; #c4d6ff guarantees >= 5.0:1 contrast on all dark pills */
   --surface-segment-thumb: linear-gradient(
     180deg,
@@ -351,11 +351,11 @@
 
   --popover-bg: linear-gradient(
     160deg,
-    rgba(36, 43, 56, 0.96) 0%,
-    rgba(24, 29, 37, 0.96) 100%
+    rgba(28, 36, 50, 0.64) 0%,
+    rgba(16, 21, 30, 0.58) 100%
   );
-  --popover-item-hover: rgba(142, 174, 255, 0.14);
-  --popover-item-active: rgba(55, 101, 246, 0.28);
+  --popover-item-hover: rgba(255, 255, 255, 0.09);
+  --popover-item-active: rgba(255, 255, 255, 0.13);
 }
 
 @media (prefers-contrast: more) {

@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertTriangle, ChevronLeft, ChevronRight, CalendarDays, RotateCcw } from '../components/icons';
-import type { CalendarViewMode, CourseItem, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
+import type { CalendarViewMode, CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
 import {
   COURSE_TYPE_META,
   WEEKDAY_SHORT,
@@ -16,6 +16,16 @@ import {
   getEffectiveCoursesForDate,
   getOverridesTouchingDates,
 } from '../data/adjustments';
+import {
+  type AdjustDayItem,
+  type AnniversaryItem,
+  type HolidayOverride,
+  getAdjustDaysForDate,
+  getAnniversariesForDate,
+  getExamsForDate,
+  getLunarInfo,
+  getSemesterStatusBadge,
+} from '../data/calendarExtras';
 import type { ParseTimetableResult } from '../data/pdfImport';
 import { PdfImportButton, type PdfImportButtonHandle } from '../components/import/PdfImportControl';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
@@ -23,8 +33,14 @@ import { PAGE_SWITCH_TRANSITION } from '../components/motion/springs';
 
 interface CalendarPageProps {
   semester: SemesterOption;
+  allSemesters: SemesterOption[];
   courses: CourseItem[];
+  exams: Exam[];
   overrides: SessionOverride[];
+  adjustDays: AdjustDayItem[];
+  holidayOverrides: Record<string, HolidayOverride>;
+  anniversaries: AnniversaryItem[];
+  dataSource: 'domain-mock' | 'local-fallback' | 'imported';
   onDeleteOverride: (overrideId: string) => void;
   todos: TodoItem[];
   periods: PeriodTime[];
@@ -34,8 +50,14 @@ interface CalendarPageProps {
 
 export const CalendarPage: React.FC<CalendarPageProps> = ({
   semester,
+  allSemesters,
   courses,
+  exams,
   overrides,
+  adjustDays,
+  holidayOverrides,
+  anniversaries,
+  dataSource,
   onDeleteOverride,
   todos,
   periods,
@@ -54,14 +76,21 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const weekDateIsos = useMemo(() => weekDays.map((d) => toIsoDate(d)), [weekStart.getTime()]);
   const weekNumberRaw = getWeekNumber(weekStart, semester.firstWeekMonday);
   const weekInSemester = weekNumberRaw >= 1 && weekNumberRaw <= semester.totalWeeks;
+  const weekStatusBadge = getSemesterStatusBadge(
+    toIsoDate(weekStart),
+    semester,
+    allSemesters,
+    exams,
+    holidayOverrides
+  );
 
   const weekCoursesByDate = useMemo(() => {
     const map = new Map<string, CourseItem[]>();
     for (const iso of weekDateIsos) {
-      map.set(iso, getEffectiveCoursesForDate(iso, semester, courses, overrides));
+      map.set(iso, getEffectiveCoursesForDate(iso, semester, courses, overrides, adjustDays));
     }
     return map;
-  }, [weekDateIsos, semester, courses, overrides]);
+  }, [weekDateIsos, semester, courses, overrides, adjustDays]);
 
   const weekHasAnyCourse = useMemo(() => {
     for (const list of weekCoursesByDate.values()) {
@@ -73,6 +102,17 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const dayWeekRaw = getWeekNumber(anchorDate, semester.firstWeekMonday);
   const dayInSemester = dayWeekRaw >= 1 && dayWeekRaw <= semester.totalWeeks;
   const dayIso = toIsoDate(anchorDate);
+  const dayStatusBadge = getSemesterStatusBadge(
+    dayIso,
+    semester,
+    allSemesters,
+    exams,
+    holidayOverrides
+  );
+  const dayLunar = getLunarInfo(dayIso);
+  const dayExams = getExamsForDate(dayIso, exams);
+  const dayAdjusts = getAdjustDaysForDate(dayIso, adjustDays);
+  const dayAnniversaries = getAnniversariesForDate(dayIso, anniversaries);
 
   const activeWeekRaw = mode === 'week' ? weekNumberRaw : dayWeekRaw;
   const activeWeekInSemester = mode === 'week' ? weekInSemester : dayInSemester;
@@ -85,8 +125,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   }, [allUnscheduled, activeWeekInSemester, activeWeekRaw]);
 
   const dayCourses = useMemo(
-    () => getEffectiveCoursesForDate(dayIso, semester, courses, overrides),
-    [dayIso, semester, courses, overrides]
+    () => getEffectiveCoursesForDate(dayIso, semester, courses, overrides, adjustDays),
+    [dayIso, semester, courses, overrides, adjustDays]
   );
 
   const dayTodos = todos.filter((t) => t.date === dayIso);
@@ -120,20 +160,14 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     mode === 'month'
       ? `${anchorDate.getFullYear()} 年 ${anchorDate.getMonth() + 1} 月`
       : mode === 'week'
-        ? weekInSemester
-          ? `第 ${weekNumberRaw} 周`
-          : weekNumberRaw < 1
-            ? '未开学'
-            : '已结课'
+        ? weekStatusBadge.label
         : `${anchorDate.getMonth() + 1} 月 ${anchorDate.getDate()} 日`;
 
   const subHeaderText =
-    mode === 'week' && !weekInSemester
+    mode === 'week' && weekStatusBadge.kind === 'vacation'
       ? `首周周一 ${semester.firstWeekMonday} · 共 ${semester.totalWeeks} 周`
       : mode === 'day'
-        ? dayInSemester
-          ? `第 ${dayWeekRaw} 周`
-          : '非学期周'
+        ? `${dayStatusBadge.label} · 农历${dayLunar.fullLabel}`
         : null;
 
   return (
@@ -197,6 +231,14 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           </div>
         </div>
 
+        {dataSource !== 'imported' ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+            <span className="tag-pill tag-pill-mock-warn">
+              暂时接入 mockCourses · 未导入课表 · 仅供展示
+            </span>
+          </div>
+        ) : null}
+
         {importError ? (
           <div className="form-error-banner calendar-import-error" role="alert">
             <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
@@ -232,12 +274,10 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             style={{ overflowX: 'auto', padding: 12 }}
           >
             {!weekInSemester && !weekHasAnyCourse ? (
-              <div className="calendar-week-notice" role="status">
+              <div className="calendar-week-notice cal-tag-holiday" role="status">
                 <CalendarDays size={15} aria-hidden="true" />
                 <span>
-                  {weekNumberRaw < 1
-                    ? `所选周尚未开学（首周周一：${semester.firstWeekMonday}），请切换至学期周次或点击「今天」。`
-                    : `所选周已超出本学期总周数（共 ${semester.totalWeeks} 周），请向前切换周次。`}
+                  {`所选周为${weekStatusBadge.label}（首周周一：${semester.firstWeekMonday}，共 ${semester.totalWeeks} 周），请切换至学期周次或点击「今天」。`}
                 </span>
               </div>
             ) : !weekHasAnyCourse ? (
@@ -261,6 +301,22 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 {weekDays.map((d, idx) => {
                   const iso = toIsoDate(d);
                   const isToday = iso === todayIso;
+                  const colLunar = getLunarInfo(iso);
+                  const colStatus = getSemesterStatusBadge(iso, semester, allSemesters, exams, holidayOverrides);
+                  const colAdjusts = getAdjustDaysForDate(iso, adjustDays);
+                  const colExams = getExamsForDate(iso, exams);
+                  const colAnnivs = getAnniversariesForDate(iso, anniversaries);
+                  const hasRest = colAdjusts.some((a) => a.kind === 'rest');
+                  const hasMakeup = colAdjusts.some((a) => a.kind === 'makeup');
+                  const isHol = Boolean(colLunar.holiday) || hasRest || colStatus.kind === 'vacation';
+                  const isAmb = colExams.length > 0 || hasMakeup;
+                  const dateColorClass = isAmb
+                    ? 'cal-date-amber'
+                    : isHol
+                      ? 'cal-date-holiday'
+                      : isToday
+                        ? 'cal-date-normal'
+                        : '';
                   return (
                     <button
                       key={iso}
@@ -273,16 +329,29 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
+                        gap: 2,
                         padding: '6px 4px',
                         borderRadius: 'var(--r-control)',
                         background: isToday ? 'var(--accent-soft)' : 'transparent',
                         color: isToday ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                       }}
                     >
-                      <span style={{ fontSize: 12, fontWeight: 600 }}>周{WEEKDAY_SHORT[idx]}</span>
-                      <span className="tabular-nums" style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 600 }}>周{WEEKDAY_SHORT[idx]}</span>
+                      <span className={`tabular-nums ${dateColorClass}`} style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.1 }}>
                         {d.getDate()}
                       </span>
+                      <span className={`cal-lunar-text ${isHol ? 'cal-date-holiday' : ''}`}>
+                        {colLunar.holiday ?? colLunar.shortLabel}
+                      </span>
+                      {colExams.length > 0 ? (
+                        <span className="cal-holiday-label cal-tag-amber">考试</span>
+                      ) : hasMakeup ? (
+                        <span className="cal-holiday-label cal-tag-amber">加课</span>
+                      ) : hasRest ? (
+                        <span className="cal-holiday-label cal-tag-holiday">调休</span>
+                      ) : colAnnivs.length > 0 ? (
+                        <span className="cal-holiday-label cal-tag-anniv">{colAnnivs[0].name}</span>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -357,7 +426,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                           <button
                             key={c.id}
                             type="button"
-                            className={`calendar-week-block ${meta.className}`}
+                            className={`calendar-week-block ${c.overrideAction ? 'cal-tag-amber' : meta.className}`}
                             aria-label={`${c.name}，${c.location}，${c.teacher}，第 ${c.startPeriod}-${c.endPeriod} 节`}
                             onClick={(e) => onOpenCourse(c, e.currentTarget)}
                             style={{
@@ -416,13 +485,38 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 const iso = toIsoDate(d);
                 const inMonth = d.getMonth() === anchorDate.getMonth();
                 const isToday = iso === todayIso;
-                const cellCourses = getEffectiveCoursesForDate(iso, semester, courses, overrides);
+                const cellCourses = getEffectiveCoursesForDate(iso, semester, courses, overrides, adjustDays);
+                const cellLunar = getLunarInfo(iso);
+                const cellStatus = getSemesterStatusBadge(iso, semester, allSemesters, exams, holidayOverrides);
+                const cellAdjusts = getAdjustDaysForDate(iso, adjustDays);
+                const cellExams = getExamsForDate(iso, exams);
+                const cellAnnivs = getAnniversariesForDate(iso, anniversaries);
+                const hasRest = cellAdjusts.some((a) => a.kind === 'rest');
+                const hasMakeup = cellAdjusts.some((a) => a.kind === 'makeup');
+                const isHol = Boolean(cellLunar.holiday) || hasRest || cellStatus.kind === 'vacation';
+                const isAmb = cellExams.length > 0 || hasMakeup || cellCourses.some((c) => c.overrideAction === 'makeup');
+                const dayNumClass = isAmb
+                  ? 'cal-date-amber'
+                  : isHol
+                    ? 'cal-date-holiday'
+                    : cellCourses.length > 0
+                      ? 'cal-date-normal'
+                      : dataSource !== 'imported'
+                        ? 'cal-date-mock'
+                        : '';
                 return (
                   <button
                     key={iso}
                     type="button"
                     className="calendar-month-cell"
-                    aria-label={`${iso}，${cellCourses.length} 门课`}
+                    aria-label={`${iso}，农历${cellLunar.fullLabel}，${cellCourses.length} 门课${cellLunar.holiday ? `，${cellLunar.holiday}` : ''}${cellExams.length > 0 ? `，${cellExams.length} 场考试` : ''}`}
+                    title={[
+                      `${iso} · 农历${cellLunar.fullLabel}`,
+                      cellLunar.holiday,
+                      ...cellAdjusts.map((a) => `${a.kind === 'rest' ? '调休' : '加课'}：${a.name}`),
+                      ...cellExams.map((e) => `考试：${e.name}`),
+                      ...cellAnnivs.map((a) => `纪念日：${a.name}`),
+                    ].filter(Boolean).join(' · ')}
                     onClick={() => {
                       setAnchorDate(d);
                       setMode('day');
@@ -433,32 +527,40 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       opacity: inMonth ? 1 : 0.42,
                     }}
                   >
-                    <div className="calendar-month-cell-head">
+                    <div className="calendar-month-cell-head" style={{ alignItems: 'baseline', gap: 4 }}>
                       <span
-                        className="tabular-nums"
+                        className={`tabular-nums ${dayNumClass}`}
                         style={{
                           fontSize: 13,
-                          fontWeight: isToday ? 700 : 600,
-                          color: isToday ? 'var(--accent-ink)' : 'var(--ink-primary)',
+                          fontWeight: isToday || isAmb || isHol ? 700 : 600,
                         }}
                       >
                         {d.getDate()}
                       </span>
-                      {cellCourses.length > 0 ? (
-                        <span className="calendar-month-dots" aria-hidden="true">
-                          {cellCourses.slice(0, 3).map((c) => (
-                            <span
-                              key={c.id}
-                              className={`calendar-dot calendar-dot-${c.type}`}
-                            />
-                          ))}
-                        </span>
-                      ) : null}
+                      <span className={`cal-lunar-text ${cellLunar.holiday ? 'cal-date-holiday' : ''}`}>
+                        {cellLunar.holiday ?? cellLunar.shortLabel}
+                      </span>
                     </div>
+                    {hasRest ? (
+                      <span className="cal-holiday-label cal-tag-holiday">调休</span>
+                    ) : null}
+                    {hasMakeup ? (
+                      <span className="cal-holiday-label cal-tag-amber">加课</span>
+                    ) : null}
+                    {cellExams.slice(0, 1).map((ex) => (
+                      <span key={ex.id} className="cal-holiday-label cal-tag-amber">
+                        考·{ex.name}
+                      </span>
+                    ))}
+                    {cellAnnivs.slice(0, 1).map((ann) => (
+                      <span key={ann.id} className="cal-holiday-label cal-tag-anniv">
+                        {ann.name}
+                      </span>
+                    ))}
                     {cellCourses.slice(0, 2).map((c) => (
                       <span
                         key={c.id}
-                        className={`calendar-month-tag ${COURSE_TYPE_META[c.type].className}`}
+                        className={`calendar-month-tag ${c.overrideAction ? 'cal-tag-amber' : COURSE_TYPE_META[c.type].className}`}
                         style={{
                           width: '100%',
                           padding: '2px 5px',
@@ -470,6 +572,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                           textOverflow: 'ellipsis',
                         }}
                       >
+                        {c.overrideAction === 'makeup' ? '补·' : ''}
                         {c.name}
                       </span>
                     ))}
@@ -495,10 +598,35 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             <div className="section-head">
               <span className="section-title">当日日程</span>
               <span className="section-meta tabular-nums">
-                {dayInSemester ? `第 ${dayWeekRaw} 周 · ` : '非学期周 · '}
+                {`${dayStatusBadge.label} · 农历${dayLunar.fullLabel} · `}
                 {dayCourses.length} 门课程 · {dayTodos.length} 条待办
               </span>
             </div>
+            {(dayLunar.holiday || dayAdjusts.length > 0 || dayExams.length > 0 || dayAnniversaries.length > 0) ? (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '0 8px 10px' }}>
+                {dayLunar.holiday ? (
+                  <span className="tag-pill cal-tag-holiday">{dayLunar.holiday}</span>
+                ) : null}
+                {dayAdjusts.map((adj) => (
+                  <span
+                    key={adj.id}
+                    className={`tag-pill ${adj.kind === 'rest' ? 'cal-tag-holiday' : 'cal-tag-amber'}`}
+                  >
+                    {adj.kind === 'rest' ? `调休 · ${adj.name}` : `加课 · ${adj.name}`}
+                  </span>
+                ))}
+                {dayExams.map((ex) => (
+                  <span key={ex.id} className="tag-pill cal-tag-amber">
+                    考试 · {ex.name} ({ex.startTime})
+                  </span>
+                ))}
+                {dayAnniversaries.map((ann) => (
+                  <span key={ann.id} className="tag-pill cal-tag-anniv">
+                    纪念日 · {ann.name}
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {dayCourses.map((c) => {
                 const rng = formatPeriodRange(c.startPeriod, c.endPeriod, periods);

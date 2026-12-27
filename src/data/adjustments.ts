@@ -1,4 +1,5 @@
 import type { CourseItem, SemesterOption, SessionOverride } from './types';
+import type { AdjustDayItem } from './calendarExtras';
 import { isValidIsoDate } from './exams';
 import { getIsoWeekday, getWeekNumber, mergeConsecutiveCourses, parseIsoDate } from './schedule';
 
@@ -181,23 +182,31 @@ export function getEffectiveCoursesForDate(
   dateIso: string,
   semester: SemesterOption,
   courses: CourseItem[],
-  overrides: SessionOverride[]
+  overrides: SessionOverride[],
+  adjustDays: AdjustDayItem[] = []
 ): CourseItem[] {
   const dateObj = parseIsoDate(dateIso);
   const wd = getIsoWeekday(dateObj);
   const weekNum = getWeekNumber(dateObj, semester.firstWeekMonday);
   const inSemester = weekNum >= 1 && weekNum <= semester.totalWeeks;
 
+  const dayAdjusts = adjustDays.filter((a) => a.date === dateIso);
+  const isRestDay = dayAdjusts.some((a) => a.kind === 'rest');
+  const makeupFollowWeekdays = dayAdjusts
+    .filter((a) => a.kind === 'makeup' && typeof a.followWeekday === 'number')
+    .map((a) => ({ id: a.id, weekday: a.followWeekday as number, name: a.name }));
+
   const courseById = new Map<string, CourseItem>();
   for (const c of courses) {
     courseById.set(c.id, c);
   }
 
-  const baseForDay = inSemester
-    ? courses.filter(
-        (c) => !c.isUnscheduled && c.dayOfWeek === wd && c.weeks.includes(weekNum)
-      )
-    : [];
+  const baseForDay =
+    inSemester && !isRestDay
+      ? courses.filter(
+          (c) => !c.isUnscheduled && c.dayOfWeek === wd && c.weeks.includes(weekNum)
+        )
+      : [];
 
   const result: CourseItem[] = [];
 
@@ -213,6 +222,28 @@ export function getEffectiveCoursesForDate(
         ...c,
         sourceCourseId: c.id,
         occurrenceDate: dateIso,
+      });
+    }
+  }
+
+  // Apply adjust-day makeup weekday course substitution
+  for (const adj of makeupFollowWeekdays) {
+    const refWeek = inSemester ? weekNum : 1;
+    const followed = courses.filter(
+      (c) =>
+        !c.isUnscheduled &&
+        c.dayOfWeek === adj.weekday &&
+        (c.weeks.length === 0 || c.weeks.includes(refWeek) || !inSemester)
+    );
+    for (const c of followed) {
+      result.push({
+        ...c,
+        id: `${c.id}__adj_${adj.id}`,
+        sourceCourseId: c.id,
+        overrideAction: 'makeup',
+        occurrenceDate: dateIso,
+        dayOfWeek: wd,
+        note: adj.name,
       });
     }
   }
