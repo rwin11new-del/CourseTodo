@@ -3,19 +3,12 @@ import { AlertTriangle } from '../icons';
 import type { SemesterOption } from '../../data/types';
 import { InPlaceModal } from '../motion/InPlaceModal';
 
-export type DeleteTimetableTarget =
-  | {
-      mode: 'single';
-      semester: SemesterOption;
-      courseCount: number;
-      overrideCount: number;
-    }
-  | {
-      mode: 'all';
-      semesterCount: number;
-      courseCount: number;
-      overrideCount: number;
-    };
+export interface DeleteTimetableTarget {
+  mode: 'single';
+  semester: SemesterOption;
+  courseCount: number;
+  overrideCount: number;
+}
 
 interface ConfirmDeleteTimetableModalProps {
   target: DeleteTimetableTarget | null;
@@ -34,13 +27,10 @@ export const ConfirmDeleteTimetableModal: React.FC<ConfirmDeleteTimetableModalPr
   onCancel,
   onConfirm,
 }) => {
-  const isAll = target?.mode === 'all';
-  const title = isAll ? '删除全部课表' : '删除课表';
-
   return (
     <InPlaceModal
       open={target !== null}
-      title={title}
+      title="删除课表"
       anchorRect={anchorRect}
       sourceEl={sourceEl}
       fallbackFocusRef={fallbackFocusRef}
@@ -55,21 +45,12 @@ export const ConfirmDeleteTimetableModal: React.FC<ConfirmDeleteTimetableModalPr
               style={{ flexShrink: 0, marginTop: 2 }}
             />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, lineHeight: 1.55 }}>
-              {target.mode === 'all' ? (
-                <span>
-                  确定删除<strong>全部 {target.semesterCount} 个学期</strong>的课表吗？
-                  将永久移除共 <strong>{target.courseCount} 门课程</strong>
-                  以及 <strong>{target.overrideCount} 条</strong>关联的调课、停课、补课记录。
-                  此操作不可撤销。
-                </span>
-              ) : (
-                <span>
-                  确定删除学期「<strong>{target.semester.label || target.semester.termCode}</strong>」的课表吗？
-                  将永久移除该学期的 <strong>{target.courseCount} 门课程</strong>
-                  以及 <strong>{target.overrideCount} 条</strong>关联的调课、停课、补课记录。
-                  此操作不可撤销。
-                </span>
-              )}
+              <span>
+                确定删除学期「<strong>{target.semester.label || target.semester.termCode}</strong>」的课表吗？
+                将永久移除该学期的 <strong>{target.courseCount} 门课程</strong>
+                以及 <strong>{target.overrideCount} 条</strong>关联的调课、停课、补课记录。
+                此操作不可撤销。
+              </span>
             </div>
           </div>
 
@@ -96,7 +77,7 @@ export const ConfirmDeleteTimetableModal: React.FC<ConfirmDeleteTimetableModalPr
               className="btn-danger"
               onClick={() => onConfirm(target)}
             >
-              <span>{isAll ? '确认删除全部' : '确认删除'}</span>
+              <span>确认删除</span>
             </button>
           </div>
         </div>

@@ -185,6 +185,18 @@
   --course-other-border: rgba(100, 116, 139, 0.28);
   --course-other-ink: #334155;
 
+  /* Independent Todo semantic palette (Violet/Purple — distinct from course blue, holiday green, exam amber, unimported red) */
+  --todo-dot: #7c3aed;
+  --todo-bg: rgba(124, 58, 237, 0.11);
+  --todo-border: rgba(124, 58, 237, 0.36);
+  --todo-ink: #4c1d95;
+  --todo-allday-bg: rgba(124, 58, 237, 0.20);
+  --todo-allday-border: rgba(109, 40, 217, 0.50);
+  --todo-allday-ink: #3b0764;
+  --todo-done-bg: rgba(124, 58, 237, 0.06);
+  --todo-done-border: rgba(124, 58, 237, 0.20);
+  --todo-done-ink: #5b21b6;
+
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.32, 0, 0.22, 1);
 
@@ -339,6 +351,18 @@
   --course-other-bg: rgba(148, 163, 184, 0.15);
   --course-other-border: rgba(148, 163, 184, 0.30);
   --course-other-ink: #e2e8f0;
+
+  /* Independent Todo semantic palette (Violet/Purple — dark mode, >= 4.5:1 contrast) */
+  --todo-dot: #c4b5fd;
+  --todo-bg: rgba(139, 92, 246, 0.18);
+  --todo-border: rgba(196, 181, 253, 0.40);
+  --todo-ink: #ede9fe;
+  --todo-allday-bg: rgba(139, 92, 246, 0.32);
+  --todo-allday-border: rgba(196, 181, 253, 0.58);
+  --todo-allday-ink: #f5f3ff;
+  --todo-done-bg: rgba(139, 92, 246, 0.09);
+  --todo-done-border: rgba(196, 181, 253, 0.22);
+  --todo-done-ink: #c4b5fd;
 
   --beam-primary-a: rgba(224, 236, 255, 0.80);
   --beam-primary-b: rgba(112, 146, 255, 0.56);

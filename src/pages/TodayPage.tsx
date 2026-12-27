@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Clock, MapPin, Play, Check, Plus, Sparkles, RotateCcw, CalendarDays, FileText } from '../components/icons';
 import type { CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
@@ -19,6 +19,7 @@ import {
   type AdjustDayItem,
   type AnniversaryItem,
   type HolidayOverride,
+  type UpcomingHolidayItem,
   getAdjustDaysForDate,
   getAnniversariesForDate,
   getExamsForDate,
@@ -28,6 +29,7 @@ import {
 } from '../data/calendarExtras';
 import { AnniversariesSection } from '../components/today/AnniversariesSection';
 import { UpcomingHolidaysSection } from '../components/today/UpcomingHolidaysSection';
+import { TodoDetailModal } from '../components/modals/TodoDetailModal';
 import {
   formatOverrideActionLabel,
   getEffectiveCoursesForDate,
@@ -47,6 +49,8 @@ interface TodayPageProps {
   overrides: SessionOverride[];
   adjustDays: AdjustDayItem[];
   holidayOverrides: Record<string, HolidayOverride>;
+  hiddenHolidayIds: string[];
+  onHideHolidayNotice: (holiday: UpcomingHolidayItem) => void;
   anniversaries: AnniversaryItem[];
   onOpenAdjustDays: (triggerEl: HTMLElement) => void;
   onDeleteOverride: (overrideId: string) => void;
@@ -61,6 +65,8 @@ interface TodayPageProps {
   dataSource: 'empty' | 'imported';
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
   onToggleTodo: (id: string) => void;
+  onEditTodo: (todo: TodoItem, el: HTMLElement | null) => void;
+  onDeleteTodo: (id: string) => void;
   onStartFocus: (triggerEl: HTMLElement) => void;
   onOpenNewTodo: (triggerEl: HTMLElement) => void;
   onNavigateTodos: () => void;
@@ -78,6 +84,8 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   overrides,
   adjustDays,
   holidayOverrides,
+  hiddenHolidayIds,
+  onHideHolidayNotice,
   anniversaries,
   onOpenAdjustDays,
   onDeleteOverride,
@@ -92,6 +100,8 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   dataSource,
   onOpenCourse,
   onToggleTodo,
+  onEditTodo,
+  onDeleteTodo,
   onStartFocus,
   onOpenNewTodo,
   onNavigateTodos,
@@ -101,6 +111,20 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   onRequestDeleteExam,
   onPdfParsed,
 }) => {
+  const [selectedTodoId, setSelectedTodoId] = useState<string | null>(null);
+  const [todoDetailAnchorRect, setTodoDetailAnchorRect] = useState<DOMRect | null>(null);
+  const [todoDetailSourceEl, setTodoDetailSourceEl] = useState<HTMLElement | null>(null);
+
+  const selectedTodo = selectedTodoId
+    ? todos.find((t) => t.id === selectedTodoId) ?? null
+    : null;
+
+  const handleOpenTodoDetail = (todo: TodoItem, el: HTMLElement) => {
+    setTodoDetailAnchorRect(el.getBoundingClientRect());
+    setTodoDetailSourceEl(el);
+    setSelectedTodoId(todo.id);
+  };
+
   const now = new Date();
   const todayIso = toIsoDate(now);
   const hasTimetable = dataSource === 'imported' && Boolean(semester);
@@ -440,6 +464,8 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         allSemesters={allSemesters}
         exams={exams}
         holidayOverrides={holidayOverrides}
+        hiddenHolidayIds={hiddenHolidayIds}
+        onHideHolidayNotice={onHideHolidayNotice}
         onNavigateSettings={onNavigateSettings}
       />
 
@@ -654,12 +680,13 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             {todayTodos.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {todayTodos.map((todo) => (
-                  <div key={todo.id} className={`task-row ${todo.done ? 'is-done' : ''}`}>
+                  <div key={todo.id} className={`task-row task-row-clickable ${todo.done ? 'is-done' : ''}`}>
                     <button
                       type="button"
                       className={`task-check ${todo.done ? 'is-done' : ''}`}
                       aria-label={todo.done ? `取消完成 ${todo.title}` : `完成 ${todo.title}`}
                       onClick={(e) => {
+                        e.stopPropagation();
                         if (!todo.done) burstEmeraldSparkles(e.currentTarget);
                         onToggleTodo(todo.id);
                       }}
@@ -667,7 +694,12 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                       {todo.done ? <Check size={13} strokeWidth={2.8} /> : null}
                     </button>
 
-                    <div style={{ minWidth: 0, flex: 1 }}>
+                    <button
+                      type="button"
+                      className="task-row-trigger"
+                      aria-label={`查看待办详情：${todo.title}`}
+                      onClick={(e) => handleOpenTodoDetail(todo, e.currentTarget)}
+                    >
                       <div className="task-title">{todo.title}</div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 12, color: 'var(--ink-muted)' }} className="tabular-nums">
@@ -680,7 +712,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                           </span>
                         ) : null}
                       </div>
-                    </div>
+                    </button>
                   </div>
                 ))}
               </div>
@@ -704,6 +736,21 @@ export const TodayPage: React.FC<TodayPageProps> = ({
           <RhythmDial todayCourses={displayedCourses} periods={periods} />
         </div>
       </div>
+
+      <TodoDetailModal
+        todo={selectedTodo}
+        anchorRect={todoDetailAnchorRect}
+        sourceEl={todoDetailSourceEl}
+        onClose={() => setSelectedTodoId(null)}
+        onEdit={(todo, origin) => {
+          setSelectedTodoId(null);
+          onEditTodo(todo, origin);
+        }}
+        onDelete={(id) => {
+          setSelectedTodoId(null);
+          onDeleteTodo(id);
+        }}
+      />
     </div>
   );
 };

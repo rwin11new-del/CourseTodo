@@ -34,11 +34,23 @@ export interface AdjustDayItem {
   followWeekday?: number;
 }
 
+export interface HiddenHolidayNotice {
+  id: string;
+  name: string;
+  source: 'vacation' | 'legal';
+  startDate: string;      // YYYY-MM-DD
+  endDate: string | null; // YYYY-MM-DD or null
+  startTime?: string;     // optional HH:mm
+  estimated?: boolean;
+  hiddenAt?: string;      // optional ISO timestamp
+}
+
 export interface CalendarExtrasState {
   version: 1;
   holidayOverrides: Record<string, HolidayOverride>;
   anniversaries: AnniversaryItem[];
   adjustDays: AdjustDayItem[];
+  hiddenHolidayNotices: HiddenHolidayNotice[];
 }
 
 export interface LoadedCalendarExtrasResult {
@@ -53,6 +65,7 @@ export const EMPTY_CALENDAR_EXTRAS: CalendarExtrasState = {
   holidayOverrides: {},
   anniversaries: [],
   adjustDays: [],
+  hiddenHolidayNotices: [],
 };
 
 const MM_DD_RE = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -213,8 +226,56 @@ export function loadStoredCalendarExtras(): LoadedCalendarExtrasResult {
       }
     }
 
+    const hiddenHolidayNotices: HiddenHolidayNotice[] = [];
+    const seenHiddenIds = new Set<string>();
+    if (Array.isArray(obj.hiddenHolidayNotices)) {
+      for (const item of obj.hiddenHolidayNotices) {
+        if (
+          item &&
+          typeof item === 'object' &&
+          typeof item.id === 'string' &&
+          item.id.trim() &&
+          typeof item.name === 'string' &&
+          item.name.trim() &&
+          (item.source === 'vacation' || item.source === 'legal') &&
+          typeof item.startDate === 'string' &&
+          isValidIsoDate(item.startDate)
+        ) {
+          const id = item.id.trim();
+          if (seenHiddenIds.has(id)) {
+            repaired = true;
+            continue;
+          }
+          const cleanEnd =
+            typeof item.endDate === 'string' && item.endDate.trim() && isValidIsoDate(item.endDate)
+              ? item.endDate.trim()
+              : null;
+          if (item.endDate && item.endDate !== null && !cleanEnd) {
+            repaired = true;
+          }
+          seenHiddenIds.add(id);
+          hiddenHolidayNotices.push({
+            id,
+            name: item.name.trim(),
+            source: item.source,
+            startDate: item.startDate.trim(),
+            endDate: cleanEnd,
+            ...(typeof item.startTime === 'string' && item.startTime.trim()
+              ? { startTime: item.startTime.trim() }
+              : {}),
+            ...(typeof item.estimated === 'boolean' ? { estimated: item.estimated } : {}),
+            ...(typeof item.hiddenAt === 'string' && item.hiddenAt.trim()
+              ? { hiddenAt: item.hiddenAt.trim() }
+              : {}),
+          });
+        } else {
+          repaired = true;
+        }
+      }
+    }
+
     return {
-      state: { version: 1, holidayOverrides, anniversaries, adjustDays },
+      state: { version: 1, holidayOverrides, anniversaries, adjustDays, hiddenHolidayNotices },
       storageUnavailable: false,
       repaired,
       notice: repaired ? '部分无效日历扩展记录已自动清理' : undefined,
@@ -993,8 +1054,14 @@ export function getUpcomingHolidays(
   allSemesters: SemesterOption[],
   exams: Exam[],
   holidayOverrides: Record<string, HolidayOverride>,
-  horizonDays = 365
+  horizonDays = 365,
+  hiddenHolidayIds?: ReadonlySet<string> | readonly string[]
 ): UpcomingHolidayItem[] {
+  const hiddenSet = hiddenHolidayIds
+    ? hiddenHolidayIds instanceof Set
+      ? hiddenHolidayIds
+      : new Set(hiddenHolidayIds)
+    : null;
   const nowMs = now.getTime();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const todayIso = toIsoDate(today);
@@ -1152,5 +1219,7 @@ export function getUpcomingHolidays(
     return a.name.localeCompare(b.name, 'zh-CN');
   });
 
-  return enriched.map(({ sortStartMs: _ignored, ...rest }) => rest);
+  return enriched
+    .filter((item) => !hiddenSet || !hiddenSet.has(item.id))
+    .map(({ sortStartMs: _ignored, ...rest }) => rest);
 }

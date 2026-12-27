@@ -30,6 +30,23 @@ import {
 } from '../data/calendarExtras';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { PAGE_SWITCH_TRANSITION } from '../components/motion/springs';
+import { TodoDetailModal } from '../components/modals/TodoDetailModal';
+
+function sortTodosForCalendar(items: TodoItem[]): TodoItem[] {
+  return [...items].sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+    if (!a.allDay && !b.allDay) {
+      const timeCmp = (a.startTime ?? '').localeCompare(b.startTime ?? '');
+      if (timeCmp !== 0) return timeCmp;
+    }
+    return a.title.localeCompare(b.title, 'zh-CN');
+  });
+}
+
+function formatTodoTimeCompact(t: TodoItem): string {
+  return t.allDay ? '全天' : `${t.startTime ?? ''}–${t.endTime ?? ''}`;
+}
 
 interface CalendarPageProps {
   semester?: SemesterOption;
@@ -45,6 +62,8 @@ interface CalendarPageProps {
   todos: TodoItem[];
   periods: PeriodTime[];
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
+  onEditTodo: (todo: TodoItem, el: HTMLElement | null) => void;
+  onDeleteTodo: (id: string) => void;
   onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
   onNavigateSettings: () => void;
 }
@@ -63,11 +82,39 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   todos,
   periods,
   onOpenCourse,
+  onEditTodo,
+  onDeleteTodo,
   onPdfParsed,
   onNavigateSettings,
 }) => {
   const [mode, setMode] = useState<CalendarViewMode>('week');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
+  const [selectedTodoId, setSelectedTodoId] = useState<string | null>(null);
+  const [todoDetailAnchorRect, setTodoDetailAnchorRect] = useState<DOMRect | null>(null);
+  const [todoDetailSourceEl, setTodoDetailSourceEl] = useState<HTMLElement | null>(null);
+
+  const selectedTodo = selectedTodoId
+    ? todos.find((t) => t.id === selectedTodoId) ?? null
+    : null;
+
+  const handleOpenTodoDetail = (todo: TodoItem, el: HTMLElement) => {
+    setTodoDetailAnchorRect(el.getBoundingClientRect());
+    setTodoDetailSourceEl(el);
+    setSelectedTodoId(todo.id);
+  };
+
+  const todosByDate = useMemo(() => {
+    const map = new Map<string, TodoItem[]>();
+    for (const t of todos) {
+      const list = map.get(t.date);
+      if (list) list.push(t);
+      else map.set(t.date, [t]);
+    }
+    for (const [iso, list] of map.entries()) {
+      map.set(iso, sortTodosForCalendar(list));
+    }
+    return map;
+  }, [todos]);
 
   const hasTimetable = dataSource === 'imported' && Boolean(semester);
   const allUnscheduled = useMemo(() => courses.filter((c) => c.isUnscheduled), [courses]);
@@ -126,7 +173,12 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     [dayIso, semester, courses, overrides, adjustDays]
   );
 
-  const dayTodos = todos.filter((t) => t.date === dayIso);
+  const weekHasAnyTodo = useMemo(
+    () => weekDateIsos.some((iso) => (todosByDate.get(iso)?.length ?? 0) > 0),
+    [weekDateIsos, todosByDate]
+  );
+
+  const dayTodos = todosByDate.get(dayIso) ?? [];
   const todayIso = toIsoDate(new Date());
 
   const monthCells = useMemo(() => {
@@ -191,6 +243,58 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             </button>
           </div>
         </section>
+
+        {todos.length > 0 ? (
+          <section className="prism-glass-panel" aria-label="未导入课表时的待办清单">
+            <div className="section-head">
+              <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                <span className="cal-todo-dot" aria-hidden="true" />
+                待办事项
+              </span>
+              <span className="section-meta tabular-nums">{todos.length} 条</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {[...todos]
+                .sort((a, b) => a.date.localeCompare(b.date) || (a.allDay ? -1 : 1) || (a.startTime ?? '').localeCompare(b.startTime ?? ''))
+                .map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`prism-glass-panel-inner cal-todo-card ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''}`}
+                    onClick={(e) => handleOpenTodoDetail(t, e.currentTarget)}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="cal-todo-card-title">{t.title}</div>
+                      <div style={{ fontSize: 12.5, opacity: 0.86, marginTop: 2 }} className="tabular-nums">
+                        {t.date} · {t.group}{t.done ? ' · 已完成' : ''}
+                      </div>
+                    </div>
+                    <span
+                      className={`tag-pill tabular-nums ${t.allDay ? 'cal-todo-pill-allday' : 'cal-todo-pill'}`}
+                      style={{ fontSize: 12, flexShrink: 0 }}
+                    >
+                      {formatTodoTimeCompact(t)}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </section>
+        ) : null}
+
+        <TodoDetailModal
+          todo={selectedTodo}
+          anchorRect={todoDetailAnchorRect}
+          sourceEl={todoDetailSourceEl}
+          onClose={() => setSelectedTodoId(null)}
+          onEdit={(todo, origin) => {
+            setSelectedTodoId(null);
+            onEditTodo(todo, origin);
+          }}
+          onDelete={(id) => {
+            setSelectedTodoId(null);
+            onDeleteTodo(id);
+          }}
+        />
       </div>
     );
   }
@@ -255,6 +359,29 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             />
           </div>
         </div>
+
+        <div className="cal-legend-row" aria-label="日历颜色图例">
+          <span className="cal-legend-item">
+            <span className="cal-legend-swatch is-course" aria-hidden="true" />
+            <span>课程</span>
+          </span>
+          <span className="cal-legend-item">
+            <span className="cal-legend-swatch is-holiday" aria-hidden="true" />
+            <span>假期 / 节假日</span>
+          </span>
+          <span className="cal-legend-item">
+            <span className="cal-legend-swatch is-amber" aria-hidden="true" />
+            <span>考试 / 加课 / 调休</span>
+          </span>
+          <span className="cal-legend-item">
+            <span className="cal-legend-swatch is-todo" aria-hidden="true" />
+            <span>待办（左条全天 · 细框时段）</span>
+          </span>
+          <span className="cal-legend-item">
+            <span className="cal-legend-swatch is-anniv" aria-hidden="true" />
+            <span>纪念日</span>
+          </span>
+        </div>
       </div>
 
       {/* Main calendar canvas */}
@@ -302,6 +429,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                   const colAdjusts = getAdjustDaysForDate(iso, adjustDays);
                   const colExams = getExamsForDate(iso, exams);
                   const colAnnivs = getAnniversariesForDate(iso, anniversaries);
+                  const colTodos = todosByDate.get(iso) ?? [];
                   const hasRest = colAdjusts.some((a) => a.kind === 'rest');
                   const hasMakeup = colAdjusts.some((a) => a.kind === 'makeup');
                   const isHol = Boolean(colLunar.holiday) || colStatus.kind === 'vacation';
@@ -339,19 +467,60 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       <span className={`cal-lunar-text ${isHol ? 'cal-date-holiday' : ''}`}>
                         {colLunar.holiday ?? colLunar.shortLabel}
                       </span>
-                      {colExams.length > 0 ? (
-                        <span className="cal-holiday-label cal-tag-amber">考试</span>
-                      ) : hasMakeup ? (
-                        <span className="cal-holiday-label cal-tag-amber">加课</span>
-                      ) : hasRest ? (
-                        <span className="cal-holiday-label cal-tag-amber">调休</span>
-                      ) : colAnnivs.length > 0 ? (
-                        <span className="cal-holiday-label cal-tag-anniv">{colAnnivs[0].name}</span>
-                      ) : null}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap', justifyContent: 'center' }}>
+                        {colExams.length > 0 ? (
+                          <span className="cal-holiday-label cal-tag-amber">考试</span>
+                        ) : hasMakeup ? (
+                          <span className="cal-holiday-label cal-tag-amber">加课</span>
+                        ) : hasRest ? (
+                          <span className="cal-holiday-label cal-tag-amber">调休</span>
+                        ) : colAnnivs.length > 0 ? (
+                          <span className="cal-holiday-label cal-tag-anniv">{colAnnivs[0].name}</span>
+                        ) : null}
+                        {colTodos.length > 0 ? (
+                          <span className="cal-holiday-label cal-todo-badge tabular-nums">
+                            待办 {colTodos.length}
+                          </span>
+                        ) : null}
+                      </div>
                     </button>
                   );
                 })}
               </div>
+
+              {/* Dedicated non-overlapping Todo track above the period grid */}
+              {weekHasAnyTodo ? (
+                <div className="cal-todo-track-row" aria-label="本周待办轨道">
+                  <div className="cal-todo-track-label">待办</div>
+                  {weekDays.map((d) => {
+                    const iso = toIsoDate(d);
+                    const colTodos = todosByDate.get(iso) ?? [];
+                    return (
+                      <div
+                        key={`todo-track-${iso}`}
+                        className={`cal-todo-track-cell ${colTodos.length > 0 ? 'has-todos' : ''}`}
+                      >
+                        {colTodos.map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            className={`cal-todo-chip ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''}`}
+                            data-calendar-todo-id={t.id}
+                            aria-label={`查看待办详情：${t.title}，${formatTodoTimeCompact(t)}${t.done ? '，已完成' : ''}`}
+                            title={`${t.title}（${formatTodoTimeCompact(t)}）${t.done ? ' · 已完成' : ''}`}
+                            onClick={(e) => handleOpenTodoDetail(t, e.currentTarget)}
+                          >
+                            <span className="cal-todo-chip-title">{t.title}</span>
+                            <span className="cal-todo-chip-time tabular-nums">
+                              {t.allDay ? '全天' : t.startTime}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
 
               {/* Period grid */}
               <div
@@ -487,6 +656,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 const cellAdjusts = getAdjustDaysForDate(iso, adjustDays);
                 const cellExams = getExamsForDate(iso, exams);
                 const cellAnnivs = getAnniversariesForDate(iso, anniversaries);
+                const cellTodos = todosByDate.get(iso) ?? [];
                 const hasRest = cellAdjusts.some((a) => a.kind === 'rest');
                 const hasMakeup = cellAdjusts.some((a) => a.kind === 'makeup');
                 const isHol = Boolean(cellLunar.holiday) || cellStatus.kind === 'vacation';
@@ -499,29 +669,39 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       ? 'cal-date-normal'
                       : '';
                 return (
-                  <button
+                  <div
                     key={iso}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     className="calendar-month-cell"
-                    aria-label={`${iso}，农历${cellLunar.fullLabel}，${cellCourses.length} 门课${cellLunar.holiday ? `，${cellLunar.holiday}` : ''}${cellExams.length > 0 ? `，${cellExams.length} 场考试` : ''}`}
+                    aria-label={`${iso}，农历${cellLunar.fullLabel}，${cellCourses.length} 门课${cellTodos.length > 0 ? `，${cellTodos.length} 条待办` : ''}${cellLunar.holiday ? `，${cellLunar.holiday}` : ''}${cellExams.length > 0 ? `，${cellExams.length} 场考试` : ''}`}
                     title={[
                       `${iso} · 农历${cellLunar.fullLabel}`,
                       cellLunar.holiday,
                       ...cellAdjusts.map((a) => `${a.kind === 'rest' ? '调休' : '加课'}：${a.name}`),
                       ...cellExams.map((e) => `考试：${e.name}`),
                       ...cellAnnivs.map((a) => `纪念日：${a.name}`),
+                      cellTodos.length > 0 ? `待办：${cellTodos.length} 条` : '',
                     ].filter(Boolean).join(' · ')}
                     onClick={() => {
                       setAnchorDate(d);
                       setMode('day');
                     }}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setAnchorDate(d);
+                        setMode('day');
+                      }
+                    }}
                     style={{
                       background: isToday ? 'var(--accent-soft)' : 'var(--glass-subtle-bg)',
-                      border: `1px solid ${isToday ? 'var(--accent)' : 'var(--divider)'}`,
+                      border: `1px solid ${isToday ? 'var(--accent)' : cellTodos.length > 0 ? 'var(--todo-done-border)' : 'var(--divider)'}`,
                       opacity: inMonth ? 1 : 0.42,
                     }}
                   >
-                    <div className="calendar-month-cell-head" style={{ alignItems: 'baseline', gap: 4 }}>
+                    <div className="calendar-month-cell-head" style={{ alignItems: 'center', gap: 4, width: '100%' }}>
                       <span
                         className={`tabular-nums ${dayNumClass}`}
                         style={{
@@ -534,6 +714,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       <span className={`cal-lunar-text ${cellLunar.holiday ? 'cal-date-holiday' : ''}`}>
                         {cellLunar.holiday ?? cellLunar.shortLabel}
                       </span>
+                      {cellTodos.length > 0 ? (
+                        <span
+                          className="cal-todo-dot"
+                          aria-hidden="true"
+                          style={{ marginLeft: 'auto' }}
+                        />
+                      ) : null}
                     </div>
                     {hasRest ? (
                       <span className="cal-holiday-label cal-tag-amber">调休</span>
@@ -575,7 +762,36 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                         +{cellCourses.length - 2} 门
                       </span>
                     ) : null}
-                  </button>
+                    {cellTodos.slice(0, 2).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`calendar-month-tag cal-todo-chip ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''}`}
+                        data-calendar-todo-id={t.id}
+                        aria-label={`查看待办详情：${t.title}，${formatTodoTimeCompact(t)}${t.done ? '，已完成' : ''}`}
+                        title={`${t.title}（${formatTodoTimeCompact(t)}）${t.done ? ' · 已完成' : ''}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenTodoDetail(t, e.currentTarget);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.stopPropagation();
+                          }
+                        }}
+                      >
+                        <span className="cal-todo-chip-title">{t.title}</span>
+                        <span className="cal-todo-chip-time tabular-nums">
+                          {t.allDay ? '全天' : t.startTime}
+                        </span>
+                      </button>
+                    ))}
+                    {cellTodos.length > 2 ? (
+                      <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--todo-ink)' }}>
+                        +{cellTodos.length - 2} 条待办
+                      </span>
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
@@ -673,27 +889,58 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 );
               })}
 
-              {dayTodos.map((t) => (
-                <div
-                  key={t.id}
-                  className="prism-glass-panel-inner"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '12px 16px',
-                    background: 'var(--glass-subtle-bg)',
-                    border: '1px solid var(--divider)',
-                  }}
-                >
-                  <span style={{ fontSize: 14.5, fontWeight: 500, opacity: t.done ? 0.56 : 1 }}>
-                    {t.title}
-                  </span>
-                  <span className="tag-pill tabular-nums" style={{ background: 'var(--emerald-soft)', color: 'var(--emerald-ink)' }}>
-                    {t.allDay ? '全天' : `${t.startTime}–${t.endTime}`}
-                  </span>
+              {dayTodos.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: dayCourses.length > 0 ? 6 : 0 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      paddingTop: dayCourses.length > 0 ? 8 : 0,
+                      borderTop: dayCourses.length > 0 ? '1px solid var(--divider)' : 'none',
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      color: 'var(--todo-ink)',
+                    }}
+                  >
+                    <span className="cal-todo-dot" aria-hidden="true" />
+                    <span>待办事项（{dayTodos.length}）</span>
+                  </div>
+                  {dayTodos.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`prism-glass-panel-inner cal-todo-card ${t.allDay ? 'is-allday' : 'is-timed'} ${t.done ? 'is-done' : ''}`}
+                      data-calendar-todo-id={t.id}
+                      aria-label={`查看待办详情：${t.title}，${formatTodoTimeCompact(t)}${t.done ? '，已完成' : ''}`}
+                      onClick={(e) => handleOpenTodoDetail(t, e.currentTarget)}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="cal-todo-card-title">{t.title}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, opacity: 0.88, marginTop: 3 }}>
+                          <span>分组：{t.group}</span>
+                          {t.done ? (
+                            <span>· 已完成{t.doneAt ? `（${t.doneAt}）` : ''}</span>
+                          ) : (
+                            <span>· 待完成</span>
+                          )}
+                          {t.note ? (
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 280 }}>
+                              · {t.note}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                      <span
+                        className={`tag-pill tabular-nums ${t.allDay ? 'cal-todo-pill-allday' : 'cal-todo-pill'}`}
+                        style={{ fontSize: 12, flexShrink: 0 }}
+                      >
+                        {formatTodoTimeCompact(t)}
+                      </span>
+                    </button>
+                  ))}
                 </div>
-              ))}
+              ) : null}
 
               {dayCourses.length === 0 && dayTodos.length === 0 ? (
                 <div style={{ padding: '28px 16px', textAlign: 'center', color: 'var(--ink-muted)' }}>
@@ -806,6 +1053,21 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           </div>
         )}
       </section>
+
+      <TodoDetailModal
+        todo={selectedTodo}
+        anchorRect={todoDetailAnchorRect}
+        sourceEl={todoDetailSourceEl}
+        onClose={() => setSelectedTodoId(null)}
+        onEdit={(todo, origin) => {
+          setSelectedTodoId(null);
+          onEditTodo(todo, origin);
+        }}
+        onDelete={(id) => {
+          setSelectedTodoId(null);
+          onDeleteTodo(id);
+        }}
+      />
     </div>
   );
 };

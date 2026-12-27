@@ -1,12 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDays } from '../icons';
 import type { Exam, SemesterOption } from '../../data/types';
-import { type HolidayOverride, getUpcomingHolidays } from '../../data/calendarExtras';
+import {
+  type HolidayOverride,
+  type UpcomingHolidayItem,
+  getUpcomingHolidays,
+} from '../../data/calendarExtras';
+import { HolidayDetailModal } from '../modals/HolidayDetailModal';
 
 interface UpcomingHolidaysSectionProps {
   allSemesters: SemesterOption[];
   exams: Exam[];
   holidayOverrides: Record<string, HolidayOverride>;
+  hiddenHolidayIds: string[];
+  onHideHolidayNotice: (holiday: UpcomingHolidayItem) => void;
   onNavigateSettings: () => void;
 }
 
@@ -14,9 +21,14 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
   allSemesters,
   exams,
   holidayOverrides,
+  hiddenHolidayIds,
+  onHideHolidayNotice,
   onNavigateSettings,
 }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [selectedHoliday, setSelectedHoliday] = useState<UpcomingHolidayItem | null>(null);
+  const [detailAnchorRect, setDetailAnchorRect] = useState<DOMRect | null>(null);
+  const [detailSourceEl, setDetailSourceEl] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
@@ -24,14 +36,52 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
   }, []);
 
   const holidays = useMemo(
-    () => getUpcomingHolidays(new Date(nowMs), allSemesters, exams, holidayOverrides),
-    [nowMs, allSemesters, exams, holidayOverrides]
+    () =>
+      getUpcomingHolidays(
+        new Date(nowMs),
+        allSemesters,
+        exams,
+        holidayOverrides,
+        365,
+        hiddenHolidayIds
+      ),
+    [nowMs, allSemesters, exams, holidayOverrides, hiddenHolidayIds]
   );
+
+  // Keep detail modal in sync if the holiday list refreshes or the item gets hidden externally
+  useEffect(() => {
+    if (!selectedHoliday) return;
+    const match = holidays.find((h) => h.id === selectedHoliday.id);
+    if (!match) {
+      setSelectedHoliday(null);
+      return;
+    }
+    if (
+      match.countdownLabel !== selectedHoliday.countdownLabel ||
+      match.inProgress !== selectedHoliday.inProgress ||
+      match.estimated !== selectedHoliday.estimated ||
+      match.endDate !== selectedHoliday.endDate
+    ) {
+      setSelectedHoliday(match);
+    }
+  }, [holidays, selectedHoliday]);
+
+  const handleOpenDetail = (item: UpcomingHolidayItem, el: HTMLElement) => {
+    setDetailAnchorRect(el.getBoundingClientRect());
+    setDetailSourceEl(el);
+    setSelectedHoliday(item);
+  };
+
+  const handleHideFromModal = (item: UpcomingHolidayItem) => {
+    setSelectedHoliday(null);
+    onHideHolidayNotice(item);
+  };
 
   const nextHoliday = holidays[0] ?? null;
   const restHolidays = nextHoliday ? holidays.slice(1) : [];
 
   return (
+    <>
     <section className="prism-glass-panel" aria-label="即将到来的假期">
       <div className="section-head">
         <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
@@ -63,18 +113,13 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
           }}
           className="upcoming-holidays-layout"
         >
-          <article
-            className="prism-glass-panel-inner"
+          <button
+            type="button"
+            className="prism-glass-panel-inner holiday-card-btn holiday-card-hero"
             data-holiday-state="next"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 10,
-              padding: '14px 16px',
-              background: 'var(--emerald-soft)',
-              border: '1px solid var(--emerald-border, rgba(16, 185, 129, 0.28))',
-            }}
+            data-holiday-id={nextHoliday.id}
+            aria-label={`查看 ${nextHoliday.name} 假期详情，${nextHoliday.countdownLabel}`}
+            onClick={(e) => handleOpenDetail(nextHoliday, e.currentTarget)}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <span className="tag-pill cal-tag-holiday" style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}>
@@ -119,7 +164,7 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
               <CalendarDays size={13} aria-hidden="true" />
               <span>{nextHoliday.dateRangeLabel}</span>
             </div>
-          </article>
+          </button>
 
           {restHolidays.length > 0 ? (
             <div
@@ -131,19 +176,15 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
               }}
             >
               {restHolidays.map((item) => (
-                <div
+                <button
                   key={item.id}
-                  className="prism-glass-panel-inner"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 4,
-                    padding: '10px 12px',
-                    background: 'var(--glass-subtle-bg)',
-                    border: '1px solid var(--divider)',
-                  }}
+                  type="button"
+                  className="prism-glass-panel-inner holiday-card-btn holiday-card-compact"
+                  data-holiday-id={item.id}
+                  aria-label={`查看 ${item.name} 假期详情，${item.countdownLabel}`}
+                  onClick={(e) => handleOpenDetail(item, e.currentTarget)}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%' }}>
                     <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-primary)', display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                       {item.name}
                       {item.estimated ? (
@@ -168,7 +209,7 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
                   <div className="tabular-nums" style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
                     {item.dateRangeLabel}
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           ) : null}
@@ -182,9 +223,21 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
             color: 'var(--ink-muted)',
           }}
         >
-          近期没有即将到来的假期
+          {hiddenHolidayIds.length > 0
+            ? '当前所有即将到来的假期通知均已隐藏，可在设置中恢复。'
+            : '近期没有即将到来的假期'}
         </div>
       )}
+
     </section>
+
+      <HolidayDetailModal
+        holiday={selectedHoliday}
+        anchorRect={detailAnchorRect}
+        sourceEl={detailSourceEl}
+        onClose={() => setSelectedHoliday(null)}
+        onHideNotice={handleHideFromModal}
+      />
+    </>
   );
 };
