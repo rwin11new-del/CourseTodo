@@ -158,9 +158,9 @@ button:focus-visible,
   border-radius: var(--r-outer);
   padding: var(--pad-card);
   background: var(--glass-neutral-bg);
-  backdrop-filter: blur(24px) saturate(165%);
-  -webkit-backdrop-filter: blur(24px) saturate(165%);
-  border: 1.2px solid var(--glass-rim);
+  backdrop-filter: blur(15px) saturate(145%);
+  -webkit-backdrop-filter: blur(15px) saturate(145%);
+  border: 1.1px solid var(--glass-rim);
   box-shadow: var(--glass-bevel), var(--glass-caustic-blue);
 }
 
@@ -172,8 +172,8 @@ button:focus-visible,
   border-radius: var(--r-panel);
   padding: var(--pad-panel);
   background: var(--glass-neutral-bg);
-  backdrop-filter: blur(20px) saturate(155%);
-  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid var(--glass-rim);
   box-shadow: var(--glass-bevel), var(--glass-shadow-sm);
 }
@@ -219,8 +219,8 @@ button:focus-visible,
   padding: 18px 14px 16px;
   gap: 18px;
   background: var(--glass-sidebar-bg);
-  backdrop-filter: blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
   border-right: 1px solid var(--divider);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.25);
   z-index: 20;
@@ -334,8 +334,8 @@ button:focus-visible,
   gap: clamp(8px, 1.4vw, 16px);
   padding: 0 clamp(12px, 2vw, 26px);
   background: var(--glass-topbar-bg);
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(15px) saturate(140%);
+  -webkit-backdrop-filter: blur(15px) saturate(140%);
   border-bottom: 1px solid var(--divider);
   z-index: 15;
   flex-shrink: 0;
@@ -369,6 +369,7 @@ button:focus-visible,
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
   padding: clamp(14px, 2vw, 24px) clamp(12px, 2.2vw, 28px) clamp(24px, 3vh, 38px);
 }
 
@@ -726,9 +727,9 @@ button:focus-visible,
   border-radius: var(--r-panel);
   padding: 6px;
   background: var(--popover-bg);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1.2px solid var(--glass-rim);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--glass-rim);
   box-shadow: var(--glass-bevel), var(--glass-caustic-blue);
   color: var(--ink-primary);
   outline: none;
@@ -738,7 +739,7 @@ button:focus-visible,
 .glass-select-menu {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   max-height: 280px;
   overflow-y: auto;
 }
@@ -749,20 +750,23 @@ button:focus-visible,
   justify-content: space-between;
   gap: 10px;
   min-height: 36px;
-  padding: 0 11px;
-  border-radius: 10px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
   font-size: 14px;
   font-weight: 500;
   line-height: 1;
   color: var(--ink-primary);
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 .glass-select-option.is-active {
   background: var(--popover-item-hover);
 }
 .glass-select-option.is-selected {
   background: var(--popover-item-active);
+  border-color: var(--glass-pill-rim);
+  box-shadow: var(--glass-pill-shadow);
   color: var(--accent-ink);
   font-weight: 600;
 }
@@ -834,8 +838,10 @@ button:focus-visible,
   gap: 2px;
 }
 .glass-dp-day {
+  width: 34px;
   height: 34px;
-  border-radius: 9px;
+  margin: 0 auto;
+  border-radius: var(--r-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -845,14 +851,14 @@ button:focus-visible,
   color: var(--ink-primary);
   background: transparent;
   border: 1px solid transparent;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 .glass-dp-day:hover {
   background: var(--popover-item-hover);
 }
 .glass-dp-day:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 0px;
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus-ring-soft), 0 0 0 3px var(--focus-ring-glow);
 }
 .glass-dp-day.is-outside {
   color: var(--ink-muted);
@@ -864,8 +870,9 @@ button:focus-visible,
   font-weight: 700;
 }
 .glass-dp-day.is-selected {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(180deg, rgba(55, 101, 246, 0.88) 0%, rgba(40, 73, 200, 0.84) 100%);
+  border-color: rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 2px 8px -2px rgba(55, 101, 246, 0.42);
   color: #ffffff;
   font-weight: 700;
   opacity: 1;
@@ -937,6 +944,101 @@ button:focus-visible,
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 3px 10px -3px rgba(0, 0, 0, 0.36);
+}
+
+/* 4-color semantic calendar tags & date accents (WCAG AA >= 4.5:1 both themes) */
+.cal-tag-holiday {
+  background: rgba(22, 163, 74, 0.14);
+  color: #0b5d2b;
+  border: 1px solid rgba(22, 163, 74, 0.26);
+}
+[data-theme="dark"] .cal-tag-holiday {
+  background: rgba(112, 252, 142, 0.16);
+  color: #a7f3c0;
+  border-color: rgba(112, 252, 142, 0.30);
+}
+
+.cal-tag-amber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #7c3f04;
+  border: 1px solid rgba(184, 102, 10, 0.28);
+}
+[data-theme="dark"] .cal-tag-amber {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.34);
+}
+
+.cal-tag-anniv {
+  background: rgba(168, 85, 247, 0.14);
+  color: #5b21b6;
+  border: 1px solid rgba(147, 51, 234, 0.24);
+}
+[data-theme="dark"] .cal-tag-anniv {
+  background: rgba(192, 132, 252, 0.18);
+  color: #e9d5ff;
+  border-color: rgba(216, 180, 254, 0.30);
+}
+
+.cal-date-normal {
+  color: var(--accent-ink);
+}
+.cal-date-holiday {
+  color: #0c6b31;
+}
+[data-theme="dark"] .cal-date-holiday {
+  color: #86efac;
+}
+.cal-date-amber {
+  color: #92400e;
+}
+[data-theme="dark"] .cal-date-amber {
+  color: #fcd34d;
+}
+.cal-date-mock {
+  color: #9f1239;
+}
+[data-theme="dark"] .cal-date-mock {
+  color: #fda4af;
+}
+
+.cal-lunar-text {
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.cal-holiday-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  padding: 1px 5px;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Period time inputs: full HH:mm visibility without clock icon clipping */
+.period-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(276px, 100%), 1fr));
+  gap: 8px;
+  padding: 2px 4px 6px;
+}
+.period-time-input {
+  height: 36px;
+  padding: 0 6px 0 8px !important;
+  font-size: 13.5px !important;
+  flex: 1 1 104px;
+  min-width: 98px;
+}
+.period-time-input::-webkit-calendar-picker-indicator {
+  margin-left: 2px;
+  padding: 1px;
+  opacity: 0.78;
 }
 
 .done-stamp-pill {

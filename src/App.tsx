@@ -45,6 +45,14 @@ import {
   syncAutostartNative,
   syncTrayResidentNative,
 } from './data/native';
+import {
+  type AdjustDayItem,
+  type AnniversaryItem,
+  type CalendarExtrasState,
+  type HolidayOverride,
+  loadStoredCalendarExtras,
+  saveStoredCalendarExtras,
+} from './data/calendarExtras';
 import type { ParseTimetableResult } from './data/pdfImport';
 import {
   applyImportedTimetable,
@@ -64,6 +72,7 @@ import { CreateTodoModal, type TodoDraft } from './components/modals/CreateTodoM
 import { ConflictDialog } from './components/modals/ConflictDialog';
 import { ConfirmDeleteExamModal, ExamModal, type ExamDraft } from './components/modals/ExamModal';
 import { ImportPreviewModal } from './components/modals/ImportPreviewModal';
+import { AdjustDaysModal } from './components/modals/AdjustDaysModal';
 import { TodayPage } from './pages/TodayPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { TodosPage } from './pages/TodosPage';
@@ -151,6 +160,13 @@ export const App: React.FC = () => {
   );
   const [initialRemindersLoad] = useState(() => loadStoredReminders(toIsoDate(new Date())));
   const [reminders, setReminders] = useState<ReminderSettings>(initialRemindersLoad.settings);
+  const [initialCalendarExtras] = useState(() => loadStoredCalendarExtras());
+  const [calendarExtras, setCalendarExtras] = useState<CalendarExtrasState>(
+    initialCalendarExtras.state
+  );
+  const [adjustDaysOpen, setAdjustDaysOpen] = useState(false);
+  const [adjustDaysAnchorRect, setAdjustDaysAnchorRect] = useState<DOMRect | null>(null);
+  const [adjustDaysSourceEl, setAdjustDaysSourceEl] = useState<HTMLElement | null>(null);
   const firedDateRef = useRef<string>(initialRemindersLoad.firedDate);
   const firedKeysRef = useRef<Set<string>>(new Set(initialRemindersLoad.firedKeys));
 
@@ -435,6 +451,68 @@ export const App: React.FC = () => {
     void syncTrayResidentNative(initialRemindersLoad.settings.trayResident);
   }, [initialRemindersLoad.settings.autoStart, initialRemindersLoad.settings.trayResident]);
 
+  const persistCalendarExtras = useCallback(
+    (next: CalendarExtrasState) => {
+      setCalendarExtras(next);
+      const res = saveStoredCalendarExtras(next);
+      if (!res.ok) {
+        showToast('假期/纪念日/调休更改未能写入本地存储，仅本次会话生效');
+      }
+    },
+    [showToast]
+  );
+
+  const handleSaveHolidayOverride = (semesterId: string, override: HolidayOverride) => {
+    const next: CalendarExtrasState = {
+      ...calendarExtras,
+      holidayOverrides: {
+        ...calendarExtras.holidayOverrides,
+        [semesterId]: override,
+      },
+    };
+    persistCalendarExtras(next);
+    showToast(`已保存「${override.name}」设置`);
+  };
+
+  const handleClearHolidayOverride = (semesterId: string) => {
+    const rest = { ...calendarExtras.holidayOverrides };
+    delete rest[semesterId];
+    persistCalendarExtras({ ...calendarExtras, holidayOverrides: rest });
+    showToast('已恢复默认假期推算');
+  };
+
+  const handleAddAnniversary = (item: AnniversaryItem) => {
+    persistCalendarExtras({
+      ...calendarExtras,
+      anniversaries: [...calendarExtras.anniversaries, item],
+    });
+    showToast(`已添加纪念日「${item.name}」`);
+  };
+
+  const handleDeleteAnniversary = (id: string) => {
+    persistCalendarExtras({
+      ...calendarExtras,
+      anniversaries: calendarExtras.anniversaries.filter((a) => a.id !== id),
+    });
+    showToast('已删除纪念日');
+  };
+
+  const handleAddAdjustDay = (item: AdjustDayItem) => {
+    persistCalendarExtras({
+      ...calendarExtras,
+      adjustDays: [...calendarExtras.adjustDays, item],
+    });
+    showToast(`已添加${item.kind === 'rest' ? '调休' : '加课'}「${item.name}」`);
+  };
+
+  const handleDeleteAdjustDay = (id: string) => {
+    persistCalendarExtras({
+      ...calendarExtras,
+      adjustDays: calendarExtras.adjustDays.filter((a) => a.id !== id),
+    });
+    showToast('已删除调休/加课记录');
+  };
+
   const checkReminders = useCallback(
     (manual = false) => {
       if (!reminders.enabled) {
@@ -452,7 +530,8 @@ export const App: React.FC = () => {
         todayIso,
         activeSemester,
         semesterCourses,
-        overrides
+        overrides,
+        calendarExtras.adjustDays
       );
 
       const triggeredMessages: string[] = [];
@@ -502,7 +581,7 @@ export const App: React.FC = () => {
         showToast('当前提前窗口内没有待提醒的课程或待办');
       }
     },
-    [reminders, activeSemester, semesterCourses, overrides, periods, todos, showToast]
+    [reminders, activeSemester, semesterCourses, overrides, calendarExtras.adjustDays, periods, todos, showToast]
   );
 
   // 30s frontend reminder scheduler (cleaned up on unmount / disable)
@@ -700,7 +779,8 @@ export const App: React.FC = () => {
       draft.date,
       activeSemester,
       semesterCourses,
-      overrides
+      overrides,
+      calendarExtras.adjustDays
     );
     const todosForDay = todos.filter((t) => t.date === draft.date);
     const conflicts = detectTodoConflicts(
@@ -846,8 +926,17 @@ export const App: React.FC = () => {
             {activeTab === 'today' ? (
               <TodayPage
                 semester={activeSemester}
+                allSemesters={semesters}
                 courses={semesterCourses}
                 overrides={overrides}
+                adjustDays={calendarExtras.adjustDays}
+                holidayOverrides={calendarExtras.holidayOverrides}
+                anniversaries={calendarExtras.anniversaries}
+                onOpenAdjustDays={(el) => {
+                  setAdjustDaysAnchorRect(el.getBoundingClientRect());
+                  setAdjustDaysSourceEl(el);
+                  setAdjustDaysOpen(true);
+                }}
                 onDeleteOverride={handleDeleteOverride}
                 todos={todos}
                 exams={exams}
@@ -871,8 +960,14 @@ export const App: React.FC = () => {
             ) : activeTab === 'calendar' ? (
               <CalendarPage
                 semester={activeSemester}
+                allSemesters={semesters}
                 courses={semesterCourses}
+                exams={exams}
                 overrides={overrides}
+                adjustDays={calendarExtras.adjustDays}
+                holidayOverrides={calendarExtras.holidayOverrides}
+                anniversaries={calendarExtras.anniversaries}
+                dataSource={dataSource}
                 onDeleteOverride={handleDeleteOverride}
                 todos={todos}
                 periods={periods}
@@ -910,6 +1005,13 @@ export const App: React.FC = () => {
                   setPeriods(DEFAULT_PERIOD_SCHEDULE);
                   showToast('已恢复默认 12 节作息');
                 }}
+                exams={exams}
+                holidayOverrides={calendarExtras.holidayOverrides}
+                onSaveHolidayOverride={handleSaveHolidayOverride}
+                onClearHolidayOverride={handleClearHolidayOverride}
+                anniversaries={calendarExtras.anniversaries}
+                onAddAnniversary={handleAddAnniversary}
+                onDeleteAnniversary={handleDeleteAnniversary}
                 reminders={reminders}
                 onChangeReminders={handleChangeReminders}
                 onCheckRemindersNow={() => checkReminders(true)}
@@ -999,6 +1101,16 @@ export const App: React.FC = () => {
           setImportParsed(null);
         }}
         onConfirm={handleConfirmImport}
+      />
+
+      <AdjustDaysModal
+        open={adjustDaysOpen}
+        anchorRect={adjustDaysAnchorRect}
+        sourceEl={adjustDaysSourceEl}
+        adjustDays={calendarExtras.adjustDays}
+        onClose={() => setAdjustDaysOpen(false)}
+        onAddAdjustDay={handleAddAdjustDay}
+        onDeleteAdjustDay={handleDeleteAdjustDay}
       />
 
       <ToastSnackbar toast={toast} onDismiss={() => setToast(null)} />
