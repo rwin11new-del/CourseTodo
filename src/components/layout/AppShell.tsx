@@ -18,7 +18,6 @@ import {
   Pause,
   Play,
   X,
-  PrismMark,
 } from '../icons';
 import type { NavTab, ThemePreference } from '../../data/types';
 
@@ -157,7 +156,15 @@ export const AppShell: React.FC<AppShellProps> = ({
       <aside className="sidebar-rail" aria-label="主导航">
         <div className="brand-row">
           <div className="brand-mark" aria-hidden="true">
-            <PrismMark size={20} />
+            <img
+              src="/brand-logo.png"
+              alt=""
+              className="brand-mark-img"
+              width={36}
+              height={36}
+              decoding="async"
+              draggable={false}
+            />
           </div>
           <span className="brand-name">课迹</span>
           <button

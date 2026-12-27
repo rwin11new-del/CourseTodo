@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="sqClip">
+      <path d="M 293.00 28.00 L 731.00 28.00 C 870.24 28.00 996.00 153.76 996.00 293.00 L 996.00 731.00 C 996.00 870.24 870.24 996.00 731.00 996.00 L 293.00 996.00 C 153.76 996.00 28.00 870.24 28.00 731.00 L 28.00 293.00 C 28.00 153.76 153.76 28.00 293.00 28.00 Z" />
+    </clipPath>
+
+    <clipPath id="prismClip">
+      <path d="M12 3L20.5 18.2C20.8 18.8 20.4 19.5 19.7 19.5H4.3C3.6 19.5 3.2 18.8 3.5 18.2L12 3Z" />
+    </clipPath>
+
+    <!-- Base brand gradient: cobalt #2849c8 -> #3765f6 -> cool aqua transition -->
+    <linearGradient id="baseGrad" x1="10%" y1="4%" x2="92%" y2="96%">
+      <stop offset="0%" stop-color="#2243C2" />
+      <stop offset="30%" stop-color="#2849C8" />
+      <stop offset="64%" stop-color="#3765F6" />
+      <stop offset="100%" stop-color="#34AEE0" />
+    </linearGradient>
+
+    <!-- Mint luminous pole in bottom-right corner (#70fc8e accent) -->
+    <radialGradient id="mintPole" cx="89%" cy="91%" r="58%">
+      <stop offset="0%" stop-color="#70FC8E" stop-opacity="0.98" />
+      <stop offset="34%" stop-color="#5DF0A3" stop-opacity="0.68" />
+      <stop offset="66%" stop-color="#3A9CE6" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#3765F6" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Top-left cool luminous cobalt pole -->
+    <radialGradient id="cobaltTopPole" cx="18%" cy="14%" r="56%">
+      <stop offset="0%" stop-color="#6B93FF" stop-opacity="0.54" />
+      <stop offset="48%" stop-color="#3765F6" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#2849C8" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle top-left liquid glass sheen -->
+    <linearGradient id="topSheen" x1="22%" y1="0%" x2="54%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="44%" stop-color="#FFFFFF" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Bottom internal depth shadow -->
+    <linearGradient id="bottomDepth" x1="50%" y1="68%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#142878" stop-opacity="0" />
+      <stop offset="100%" stop-color="#0E1F68" stop-opacity="0.24" />
+    </linearGradient>
+
+    <!-- Bottom-left deep sapphire anchor -->
+    <radialGradient id="deepAnchor" cx="10%" cy="92%" r="44%">
+      <stop offset="0%" stop-color="#17309A" stop-opacity="0.44" />
+      <stop offset="100%" stop-color="#17309A" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Inner specular glass bevel rim -->
+    <linearGradient id="rimGrad" x1="8%" y1="4%" x2="92%" y2="96%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.76" />
+      <stop offset="28%" stop-color="#E2ECFF" stop-opacity="0.42" />
+      <stop offset="56%" stop-color="#FFFFFF" stop-opacity="0.07" />
+      <stop offset="82%" stop-color="#A6FFD5" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#DBFFE6" stop-opacity="0.68" />
+    </linearGradient>
+
+    <!-- Crisp subtle outer hairline so white highlight holds on pure white pages -->
+    <linearGradient id="outerEdgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3BA8" stop-opacity="0.38" />
+      <stop offset="55%" stop-color="#2849C8" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#209E63" stop-opacity="0.34" />
+    </linearGradient>
+
+    <!-- Delicate frosted crystal prism facets -->
+    <linearGradient id="facetLeft" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.240" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.080" />
+    </linearGradient>
+    <linearGradient id="facetRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.100" />
+      <stop offset="100%" stop-color="#8EFFB0" stop-opacity="0.110" />
+    </linearGradient>
+
+    <!-- Soft optical glow behind prism -->
+    <radialGradient id="prismHalo" cx="50%" cy="54%" r="34%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.20" />
+      <stop offset="55%" stop-color="#9AC3FF" stop-opacity="0.07" />
+      <stop offset="100%" stop-color="#3765F6" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle floating drop shadow under the prism mark -->
+    <filter id="prismDrop" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="0.55" stdDeviation="0.65" flood-color="#13267C" flood-opacity="0.34" />
+    </filter>
+    <filter id="squircleDrop" x="-8%" y="-8%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#1E3BA8" flood-opacity="0.22" />
+    </filter>
+  </defs>
+
+  <!-- Main continuous squircle body -->
+  <g filter="url(#squircleDrop)">
+    <g clip-path="url(#sqClip)">
+      <rect x="0" y="0" width="1024" height="1024" fill="url(#baseGrad)" />
+      <rect x="0" y="0" width="1024" height="1024" fill="url(#cobaltTopPole)" />
+      <rect x="0" y="0" width="1024" height="1024" fill="url(#deepAnchor)" />
+      <rect x="0" y="0" width="1024" height="1024" fill="url(#mintPole)" />
+      <rect x="0" y="0" width="1024" height="1024" fill="url(#bottomDepth)" />
+
+      <!-- Liquid glass upper meniscus sheen -->
+      <path d="M -40 -40 L 1064 -40 L 1064 430 C 790 520, 260 355, -40 465 Z" fill="url(#topSheen)" />
+
+      <!-- Ambient internal prism halo -->
+      <circle cx="512" cy="536" r="320" fill="url(#prismHalo)" />
+
+      <!-- Inner specular rim highlight -->
+      <path d="M 285.98 32.50 L 738.02 32.50 C 871.20 32.50 991.50 152.80 991.50 285.98 L 991.50 738.02 C 991.50 871.20 871.20 991.50 738.02 991.50 L 285.98 991.50 C 152.80 991.50 32.50 871.20 32.50 738.02 L 32.50 285.98 C 32.50 152.80 152.80 32.50 285.98 32.50 Z" fill="none" stroke="url(#rimGrad)" stroke-width="6.5" />
+    </g>
+    <path d="M 293.00 28.00 L 731.00 28.00 C 870.24 28.00 996.00 153.76 996.00 293.00 L 996.00 731.00 C 996.00 870.24 870.24 996.00 731.00 996.00 L 293.00 996.00 C 153.76 996.00 28.00 870.24 28.00 731.00 L 28.00 293.00 C 28.00 153.76 153.76 28.00 293.00 28.00 Z" fill="none" stroke="url(#outerEdgeGrad)" stroke-width="2.5" />
+  </g>
+
+  <!-- Exact PrismMark geometry centered optically -->
+  <g transform="translate(164.00, 168.35) scale(29.0000)" filter="url(#prismDrop)">
+    <!-- Clipped interior: crystal facets + inner structural lines (zero overlap seam on outer stroke) -->
+    <g clip-path="url(#prismClip)">
+      <path d="M12 3L12 19.5H4.3C3.6 19.5 3.2 18.8 3.5 18.2L12 3Z" fill="url(#facetLeft)" />
+      <path d="M12 3L20.5 18.2C20.8 18.8 20.4 19.5 19.7 19.5H12L12 3Z" fill="url(#facetRight)" />
+      <path
+        d="M12 3L12 19.5M7.8 12.6L16.2 12.6"
+        fill="none"
+        stroke="#FFFFFF"
+        stroke-opacity="0.78"
+        stroke-width="1.32"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </g>
+
+    <!-- Crisp pure white outer prism contour -->
+    <path
+      d="M12 3L20.5 18.2C20.8 18.8 20.4 19.5 19.7 19.5H4.3C3.6 19.5 3.2 18.8 3.5 18.2L12 3Z"
+      fill="none"
+      stroke="#FFFFFF"
+      stroke-width="1.92"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>

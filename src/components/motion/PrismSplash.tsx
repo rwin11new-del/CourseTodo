@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { PrismMark } from '../icons';
 
 interface PrismSplashProps {
   visible: boolean;
@@ -44,16 +43,27 @@ export const PrismSplash: React.FC<PrismSplashProps> = ({ visible, onFinish }) =
         style={{
           width: 68,
           height: 68,
-          borderRadius: 20,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'linear-gradient(145deg, #0b6fd6 0%, #0ea5e9 56%, #10b981 100%)',
-          boxShadow:
-            '0 22px 48px -12px rgba(14, 165, 233, 0.45), inset 0 1.6px 0 rgba(255, 255, 255, 0.65)',
         }}
       >
-        <PrismMark size={34} />
+        <img
+          src="/brand-logo.png"
+          alt=""
+          aria-hidden="true"
+          width={68}
+          height={68}
+          decoding="async"
+          draggable={false}
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'block',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+          }}
+        />
       </div>
       <div
         style={{
