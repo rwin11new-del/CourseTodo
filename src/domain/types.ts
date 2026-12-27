@@ -6,12 +6,26 @@ export interface ExamType {
   builtin: boolean
 }
 export interface Exam {
-  type: string
+  type?: string
   id: string
   name: string
   date: LocalDate
   startTime: LocalTime
   location: string
+  endTime?: LocalTime
+  deadlineDate?: LocalDate
+  deadlineTime?: LocalTime
+  seatNumber?: string
+  academicYear?: string
+  term?: string
+  courseCode?: string
+  examName?: string
+  campus?: string
+  note?: string
+  classInfo?: string
+  college?: string
+  examMode?: string
+  retakeFlag?: string
 }
 export type PeriodNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
 export interface Period {

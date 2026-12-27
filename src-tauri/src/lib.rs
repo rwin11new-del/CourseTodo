@@ -94,6 +94,12 @@ pub fn run() {
         sql: include_str!("../migrations/005_holiday_predictions.sql"),
         kind: MigrationKind::Up,
     };
+    let exam_extended_fields = Migration {
+        version: 6,
+        description: "exam extended fields",
+        sql: include_str!("../migrations/006_exam_extended_fields.sql"),
+        kind: MigrationKind::Up,
+    };
     tauri::Builder::default()
         .manage(TrayState(AtomicBool::new(true)))
         .invoke_handler(tauri::generate_handler![
@@ -151,7 +157,14 @@ pub fn run() {
             tauri_plugin_sql::Builder::default()
                 .add_migrations(
                     DATABASE,
-                    vec![initial, exams, calendar, exam_types, predictions],
+                    vec![
+                        initial,
+                        exams,
+                        calendar,
+                        exam_types,
+                        predictions,
+                        exam_extended_fields,
+                    ],
                 )
                 .build(),
         )

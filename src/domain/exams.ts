@@ -1,12 +1,28 @@
 import type { Exam } from './types'
 
-export type ExamInput = Omit<Exam, 'id' | 'type'> & { type?: string }
+export type ExamInput = Omit<Exam, 'id'>
+
+const optionalTextFields = [
+  'seatNumber', 'academicYear', 'term', 'courseCode', 'examName', 'campus',
+  'note', 'classInfo', 'college', 'examMode', 'retakeFlag',
+] as const
+
+function isValidLocalTime(time: unknown): boolean {
+  return typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+}
 
 export function validateExamInput(input: ExamInput): boolean {
   const { name, date, startTime, location, type = '期末考试' } = input
   if (typeof type !== 'string' || !type.trim()) return false
   if (typeof name !== 'string' || !name.trim() || typeof location !== 'string') return false
-  if (typeof startTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) return false
+  if (!isValidLocalTime(startTime) || !isValidLocalDate(date)) return false
+  if (input.endTime !== undefined && !isValidLocalTime(input.endTime)) return false
+  if (input.deadlineTime !== undefined && !isValidLocalTime(input.deadlineTime)) return false
+  if (input.deadlineDate !== undefined && !isValidLocalDate(input.deadlineDate)) return false
+  return optionalTextFields.every(key => input[key] === undefined || typeof input[key] === 'string')
+}
+
+function isValidLocalDate(date: unknown): boolean {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
   // Round-trip in UTC to reject overflow days without local timezone shifts.
   const day = new Date(date + 'T00:00:00Z')
