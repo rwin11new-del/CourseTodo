@@ -107,3 +107,26 @@
 - 累计预览 `http://127.0.0.1:4310/` 已更新为最新 `dist`：Playwright 实机 155 项检查全过，0 控制台/页面错误；覆盖首次空状态（无示例课程/学期/待办/考试、localStorage 仅主题与导航状态）、今天/日历/统计红底「未导入课表」+ 导入引导、深浅/390px 对比度与无横向溢出、设置页数据源/空态、导航折叠、12 节作息与玻璃时间选择器、纪念日/自定义考试类型/待办/考试/调休弹窗、真实 PDF（2026-2027-1）20 门导入与日历/统计真实课程显示、刷新持久化、按学期/全部删除课表、删除所有待办/考试及保留数据、favicon/Logo HTTP 200 与界面加载。
 - 关键截图（17 张，保存于 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\`）：`r11-today-empty-light-1280x800.png`、`r11-today-empty-dark-1280x800.png`、`r11-today-empty-mobile-light-390x844.png`、`r11-calendar-empty-light-1280x800.png`、`r11-stats-empty-light-1280x800.png`、`r11-settings-empty-light-1280x800.png`、`r11-today-empty-with-manual-items-light-1280x800.png`、`r11-import-preview-light-1280x800.png`、`r11-today-imported-light-1280x800.png`、`r11-calendar-imported-light-1280x800.png`、`r11-stats-imported-light-1280x800.png`、`r11-settings-imported-light-1280x800.png`、`r11-settings-clear-controls-light-1280x800.png`、`r11-confirm-delete-timetable-light-1280x800.png`、`r11-confirm-clear-todos-light-1280x800.png`、`r11-confirm-clear-exams-light-1280x800.png`、`r11-today-after-delete-timetable-light-1280x800.png`。
 - **待主人验收**；验收通过后再执行 Tauri 构建、Inno Setup 重新打包（将自动使用新 Logo 与新前端）并推送 GitHub 新提交与安装包。
+
+## 九、R12 验收修订（2026-12-27 晚，待主人验收；未重新打包、未推送 GitHub）
+
+> 主人本轮要求：把「删除所有」类功能合并到同一个窗口（设置页单一入口 + 分段滑块选择 + 二次确认，保留按学期/单条删除）；主页「假期倒计时」列表项可点击查看详情并提供「删除本假期通知」（持久化隐藏、可恢复）；主页「今日待办」可点击查看详情并删除；追加将待办显示到日历月/周/日视图（与课程/考试/加课协调排版不重叠、可点击查询/修改/删除并全端同步），且待办使用与课程蓝/假期绿/考试黄/未导入红明显区分的独立配色（深浅主题可读、全天与时段可辨、图例/标签/详情一致）。以上均已合并本地 main，未执行 Tauri/Inno 重新打包、未 push。
+
+### 合并记录
+
+- 前端分支 `rwin11new-del/r12-unified-clear-holiday-todo`：`3489d7f`（R12 功能）+ `3096787`（显式空课表刷新去除异常修复横幅）→ 主仓库合并提交 `00277ab`、`ea9aa6f`（Antigravity · Gemini Helium，基于本地 main 6880cfc 包含 R11）。
+- 本报告与 `memory/board.md` 更新随后提交到本地 main；工作树 `r12-unified-clear-holiday-todo` 与临时分支已清理（仅保留主仓库 main）。
+
+### 改动内容
+
+1. **设置页统一「清空 / 删除全部数据」窗口**：新增 `ClearAllDataModal.tsx`（`InPlaceModal` + `SegmentedDroplet`），设置页新增唯一「数据清理」面板与入口按钮；弹窗内滑块切换 `课表` / `待办` / `考试`（带实时数量与统计卡片、范围说明与保留项说明，空版块禁用并提示），点击下一步后在同窗口进入「再次确认」视图（返回/取消/确认删除），只有最终确认才清空所选版块并持久化：课表清空 semesters/courses/overrides 并回到红底空状态、待办清空全部待办并清理 `|todo|` 提醒去重键与草稿/冲突状态（保留分组名）、考试清空全部考试（保留内置/自定义考试类型），其他数据均保留；移除原分散的「删除全部课表」「待办管理」「考试信息管理」全量删除按钮/卡片；保留按学期「删除课表」「删除当前课表」及单条删除位置与功能。`src/data/timetable.ts` 识别显式空存储（`semesters: []`、`courses: []`）为正常空状态，刷新不再显示「本地课表数据已重置为空…」异常横幅（畸形/非空无效数据提示保留）。
+2. **今天页假期倒计时详情/隐藏/恢复**：`UpcomingHolidaysSection` 主卡与紧凑卡改为可点击 button；新增 `HolidayDetailModal.tsx` 展示名称、来源类型（寒暑假/法定节假日）、开始/结束日期、日期范围、开始时间、进行中/倒计时、预计/已确定状态及隐藏说明；「删除本假期通知」把条目元信息写入 `CalendarExtrasState.hiddenHolidayNotices` 并持久化（旧数据兼容/校验去重），`getUpcomingHolidays` 支持隐藏 id 过滤并保持进行中优先/开始日期升序与 30s 自动刷新；仅隐藏列表通知，不影响其他假期、日历显示、假期设置与纪念日；法定节假日与系统寒暑假均可隐藏；设置页新增「已隐藏的假期通知」面板（名称/来源/日期范围），支持单项恢复与「恢复全部」。
+3. **今天页今日待办详情/删除/编辑**：`TodayPage` 待办行拆分为独立完成 checkbox（`stopPropagation`，不误开详情）与可点击详情触发按钮；新增 `TodoDetailModal.tsx`（标题、分组、日期、全天/起止时间、备注、完成状态与完成时间），支持「编辑待办」（复用 `CreateTodoModal` 与 `ConflictDialog`）与「删除待办」（同弹窗二次确认不可恢复，确认后调用现有持久化删除并同步今天页/待办页/日历，保留撤销 toast）。
+4. **日历月/周/日视图展示待办 + 独立紫罗兰配色**：`CalendarPage` 按日期收集待办（未完成优先、全天优先、时段按开始时间排序）；周视图在节次网格上方增加独立「待办」轨道（全天左条实心/时段细框、显示标题与全天/开始时间），与课程块及待办之间零重叠；月视图每格显示最多 2 条待办标签（优先未完成/全天）+「+N 条待办」，点击待办 `stopPropagation` 不误切日视图；日视图在课程下方显示独立待办卡片（标题/分组/状态/备注/时段）；日历工具栏新增颜色语义图例（课程蓝/假期绿/考试加课调休黄/待办紫/纪念日）；`tokens.css` 新增独立 `--todo-*` 紫罗兰配色（浅色 `--todo-dot #7c3aed`/`--todo-ink #4c1d95`，深色 `--todo-dot #c4b5fd`/`--todo-ink #ede9fe`），与课程蓝/假期绿/考试黄/未导入红和纪念日区分，并区分全天/时段/已完成态。点击月/周/日待办均可打开 `TodoDetailModal` 查看、编辑（复用现有编辑与冲突确认：取消返回保留草稿、确认仍保存，编辑排除自身）或删除，修改/删除后同步今天页、待办页、日历与 localStorage；保留分组增删改、批量模式、全天/时段、完成切换、冲突弹窗等全部既有待办功能。
+
+### 总控验证与证据
+
+- `npm run build`（`tsc --noEmit && vite build`）通过；`node tests/domain.mjs` 通过；`node --test tests/phase34.test.mjs tests/calendar.test.mjs tests/pdf.test.mjs` 16/16 通过（含三份真实 PDF 5/5）；`git diff --check` 通过。
+- 累计预览 `http://127.0.0.1:4310/` 已更新为最新 `dist`：Playwright 实机 77 项检查全过，0 控制台/页面错误；覆盖统一清空弹窗（空态禁用、滑块数量、二次确认返回/取消、分别清空课表/待办/考试且保留其他数据、按学期删除仍在原处、显式空课表刷新无异常横幅）、假期主卡/紧凑卡详情、隐藏法定节假日与寒暑假、刷新保持、设置单项/全部恢复、今天待办详情/勾选不误触/删除确认/同步待办页/持久化、日历周视图待办轨道与课程块零重叠、月视图待办标签不误切日视图、日视图课程+待办、待办编辑与冲突弹窗取消留草稿/确认保存、日历删除同步、深浅主题紫罗兰配色、390px/1280 无横向溢出。
+- 关键截图（12 张，保存于 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\`）：`r12-clear-modal-empty-light-1280x800.png`、`r12-clear-modal-select-light-1280x800.png`、`r12-clear-modal-confirm-light-1280x800.png`、`r12-holiday-detail-light-1280x800.png`、`r12-todo-detail-light-1280x800.png`、`r12-calendar-week-light-1280x800.png`、`r12-calendar-week-dark-1280x800.png`、`r12-calendar-month-light-1280x800.png`、`r12-calendar-day-light-1280x800.png`、`r12-settings-data-cleanup-light-1280x800.png`、`r12-settings-hidden-holidays-light-1280x800.png`、`r12-today-after-unified-clear-light-1280x800.png`。
+- **待主人验收**；验收通过后再执行 Tauri 构建、Inno Setup 重新打包并推送 GitHub 新提交与安装包。
