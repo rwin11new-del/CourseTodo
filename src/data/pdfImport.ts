@@ -8,10 +8,6 @@ import { getMondayOfWeek, toIsoDate } from './schedule';
  *     - parseTimetablePdf(data, options?: { filename?: string; workerSrc?: string }): Promise<ParsedTimetable>
  *     - parseWeeks(text: string): number[]
  *     - expandSessions(...)
- *
- * Using Vite `import.meta.glob` ensures this branch:
- *   1. Automatically connects to the real backend PDF parser once merged with phase2-data.
- *   2. Works standalone in phase2-ui with a built-in sample fallback parser for UI self-testing.
  */
 type BackendParserModule = {
   parseTimetablePdf?: (
@@ -46,12 +42,6 @@ function getBackendParser(): BackendParserModule | undefined {
 
 export function hasBackendPdfParser(): boolean {
   return typeof getBackendParser()?.parseTimetablePdf === 'function';
-}
-
-function makeRange(from: number, to: number, step = 1): number[] {
-  const out: number[] = [];
-  for (let i = from; i <= to; i += step) out.push(i);
-  return out;
 }
 
 /** First Monday on or after the 1st of the given 1-indexed month */
@@ -189,7 +179,7 @@ export function parseWeeksInput(text: string): { weeks: number[]; error?: string
   if (weeks.length === 0) {
     return {
       weeks: [],
-      error: '周次格式无法识别（示例：3-16周、1-8周,10-17周、3-15周(单)）',
+      error: '周次格式无法识别（例如：3-16周、1-8周,10-17周、3-15周(单)）',
     };
   }
   return { weeks };
@@ -235,200 +225,9 @@ function normalizeParsedCourse(raw: ParsedCourse): ParsedCourse {
   };
 }
 
-function buildFallbackSampleTimetable(filename?: string): ParsedTimetable {
-  const semesterName = inferSemesterFromFilename(filename);
-  const courses: ParsedCourse[] = [
-    {
-      name: '飞行器结构力学',
-      type: 'theory',
-      teacher: '韩志刚',
-      location: '北教 2-301',
-      campus: '东丽校区',
-      dayOfWeek: 1,
-      startPeriod: 1,
-      endPeriod: 2,
-      weeksText: '1-16周',
-      weeks: makeRange(1, 16),
-      credits: 3.5,
-      hours: 56,
-      teachingClass: '飞行 2402',
-      isUnscheduled: false,
-    },
-    {
-      name: '空气动力学实验',
-      type: 'lab',
-      teacher: '周志远',
-      location: '风洞实验室 104',
-      campus: '东丽校区',
-      dayOfWeek: 2,
-      startPeriod: 5,
-      endPeriod: 6,
-      weeksText: '3-15周(单)',
-      weeks: makeRange(3, 15, 2),
-      credits: 1.5,
-      hours: 24,
-      isUnscheduled: false,
-    },
-    {
-      name: '自动控制原理',
-      type: 'theory',
-      teacher: '林明月',
-      location: '南教 3-202',
-      campus: '东丽校区',
-      dayOfWeek: 3,
-      startPeriod: 3,
-      endPeriod: 4,
-      weeksText: '1-16周',
-      weeks: makeRange(1, 16),
-      credits: 3.0,
-      hours: 48,
-      isUnscheduled: false,
-    },
-    {
-      name: '航空电子仿真上机',
-      type: 'computer',
-      teacher: '赵思敏',
-      location: '计算中心 412',
-      campus: '东丽校区',
-      dayOfWeek: 4,
-      startPeriod: 7,
-      endPeriod: 8,
-      weeksText: '2-16周(双)',
-      weeks: makeRange(2, 16, 2),
-      credits: 1.5,
-      hours: 24,
-      isUnscheduled: false,
-    },
-    {
-      name: '数值分析',
-      type: 'theory',
-      teacher: '许晴雯',
-      location: '北教 4-106',
-      campus: '东丽校区',
-      dayOfWeek: 5,
-      startPeriod: 1,
-      endPeriod: 2,
-      weeksText: '1-14周',
-      weeks: makeRange(1, 14),
-      credits: 2.5,
-      hours: 40,
-      isUnscheduled: false,
-    },
-    {
-      name: '民航发动机原理',
-      type: 'theory',
-      teacher: '王建国',
-      location: '北教 1-208',
-      campus: '东丽校区',
-      dayOfWeek: 7,
-      startPeriod: 1,
-      endPeriod: 2,
-      weeksText: '1-16周',
-      weeks: makeRange(1, 16),
-      credits: 2.0,
-      hours: 32,
-      isUnscheduled: false,
-    },
-    {
-      name: '民航发动机原理',
-      type: 'theory',
-      teacher: '王建国',
-      location: '北教 1-208',
-      campus: '东丽校区',
-      dayOfWeek: 7,
-      startPeriod: 3,
-      endPeriod: 4,
-      weeksText: '1-16周',
-      weeks: makeRange(1, 16),
-      credits: 1.0,
-      hours: 16,
-      note: '连续节次合并验证块',
-      isUnscheduled: false,
-    },
-    {
-      name: '机务维修双周研讨',
-      type: 'theory',
-      teacher: '孙德胜',
-      location: '南教 1-109',
-      campus: '东丽校区',
-      dayOfWeek: 7,
-      startPeriod: 5,
-      endPeriod: 6,
-      weeksText: '2-16周(双)',
-      weeks: makeRange(2, 16, 2),
-      credits: 1.0,
-      hours: 16,
-      isUnscheduled: false,
-    },
-    {
-      name: '飞行器综合拆装实践',
-      type: 'practice',
-      teacher: '刘宏伟',
-      location: '工程训练中心机库',
-      campus: '东丽校区',
-      dayOfWeek: 0,
-      startPeriod: 0,
-      endPeriod: 0,
-      weeksText: '17-18周',
-      weeks: [17, 18],
-      credits: 1.5,
-      hours: 32,
-      isUnscheduled: true,
-    },
-    {
-      name: '学术写作与文献检索',
-      type: 'online',
-      teacher: '吴晓燕',
-      location: '智慧树在线平台',
-      campus: '线上',
-      dayOfWeek: 0,
-      startPeriod: 0,
-      endPeriod: 0,
-      weeksText: '1-12周',
-      weeks: makeRange(1, 12),
-      credits: 1.0,
-      hours: 16,
-      isUnscheduled: true,
-    },
-    {
-      name: '创新创业素养导学',
-      type: 'other',
-      teacher: '教务通识组',
-      location: '超星学习通',
-      campus: '线上',
-      dayOfWeek: 0,
-      startPeriod: 0,
-      endPeriod: 0,
-      weeksText: '1-10周',
-      weeks: makeRange(1, 10),
-      credits: 0.5,
-      hours: 8,
-      isUnscheduled: true,
-    },
-  ];
-
-  return {
-    semesterName,
-    courses,
-    warnings: [
-      '当前为独立前端示例解析模式（后端 src/domain/pdfParser.ts 合并后自动切换为真实 PDF 坐标解析）。',
-      '检测到「民航发动机原理」在周日存在相邻时段（1-2 节与 3-4 节），导入后将在日历与今天页自动合并展示。',
-    ],
-  };
-}
-
-function hasPdfHeader(buffer: ArrayBuffer): boolean {
-  const bytes = new Uint8Array(buffer, 0, Math.min(16, buffer.byteLength));
-  let header = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    header += String.fromCharCode(bytes[i]);
-  }
-  return header.includes('%PDF-');
-}
-
 export interface ParseTimetableResult {
   parsed: ParsedTimetable;
-  parserSource: 'domain-pdf' | 'fallback-sample';
+  parserSource: 'domain-pdf';
 }
 
 export function formatPdfImportError(err: unknown): string {
@@ -494,15 +293,5 @@ export async function parseTimetableFile(file: File): Promise<ParseTimetableResu
     }
   }
 
-  // Fallback mode for standalone frontend self-testing: still validate PDF magic header
-  if (!hasPdfHeader(buffer)) {
-    throw new Error('无法解析该文件：未检测到有效的 PDF 文件头（%PDF-），请确认选择的是教务系统导出的课表 PDF。');
-  }
-
-  // Brief yield so loading state is perceivable and accessible
-  await new Promise((resolve) => window.setTimeout(resolve, 260));
-  return {
-    parsed: buildFallbackSampleTimetable(file.name),
-    parserSource: 'fallback-sample',
-  };
+  throw new Error('PDF 解析模块不可用，无法导入课表，请刷新页面或重新安装应用后重试。');
 }

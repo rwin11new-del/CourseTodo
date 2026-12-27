@@ -322,6 +322,31 @@ export function getEffectiveCoursesForDate(
 }
 
 /**
+ * Returns overrides that are associated with any course ID in `deletedCourseIds`
+ * (via `courseId` or `extraCourseIds`), along with the remaining overrides.
+ */
+export function partitionOverridesByDeletedCourses(
+  overrides: SessionOverride[],
+  deletedCourseIds: Set<string>
+): { kept: SessionOverride[]; removedCount: number } {
+  if (deletedCourseIds.size === 0) {
+    return { kept: overrides, removedCount: 0 };
+  }
+  const kept: SessionOverride[] = [];
+  let removedCount = 0;
+  for (const o of overrides) {
+    const matchesPrimary = deletedCourseIds.has(o.courseId);
+    const matchesExtra = Boolean(o.extraCourseIds?.some((id) => deletedCourseIds.has(id)));
+    if (matchesPrimary || matchesExtra) {
+      removedCount += 1;
+    } else {
+      kept.push(o);
+    }
+  }
+  return { kept, removedCount };
+}
+
+/**
  * Returns adjustments whose original date or target date falls inside `dateIsos`,
  * belonging to courses in the current semester.
  */

@@ -1,8 +1,60 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import * as mock from '../src/domain/mock.ts'
 import { createExam, deleteExam, sortExamsByTime, updateExam, validateExamInput } from '../src/domain/exams.ts'
+
+// Test-only fixtures (never bundled into app runtime)
+const fixtureExams = [
+  { id: 'exam-en', type: '半期考试', name: '大学英语', date: '2026-12-20', startTime: '09:00', location: '北教楼 201' },
+  { id: 'exam-math', type: '期末考试', name: '高等数学', date: '2026-12-30', startTime: '09:00', location: '南教楼 302' },
+  { id: 'exam-physics', type: '期末考试', name: '大学物理', date: '2027-01-05', startTime: '14:00', location: '理学楼 105' },
+  { id: 'exam-cs', type: '期末考试', name: '计算机基础', date: '2027-01-12', startTime: '08:30', location: '实验楼第三机房' },
+]
+const fixtureSemesters = [
+  { id: 'spring', name: '2027 春季', firstMonday: '2027-03-01', weeks: 18 },
+]
+const fixtureCourses = [
+  { id: 'math', semesterId: 'spring', name: '高等数学', credits: 4 },
+  { id: 'physics', semesterId: 'spring', name: '大学物理', credits: 3 },
+  { id: 'art', semesterId: 'spring', name: '艺术通识', credits: 1 },
+]
+const fixtureComponents = [
+  { id: 'lecture', courseId: 'math', kind: 'theory', teacher: null, weeksText: '第1周', hours: 2, platform: null },
+  { id: 'experiment', courseId: 'physics', kind: 'lab', teacher: null, weeksText: '第1周', hours: 2, platform: null },
+  { id: 'remote', courseId: 'art', kind: 'online', teacher: null, weeksText: '1-8周', hours: 16, platform: '在线课堂' },
+]
+const fixtureSessions = [
+  { id: 'a', componentId: 'lecture', date: '2027-03-01', firstPeriod: 1, lastPeriod: 2, location: 'A101', origin: 'regular', originalId: null },
+  { id: 'b', componentId: 'experiment', date: '2027-03-02', firstPeriod: 5, lastPeriod: 6, location: 'B201', origin: 'regular', originalId: null },
+  { id: 'c', componentId: 'experiment', date: '2027-03-04', firstPeriod: 7, lastPeriod: 8, location: 'B201', origin: 'makeup', originalId: 'b' },
+]
+const fixtureAdjustments = [
+  { sessionId: 'a', action: 'move', date: '2027-03-01', firstPeriod: 3, lastPeriod: 4, location: 'A102' },
+  { sessionId: 'b', action: 'cancel', date: null, firstPeriod: null, lastPeriod: null, location: null },
+]
+const fixtureGroups = [{ id: 'study', name: '学习' }]
+const fixtureTodos = [
+  { id: 'read', name: '预习', groupId: 'study', date: '2027-03-01', startTime: null, endTime: null, completed: false },
+  { id: 'review', name: '复习', groupId: null, date: '2027-03-01', startTime: '14:00', endTime: '15:00', completed: false },
+]
+const fixtureReminders = [
+  { id: 'r1', sessionId: 'a', todoId: null, minutesBefore: 10, enabled: true },
+  { id: 'r2', sessionId: null, todoId: 'review', minutesBefore: 5, enabled: false },
+]
+const fixturePeriods = [
+  { number: 1, startTime: '08:00', endTime: '08:45' },
+  { number: 2, startTime: '08:50', endTime: '09:35' },
+  { number: 3, startTime: '10:05', endTime: '10:50' },
+  { number: 4, startTime: '10:55', endTime: '11:40' },
+  { number: 5, startTime: '13:30', endTime: '14:15' },
+  { number: 6, startTime: '14:20', endTime: '15:05' },
+  { number: 7, startTime: '15:35', endTime: '16:20' },
+  { number: 8, startTime: '16:25', endTime: '17:10' },
+  { number: 9, startTime: '18:30', endTime: '19:15' },
+  { number: 10, startTime: '19:20', endTime: '20:05' },
+  { number: 11, startTime: '20:10', endTime: '20:55' },
+  { number: 12, startTime: '21:00', endTime: '21:45' },
+]
 
 const db = new DatabaseSync(':memory:')
 const migrations = ['001_initial', '002_exams', '003_calendar_extras', '004_exam_types'].map(name =>
@@ -18,12 +70,12 @@ assert.deepEqual(rows('exam_types'), [{ name: '半期考试', builtin: 1 }, { na
 assert.throws(() => db.exec("INSERT INTO exam_types VALUES ('月考',2)"), /constraint/i)
 db.exec("INSERT INTO exam_types(name) VALUES ('月考')")
 assert.deepEqual(rows('exam_types').at(-1), { name: '月考', builtin: 0 })
-assert.equal(mock.mockPeriods.length, 12)
-assert.deepEqual(rows('periods'), mock.mockPeriods)
+assert.equal(fixturePeriods.length, 12)
+assert.deepEqual(rows('periods'), fixturePeriods)
 for (const [table, data] of Object.entries({
-  semesters: mock.mockSemesters, courses: mock.mockCourses, components: mock.mockComponents,
-  sessions: mock.mockSessions, adjustments: mock.mockAdjustments, todoGroups: mock.mockGroups,
-  todos: mock.mockTodos, reminders: mock.mockReminders, exams: mock.mockExams,
+  semesters: fixtureSemesters, courses: fixtureCourses, components: fixtureComponents,
+  sessions: fixtureSessions, adjustments: fixtureAdjustments, todoGroups: fixtureGroups,
+  todos: fixtureTodos, reminders: fixtureReminders, exams: fixtureExams,
 })) {
   const expected = data.map(item => {
     const keys = Object.keys(item)
@@ -37,7 +89,7 @@ const extra = { id: 'extra', name: '英语', date: '2028-02-29', startTime: '23:
 assert.ok(validateExamInput(extra))
 db.prepare('INSERT INTO exams(id, name, date, startTime) VALUES (?, ?, ?, ?)')
   .run(extra.id, extra.name, extra.date, extra.startTime)
-const added = createExam(mock.mockExams, extra)
+const added = createExam(fixtureExams, extra)
 assert.deepEqual(rows('exams'), added)
 assert.throws(() => createExam(added, extra), /重复/)
 for (const [key, value] of Object.entries({
@@ -56,9 +108,9 @@ assert.deepEqual(sortExamsByTime(edited).map(item => item.id),
 assert.equal(edited.at(-1).id, extra.id)
 assert.deepEqual(added.at(-1), { ...extra, type: '期末考试' })
 db.exec("DELETE FROM exams WHERE id='extra'")
-assert.deepEqual(deleteExam(edited, extra.id), mock.mockExams)
-assert.deepEqual(rows('exams'), mock.mockExams)
-assert.equal(edited.length, mock.mockExams.length + 1)
+assert.deepEqual(deleteExam(edited, extra.id), fixtureExams)
+assert.deepEqual(rows('exams'), fixtureExams)
+assert.equal(edited.length, fixtureExams.length + 1)
 
 assert.deepEqual(db.prepare('SELECT id, firstPeriod FROM effectiveSessions ORDER BY id').all()
   .map(row => [row.id, row.firstPeriod]), [['a', 3], ['c', 7]])

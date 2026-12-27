@@ -1,7 +1,9 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Clock, MapPin, Play, Check, Plus, Sparkles, RotateCcw, CalendarDays } from '../components/icons';
+import { Clock, MapPin, Play, Check, Plus, Sparkles, RotateCcw, CalendarDays, FileText } from '../components/icons';
 import type { CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
+import type { ParseTimetableResult } from '../data/pdfImport';
+import { PdfImportButton } from '../components/import/PdfImportControl';
 import {
   COURSE_TYPE_META,
   WEEKDAY_FULL,
@@ -39,7 +41,7 @@ import { SPRING_SNAPPY } from '../components/motion/springs';
 import { ExamsSection } from '../components/today/ExamsSection';
 
 interface TodayPageProps {
-  semester: SemesterOption;
+  semester?: SemesterOption;
   allSemesters: SemesterOption[];
   courses: CourseItem[];
   overrides: SessionOverride[];
@@ -56,7 +58,7 @@ interface TodayPageProps {
   examSaveFailed: boolean;
   onRetrySaveExams: () => void;
   periods: PeriodTime[];
-  dataSource: 'domain-mock' | 'local-fallback' | 'imported';
+  dataSource: 'empty' | 'imported';
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
   onToggleTodo: (id: string) => void;
   onStartFocus: (triggerEl: HTMLElement) => void;
@@ -66,7 +68,7 @@ interface TodayPageProps {
   onAddExam: (triggerEl: HTMLElement) => void;
   onEditExam: (exam: Exam, triggerEl: HTMLElement) => void;
   onRequestDeleteExam: (exam: Exam, triggerEl: HTMLElement) => void;
-  onResetSampleExams: () => void;
+  onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
 }
 
 export const TodayPage: React.FC<TodayPageProps> = ({
@@ -97,34 +99,29 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   onAddExam,
   onEditExam,
   onRequestDeleteExam,
-  onResetSampleExams,
+  onPdfParsed,
 }) => {
   const now = new Date();
   const todayIso = toIsoDate(now);
-  const currentWeekRaw = getWeekNumber(now, semester.firstWeekMonday);
-  const inSemester = currentWeekRaw >= 1 && currentWeekRaw <= semester.totalWeeks;
+  const hasTimetable = dataSource === 'imported' && Boolean(semester);
+  const currentWeekRaw = semester ? getWeekNumber(now, semester.firstWeekMonday) : 0;
+  const inSemester = Boolean(
+    hasTimetable && semester && currentWeekRaw >= 1 && currentWeekRaw <= semester.totalWeeks
+  );
 
-  // Leftmost week badge: ONLY "第 N 周" (blue) or gray "未开学"
+  // Leftmost week badge: ONLY "第 N 周" (blue) or gray "未开学" (only when timetable is imported)
   const weekBadgeText = inSemester ? `第 ${currentWeekRaw} 周` : '未开学';
 
   const todayLunar = getLunarInfo(todayIso);
   const todayAdjusts = getAdjustDaysForDate(todayIso, adjustDays);
   const todayAnniversaries = getAnniversariesForDate(todayIso, anniversaries);
   const todayExams = getExamsForDate(todayIso, exams);
-  const semBadge = getSemesterStatusBadge(
-    todayIso,
-    semester,
-    allSemesters,
-    exams,
-    holidayOverrides
-  );
-  const vacationProgress = getVacationDayProgress(
-    todayIso,
-    semester,
-    allSemesters,
-    exams,
-    holidayOverrides
-  );
+  const semBadge = semester
+    ? getSemesterStatusBadge(todayIso, semester, allSemesters, exams, holidayOverrides)
+    : null;
+  const vacationProgress = semester
+    ? getVacationDayProgress(todayIso, semester, allSemesters, exams, holidayOverrides)
+    : null;
 
   // Unified status pill right of date · lunar:
   // makeup -> "加课" (amber, no dot/name)
@@ -134,7 +131,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   // unavailable outside semester -> omit vacation name (show nothing extra)
   const hasMakeupToday = todayAdjusts.some((a) => a.kind === 'makeup');
   const restAdjust = todayAdjusts.find((a) => a.kind === 'rest');
-  let statusPillLabel: string | null = inSemester ? '学期中' : null;
+  let statusPillLabel: string | null = hasTimetable && inSemester ? '学期中' : null;
   let statusPillTone: 'amber' | 'holiday' | 'neutral' = 'neutral';
   let statusPillEstimated = false;
   if (hasMakeupToday) {
@@ -146,32 +143,30 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   } else if (todayLunar.holiday) {
     statusPillLabel = todayLunar.holiday;
     statusPillTone = 'holiday';
-  } else if (semBadge.kind === 'vacation') {
+  } else if (semBadge && semBadge.kind === 'vacation') {
     statusPillLabel = semBadge.label;
     statusPillTone = 'holiday';
     statusPillEstimated = Boolean(semBadge.estimated);
   }
 
-  const todayCourses = getEffectiveCoursesForDate(
-    todayIso,
-    semester,
-    courses,
-    overrides,
-    adjustDays
-  );
+  const todayCourses =
+    hasTimetable && semester
+      ? getEffectiveCoursesForDate(todayIso, semester, courses, overrides, adjustDays)
+      : [];
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const upcomingTodayCourses = todayCourses.filter(
     (c) => toMinutes(formatPeriodRange(c.startPeriod, c.endPeriod, periods).end) > nowMin
   );
 
   // Switch main course showcase to TOMORROW when today has no remaining/scheduled courses
-  const showingTomorrow = upcomingTodayCourses.length === 0;
+  const showingTomorrow = hasTimetable && upcomingTodayCourses.length === 0;
   const tomorrowDate = addDays(now, 1);
   const tomorrowIso = toIsoDate(tomorrowDate);
   const tomorrowShortLabel = `明天 · ${tomorrowDate.getMonth() + 1} 月 ${tomorrowDate.getDate()} 日 ${WEEKDAY_FULL[getIsoWeekday(tomorrowDate) - 1]}`;
-  const tomorrowCourses = showingTomorrow
-    ? getEffectiveCoursesForDate(tomorrowIso, semester, courses, overrides, adjustDays)
-    : [];
+  const tomorrowCourses =
+    showingTomorrow && semester
+      ? getEffectiveCoursesForDate(tomorrowIso, semester, courses, overrides, adjustDays)
+      : [];
 
   const displayedCourses = showingTomorrow ? tomorrowCourses : todayCourses;
   const nextCourse = showingTomorrow
@@ -182,11 +177,13 @@ export const TodayPage: React.FC<TodayPageProps> = ({
     ? formatPeriodRange(nextCourse.startPeriod, nextCourse.endPeriod, periods)
     : null;
 
-  const relevantOverrides = getOverridesTouchingDates(
-    showingTomorrow ? [todayIso, tomorrowIso] : [todayIso],
-    courses,
-    overrides
-  );
+  const relevantOverrides = hasTimetable
+    ? getOverridesTouchingDates(
+        showingTomorrow ? [todayIso, tomorrowIso] : [todayIso],
+        courses,
+        overrides
+      )
+    : [];
 
   const unscheduled = inSemester
     ? courses.filter(
@@ -217,23 +214,27 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         >
           <div className="today-hero-copy">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span
-                className="tag-pill tabular-nums"
-                style={
-                  inSemester
-                    ? {
-                        background: 'var(--accent-soft)',
-                        color: 'var(--accent-ink)',
-                      }
-                    : {
-                        background: 'var(--slate-tag-soft)',
-                        color: 'var(--slate-tag)',
-                        border: '1px solid var(--divider)',
-                      }
-                }
-              >
-                {weekBadgeText}
-              </span>
+              {hasTimetable ? (
+                <span
+                  className="tag-pill tabular-nums"
+                  style={
+                    inSemester
+                      ? {
+                          background: 'var(--accent-soft)',
+                          color: 'var(--accent-ink)',
+                        }
+                      : {
+                          background: 'var(--slate-tag-soft)',
+                          color: 'var(--slate-tag)',
+                          border: '1px solid var(--divider)',
+                        }
+                  }
+                >
+                  {weekBadgeText}
+                </span>
+              ) : (
+                <span className="tag-pill tag-pill-unimported">未导入课表</span>
+              )}
               <span style={{ fontSize: 13.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
                 {formatChineseDateHeader(now)} · 农历{todayLunar.fullLabel}
               </span>
@@ -279,11 +280,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                   ) : null}
                 </span>
               ) : null}
-              {dataSource === 'domain-mock' ? (
-                <span className="tag-pill tag-pill-mock-warn">
-                  暂时接入 mockCourses · 未导入课表 · 仅供展示
-                </span>
-              ) : dataSource === 'imported' ? (
+              {hasTimetable ? (
                 <span
                   className="tag-pill"
                   style={{ background: 'var(--emerald-soft)', color: 'var(--emerald-ink)' }}
@@ -293,7 +290,16 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               ) : null}
             </div>
 
-            {nextCourse && nextRange ? (
+            {!hasTimetable ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <div style={{ fontSize: 'clamp(20px, 2.2vw, 25px)', fontWeight: 700, color: 'var(--ink-primary)', lineHeight: 1.25 }}>
+                  尚未导入课表
+                </div>
+                <div style={{ fontSize: 14, color: 'var(--ink-secondary)', lineHeight: 1.5 }}>
+                  导入教务系统 PDF 后即可查看今日课程、周/月/日课表与学习统计。
+                </div>
+              </div>
+            ) : nextCourse && nextRange ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                 {showingTomorrow ? (
                   <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--accent-ink)' }}>
@@ -335,45 +341,70 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn-primary pressable"
-                onClick={(e) => onStartFocus(e.currentTarget)}
-              >
-                <Play size={14} strokeWidth={2.2} />
-                <span>开启 25 分钟专注</span>
-              </button>
-              <button
-                type="button"
-                className="btn-glass pressable"
-                onClick={(e) => onOpenAdjustDays(e.currentTarget)}
-              >
-                <CalendarDays size={14} />
-                <span>设置调休</span>
-              </button>
-              {nextCourse ? (
-                <button
-                  type="button"
-                  className="btn-glass pressable"
-                  onClick={(e) => onOpenCourse(nextCourse, e.currentTarget)}
-                >
-                  查看课程
-                </button>
-              ) : null}
+              {!hasTimetable ? (
+                <>
+                  <PdfImportButton onParsed={onPdfParsed} />
+                  <button
+                    type="button"
+                    className="btn-glass pressable"
+                    onClick={onNavigateSettings}
+                  >
+                    前往设置
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-glass pressable"
+                    onClick={(e) => onOpenAdjustDays(e.currentTarget)}
+                  >
+                    <CalendarDays size={14} />
+                    <span>设置调休</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn-primary pressable"
+                    onClick={(e) => onStartFocus(e.currentTarget)}
+                  >
+                    <Play size={14} strokeWidth={2.2} />
+                    <span>开启 25 分钟专注</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-glass pressable"
+                    onClick={(e) => onOpenAdjustDays(e.currentTarget)}
+                  >
+                    <CalendarDays size={14} />
+                    <span>设置调休</span>
+                  </button>
+                  {nextCourse ? (
+                    <button
+                      type="button"
+                      className="btn-glass pressable"
+                      onClick={(e) => onOpenCourse(nextCourse, e.currentTarget)}
+                    >
+                      查看课程
+                    </button>
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(12px, 1.8vw, 20px)', minWidth: 0, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-              <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', fontWeight: 500 }}>
-                {showingTomorrow ? '明日课程' : '今日课程'}
-              </span>
-              <OdometerNumber
-                value={displayedCourses.length}
-                suffix="门"
-                style={{ fontSize: 'clamp(28px, 2.8vw, 34px)', fontWeight: 700, color: 'var(--ink-primary)' }}
-              />
-            </div>
+            {hasTimetable ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', fontWeight: 500 }}>
+                  {showingTomorrow ? '明日课程' : '今日课程'}
+                </span>
+                <OdometerNumber
+                  value={displayedCourses.length}
+                  suffix="门"
+                  style={{ fontSize: 'clamp(28px, 2.8vw, 34px)', fontWeight: 700, color: 'var(--ink-primary)' }}
+                />
+              </div>
+            ) : null}
             <MeniscusCup
               progress={todoProgress}
               label="今日待办"
@@ -396,7 +427,6 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         onAddExam={onAddExam}
         onEditExam={onEditExam}
         onRequestDeleteExam={onRequestDeleteExam}
-        onResetSampleExams={onResetSampleExams}
       />
 
       {/* Anniversaries elapsed / countdown */}
@@ -429,7 +459,31 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             <span className="section-meta tabular-nums">{displayedCourses.length} 个时段</span>
           </div>
 
-          {displayedCourses.length > 0 ? (
+          {!hasTimetable ? (
+            <div
+              className="prism-glass-panel-inner empty-import-card"
+              style={{ padding: '28px 16px' }}
+            >
+              <div className="empty-import-icon" aria-hidden="true">
+                <FileText size={24} />
+              </div>
+              <span className="tag-pill tag-pill-unimported">未导入课表</span>
+              <p className="empty-import-desc" style={{ fontSize: 13.5 }}>
+                尚未导入课表，导入教务系统 PDF 后这里将显示今日或明日课程。
+              </p>
+              <div className="empty-import-actions">
+                <PdfImportButton onParsed={onPdfParsed} compact />
+                <button
+                  type="button"
+                  className="btn-glass"
+                  style={{ height: 34, padding: '0 12px', fontSize: 13 }}
+                  onClick={onNavigateSettings}
+                >
+                  前往设置
+                </button>
+              </div>
+            </div>
+          ) : displayedCourses.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {displayedCourses.map((course) => {
                 const rng = formatPeriodRange(course.startPeriod, course.endPeriod, periods);

@@ -22,8 +22,6 @@ import {
   toIsoDate,
   toMinutes,
 } from './data/schedule';
-import { DEFAULT_TODOS, TODO_GROUPS } from './data/fallbackPreview';
-import { loadPreviewCourses, loadPreviewExams, loadPreviewSemesters } from './data/previewAdapter';
 import {
   BUILT_IN_EXAM_TYPES,
   createExamId,
@@ -43,6 +41,7 @@ import {
   formatOverrideActionLabel,
   getEffectiveCoursesForDate,
   loadStoredAdjustments,
+  partitionOverridesByDeletedCourses,
   saveStoredAdjustments,
 } from './data/adjustments';
 import { loadStoredReminders, saveStoredReminders } from './data/reminders';
@@ -66,7 +65,6 @@ import { HolidayResolutionModal } from './components/modals/HolidayResolutionMod
 import type { ParseTimetableResult } from './data/pdfImport';
 import {
   applyImportedTimetable,
-  isImportedSemester,
   isMondayIso,
   loadStoredTimetable,
   saveStoredTimetable,
@@ -81,6 +79,14 @@ import { CourseDetailModal } from './components/modals/CourseDetailModal';
 import { CreateTodoModal, type TodoBatchDraft, type TodoDraft } from './components/modals/CreateTodoModal';
 import { ConflictDialog } from './components/modals/ConflictDialog';
 import { ConfirmDeleteExamModal, ExamModal, type ExamDraft } from './components/modals/ExamModal';
+import {
+  ConfirmDeleteTimetableModal,
+  type DeleteTimetableTarget,
+} from './components/modals/ConfirmDeleteTimetableModal';
+import {
+  ConfirmClearDataModal,
+  type ClearDataTarget,
+} from './components/modals/ConfirmClearDataModal';
 import { ImportPreviewModal } from './components/modals/ImportPreviewModal';
 import { AdjustDaysModal } from './components/modals/AdjustDaysModal';
 import { TodayPage } from './pages/TodayPage';
@@ -98,32 +104,7 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
 }
 
 export const App: React.FC = () => {
-  const loadedSemesters = useMemo(() => loadPreviewSemesters(), []);
-  const loaded = useMemo(() => loadPreviewCourses(), []);
-  const loadedExams = useMemo(() => loadPreviewExams(), []);
-  const defaultSemesters = useMemo(() => {
-    const base = loadedSemesters.semesters;
-    if (loaded.source !== 'domain-mock') return base;
-    const known = new Set(base.map((s) => s.id));
-    const extras: SemesterOption[] = [];
-    for (const c of loaded.courses) {
-      if (!known.has(c.semesterId)) {
-        known.add(c.semesterId);
-        extras.push({
-          id: c.semesterId,
-          label: c.semesterId,
-          termCode: c.semesterId,
-          firstWeekMonday: base[0]?.firstWeekMonday ?? '2026-09-07',
-          totalWeeks: 18,
-        });
-      }
-    }
-    return extras.length > 0 ? [...base, ...extras] : base;
-  }, [loadedSemesters, loaded]);
-
-  const [initialTimetable] = useState(() =>
-    loadStoredTimetable(defaultSemesters, loaded.courses)
-  );
+  const [initialTimetable] = useState(() => loadStoredTimetable([], []));
 
   const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [showSplash, setShowSplash] = useState(true);
@@ -146,15 +127,13 @@ export const App: React.FC = () => {
     initialTimetable.notice ?? null
   );
   const [periods, setPeriods] = useState<PeriodTime[]>(DEFAULT_PERIOD_SCHEDULE);
-  const [initialTodosLoad] = useState(() =>
-    loadStoredTodos(TODO_GROUPS, DEFAULT_TODOS)
-  );
+  const [initialTodosLoad] = useState(() => loadStoredTodos());
   const [todoGroups, setTodoGroups] = useState<string[]>(initialTodosLoad.groups);
   const [todos, setTodos] = useState<TodoItem[]>(initialTodosLoad.todos);
   const [todoStorageNotice, setTodoStorageNotice] = useState<string | null>(
     initialTodosLoad.notice ?? null
   );
-  const [initialExamLoad] = useState(() => loadStoredExams(loadedExams.exams));
+  const [initialExamLoad] = useState(() => loadStoredExams([]));
   const [exams, setExams] = useState<Exam[]>(initialExamLoad.exams);
   const [customExamTypes, setCustomExamTypes] = useState<string[]>(() => loadStoredExamTypes());
   const allExamTypes = useMemo(
@@ -162,9 +141,11 @@ export const App: React.FC = () => {
     [customExamTypes]
   );
   const [examStorageNotice, setExamStorageNotice] = useState<string | null>(() =>
-    initialExamLoad.repaired
-      ? '本地考试数据已修复，部分无效或重复记录已忽略'
-      : null
+    initialExamLoad.reason === 'malformed'
+      ? '本地考试数据格式异常，已重置为空'
+      : initialExamLoad.repaired
+        ? '本地考试数据已修复，部分无效或重复记录已忽略'
+        : null
   );
   const [examSaveFailed, setExamSaveFailed] = useState(false);
   const examsRef = useRef<Exam[]>(initialExamLoad.exams);
@@ -214,12 +195,20 @@ export const App: React.FC = () => {
   const [deleteExamAnchorRect, setDeleteExamAnchorRect] = useState<DOMRect | null>(null);
   const [deleteExamSourceEl, setDeleteExamSourceEl] = useState<HTMLElement | null>(null);
 
+  const [deleteTimetableTarget, setDeleteTimetableTarget] = useState<DeleteTimetableTarget | null>(
+    null
+  );
+  const [deleteTimetableAnchorRect, setDeleteTimetableAnchorRect] = useState<DOMRect | null>(null);
+  const [deleteTimetableSourceEl, setDeleteTimetableSourceEl] = useState<HTMLElement | null>(null);
+
+  const [clearDataTarget, setClearDataTarget] = useState<ClearDataTarget | null>(null);
+  const [clearDataAnchorRect, setClearDataAnchorRect] = useState<DOMRect | null>(null);
+  const [clearDataSourceEl, setClearDataSourceEl] = useState<HTMLElement | null>(null);
+
   // PDF import preview state
   const [importPreviewOpen, setImportPreviewOpen] = useState(false);
   const [importParsed, setImportParsed] = useState<ParsedTimetable | null>(null);
-  const [importParserSource, setImportParserSource] = useState<'domain-pdf' | 'fallback-sample'>(
-    'fallback-sample'
-  );
+  const [importParserSource, setImportParserSource] = useState<'domain-pdf'>('domain-pdf');
   const [importAnchorRect, setImportAnchorRect] = useState<DOMRect | null>(null);
   const [importSourceEl, setImportSourceEl] = useState<HTMLElement | null>(null);
 
@@ -296,15 +285,12 @@ export const App: React.FC = () => {
   );
 
   const semesterCourses = useMemo(
-    () => courses.filter((c) => c.semesterId === activeSemester.id),
-    [courses, activeSemester.id]
+    () => (activeSemester ? courses.filter((c) => c.semesterId === activeSemester.id) : []),
+    [courses, activeSemester]
   );
 
-  const dataSource: 'domain-mock' | 'local-fallback' | 'imported' = isImportedSemester(
-    activeSemester
-  )
-    ? 'imported'
-    : loaded.source;
+  const dataSource: 'empty' | 'imported' =
+    activeSemester && courses.length > 0 ? 'imported' : 'empty';
 
   const persistTimetable = useCallback(
     (nextSemesters: SemesterOption[], nextCourses: CourseItem[], nextActiveId: string) => {
@@ -367,6 +353,91 @@ export const App: React.FC = () => {
         ? `${verb} ${result.importedCourses.length} 门课程`
         : `${verb} ${result.importedCourses.length} 门课程（当前为内存态，刷新可能丢失）`
     );
+  };
+
+  const handleRequestDeleteSemester = (semester: SemesterOption, el: HTMLElement) => {
+    const deletedCourseIds = new Set(
+      courses.filter((c) => c.semesterId === semester.id).map((c) => c.id)
+    );
+    const { removedCount } = partitionOverridesByDeletedCourses(overrides, deletedCourseIds);
+    setDeleteTimetableAnchorRect(el.getBoundingClientRect());
+    setDeleteTimetableSourceEl(el);
+    setDeleteTimetableTarget({
+      mode: 'single',
+      semester,
+      courseCount: deletedCourseIds.size,
+      overrideCount: removedCount,
+    });
+  };
+
+  const handleRequestDeleteAllTimetables = (el: HTMLElement) => {
+    setDeleteTimetableAnchorRect(el.getBoundingClientRect());
+    setDeleteTimetableSourceEl(el);
+    setDeleteTimetableTarget({
+      mode: 'all',
+      semesterCount: semesters.length,
+      courseCount: courses.length,
+      overrideCount: overrides.length,
+    });
+  };
+
+  const handleConfirmDeleteTimetable = (target: DeleteTimetableTarget) => {
+    setDeleteTimetableTarget(null);
+
+    if (target.mode === 'all') {
+      setSemesters([]);
+      setCourses([]);
+      setActiveSemesterId('');
+      setOverrides([]);
+      setSelectedCourse(null);
+      setHolidayResModalSemId(null);
+      const timetableOk = persistTimetable([], [], '');
+      const adjRes = saveStoredAdjustments([]);
+      if (!timetableOk || !adjRes.ok) {
+        showToast('已删除全部课表，但未能写入本地存储');
+      } else {
+        showToast('已删除全部课表');
+      }
+      return;
+    }
+
+    const delSemId = target.semester.id;
+    const deletedCourseIds = new Set(
+      courses.filter((c) => c.semesterId === delSemId).map((c) => c.id)
+    );
+    const nextSemesters = semesters.filter((s) => s.id !== delSemId);
+    const nextCourses = courses.filter((c) => c.semesterId !== delSemId);
+    const nextActiveId =
+      activeSemesterId === delSemId
+        ? nextSemesters[0]?.id ?? ''
+        : nextSemesters.some((s) => s.id === activeSemesterId)
+          ? activeSemesterId
+          : nextSemesters[0]?.id ?? '';
+    const { kept: nextOverrides } = partitionOverridesByDeletedCourses(
+      overrides,
+      deletedCourseIds
+    );
+
+    if (selectedCourse && deletedCourseIds.has(selectedCourse.sourceCourseId ?? selectedCourse.id)) {
+      setSelectedCourse(null);
+    }
+    if (holidayResModalSemId === delSemId) {
+      setHolidayResModalSemId(null);
+    }
+
+    setSemesters(nextSemesters);
+    setCourses(nextCourses);
+    setActiveSemesterId(nextActiveId);
+    setOverrides(nextOverrides);
+
+    const timetableOk = persistTimetable(nextSemesters, nextCourses, nextActiveId);
+    const adjRes = saveStoredAdjustments(nextOverrides);
+    const label = target.semester.label || target.semester.termCode;
+    if (!timetableOk || !adjRes.ok) {
+      showToast(`已删除「${label}」课表，但未能写入本地存储`);
+    } else {
+      showToast(`已删除「${label}」课表`);
+    }
   };
 
   const handleOpenCourse = (course: CourseItem, el: HTMLElement) => {
@@ -637,13 +708,15 @@ export const App: React.FC = () => {
         firedKeysRef.current = new Set();
       }
       const nowMin = now.getHours() * 60 + now.getMinutes();
-      const effectiveCourses = getEffectiveCoursesForDate(
-        todayIso,
-        activeSemester,
-        semesterCourses,
-        overrides,
-        calendarExtras.adjustDays
-      );
+      const effectiveCourses = activeSemester
+        ? getEffectiveCoursesForDate(
+            todayIso,
+            activeSemester,
+            semesterCourses,
+            overrides,
+            calendarExtras.adjustDays
+          )
+        : [];
 
       const triggeredMessages: string[] = [];
 
@@ -835,9 +908,65 @@ export const App: React.FC = () => {
     persistExams(nextList, `已删除「${exam.name}」`);
   };
 
-  const handleResetSampleExams = () => {
+  const handleRequestClearTodos = (el: HTMLElement) => {
+    if (todos.length === 0) return;
+    setClearDataAnchorRect(el.getBoundingClientRect());
+    setClearDataSourceEl(el);
+    setClearDataTarget({ kind: 'todos', count: todos.length });
+  };
+
+  const handleRequestClearExams = (el: HTMLElement) => {
+    if (examsRef.current.length === 0) return;
+    setClearDataAnchorRect(el.getBoundingClientRect());
+    setClearDataSourceEl(el);
+    setClearDataTarget({ kind: 'exams', count: examsRef.current.length });
+  };
+
+  const handleConfirmClearData = (target: ClearDataTarget) => {
+    setClearDataTarget(null);
+    if (target.kind === 'todos') {
+      setTodos([]);
+      setNewTodoOpen(false);
+      setEditingTodo(null);
+      setTodoInitialDraft(null);
+      setTodoInitialBatchDraft(null);
+      setPendingDraft(null);
+      setPendingBatchDraft(null);
+      setPendingConflicts([]);
+
+      const nextFired = new Set(
+        Array.from(firedKeysRef.current).filter((k) => !k.includes('|todo|'))
+      );
+      firedKeysRef.current = nextFired;
+      const remRes = saveStoredReminders(
+        reminders,
+        firedDateRef.current,
+        Array.from(nextFired)
+      );
+
+      const saved = persistTodos(todoGroups, []);
+      showToast(
+        saved && remRes.ok
+          ? '已删除所有待办'
+          : '已删除所有待办，但未能完全写入本地存储'
+      );
+      return;
+    }
+
+    examsRef.current = [];
+    setExams([]);
+    setExamModalOpen(false);
+    setEditingExam(null);
+    setDeletingExam(null);
     setExamStorageNotice(null);
-    persistExams(loadedExams.exams, '已恢复示例考试');
+    const res = saveStoredExams([]);
+    if (res.ok) {
+      setExamSaveFailed(false);
+      showToast('已删除所有考试');
+    } else {
+      setExamSaveFailed(true);
+      showToast('已删除所有考试，但未能写入本地存储', '重试保存', retrySaveExams);
+    }
   };
 
   const commitTodo = (draft: TodoDraft) => {
@@ -924,13 +1053,15 @@ export const App: React.FC = () => {
   const handleSubmitBatchTodo = (batch: TodoBatchDraft) => {
     const allConflicts: ConflictItem[] = [];
     for (const date of batch.dates) {
-      const coursesForDay = getEffectiveCoursesForDate(
-        date,
-        activeSemester,
-        semesterCourses,
-        overrides,
-        calendarExtras.adjustDays
-      );
+      const coursesForDay = activeSemester
+        ? getEffectiveCoursesForDate(
+            date,
+            activeSemester,
+            semesterCourses,
+            overrides,
+            calendarExtras.adjustDays
+          )
+        : [];
       const todosForDay = todos.filter((t) => t.date === date);
       const dayConflicts = detectTodoConflicts(
         {
@@ -962,13 +1093,15 @@ export const App: React.FC = () => {
   };
 
   const handleSubmitTodoDraft = (draft: TodoDraft) => {
-    const coursesForDay = getEffectiveCoursesForDate(
-      draft.date,
-      activeSemester,
-      semesterCourses,
-      overrides,
-      calendarExtras.adjustDays
-    );
+    const coursesForDay = activeSemester
+      ? getEffectiveCoursesForDate(
+          draft.date,
+          activeSemester,
+          semesterCourses,
+          overrides,
+          calendarExtras.adjustDays
+        )
+      : [];
     const todosForDay = todos.filter((t) => t.date === draft.date);
     const conflicts = detectTodoConflicts(
       draft,
@@ -1162,7 +1295,7 @@ export const App: React.FC = () => {
                 onAddExam={handleAddExam}
                 onEditExam={handleEditExam}
                 onRequestDeleteExam={handleRequestDeleteExam}
-                onResetSampleExams={handleResetSampleExams}
+                onPdfParsed={handlePdfParsed}
               />
             ) : activeTab === 'calendar' ? (
               <CalendarPage
@@ -1179,6 +1312,8 @@ export const App: React.FC = () => {
                 todos={todos}
                 periods={periods}
                 onOpenCourse={handleOpenCourse}
+                onPdfParsed={handlePdfParsed}
+                onNavigateSettings={() => setActiveTab('settings')}
               />
             ) : activeTab === 'todos' ? (
               <TodosPage
@@ -1195,17 +1330,26 @@ export const App: React.FC = () => {
                 onDeleteGroup={handleDeleteGroup}
               />
             ) : activeTab === 'stats' ? (
-              <StatsPage semester={activeSemester} courses={semesterCourses} />
+              <StatsPage
+                semester={activeSemester}
+                courses={semesterCourses}
+                dataSource={dataSource}
+                onPdfParsed={handlePdfParsed}
+                onNavigateSettings={() => setActiveTab('settings')}
+              />
             ) : (
               <SettingsPage
                 themePreference={themePref}
                 onChangeTheme={setThemePref}
                 semesters={semesters}
-                activeSemesterId={activeSemester.id}
+                courses={courses}
+                activeSemesterId={activeSemester?.id ?? ''}
                 activeCourseCount={semesterCourses.length}
                 onChangeSemester={handleChangeSemester}
                 onUpdateSemesterStart={handleUpdateSemesterStart}
                 onUpdateSemesterInfo={handleUpdateSemesterInfo}
+                onRequestDeleteSemester={handleRequestDeleteSemester}
+                onRequestDeleteAllTimetables={handleRequestDeleteAllTimetables}
                 onPdfParsed={handlePdfParsed}
                 periods={periods}
                 onUpdatePeriod={handleUpdatePeriod}
@@ -1214,9 +1358,12 @@ export const App: React.FC = () => {
                   showToast('已恢复默认 12 节作息');
                 }}
                 exams={exams}
+                todoCount={todos.length}
                 customExamTypes={customExamTypes}
                 onAddExamType={handleAddExamType}
                 onDeleteExamType={handleDeleteExamType}
+                onRequestClearTodos={handleRequestClearTodos}
+                onRequestClearExams={handleRequestClearExams}
                 holidayOverrides={calendarExtras.holidayOverrides}
                 onSaveHolidayOverride={handleSaveHolidayOverride}
                 onClearHolidayOverride={handleClearHolidayOverride}
@@ -1312,6 +1459,22 @@ export const App: React.FC = () => {
         fallbackFocusRef={addExamBtnRef}
         onCancel={() => setDeletingExam(null)}
         onConfirm={handleConfirmDeleteExam}
+      />
+
+      <ConfirmDeleteTimetableModal
+        target={deleteTimetableTarget}
+        anchorRect={deleteTimetableAnchorRect}
+        sourceEl={deleteTimetableSourceEl}
+        onCancel={() => setDeleteTimetableTarget(null)}
+        onConfirm={handleConfirmDeleteTimetable}
+      />
+
+      <ConfirmClearDataModal
+        target={clearDataTarget}
+        anchorRect={clearDataAnchorRect}
+        sourceEl={clearDataSourceEl}
+        onCancel={() => setClearDataTarget(null)}
+        onConfirm={handleConfirmClearData}
       />
 
       <ImportPreviewModal

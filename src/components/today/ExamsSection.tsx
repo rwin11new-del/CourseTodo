@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, BookOpen, Clock, Edit3, MapPin, Plus, RotateCcw, Trash2, X } from '../icons';
+import { AlertTriangle, BookOpen, Clock, Edit3, MapPin, Plus, Trash2, X } from '../icons';
 import type { Exam } from '../../data/types';
 import {
   formatExamCountdown,
@@ -19,7 +19,6 @@ interface ExamsSectionProps {
   onAddExam: (triggerEl: HTMLElement) => void;
   onEditExam: (exam: Exam, triggerEl: HTMLElement) => void;
   onRequestDeleteExam: (exam: Exam, triggerEl: HTMLElement) => void;
-  onResetSampleExams: () => void;
 }
 
 export const ExamsSection: React.FC<ExamsSectionProps> = ({
@@ -32,7 +31,6 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
   onAddExam,
   onEditExam,
   onRequestDeleteExam,
-  onResetSampleExams,
 }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -66,16 +64,6 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
         </div>
 
         <div className="exams-head-actions">
-          <button
-            type="button"
-            className="btn-glass exams-ghost-btn"
-            onClick={onResetSampleExams}
-            aria-label="恢复示例考试"
-            title="恢复示例考试"
-          >
-            <RotateCcw size={13} aria-hidden="true" />
-            <span>恢复示例</span>
-          </button>
           <button
             ref={addExamBtnRef}
             type="button"

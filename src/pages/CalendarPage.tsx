@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, ChevronRight, CalendarDays, RotateCcw } from '../components/icons';
+import { ChevronLeft, ChevronRight, CalendarDays, FileText, RotateCcw } from '../components/icons';
 import type { CalendarViewMode, CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
+import type { ParseTimetableResult } from '../data/pdfImport';
+import { PdfImportButton } from '../components/import/PdfImportControl';
 import {
   COURSE_TYPE_META,
   WEEKDAY_SHORT,
@@ -30,7 +32,7 @@ import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { PAGE_SWITCH_TRANSITION } from '../components/motion/springs';
 
 interface CalendarPageProps {
-  semester: SemesterOption;
+  semester?: SemesterOption;
   allSemesters: SemesterOption[];
   courses: CourseItem[];
   exams: Exam[];
@@ -38,11 +40,13 @@ interface CalendarPageProps {
   adjustDays: AdjustDayItem[];
   holidayOverrides: Record<string, HolidayOverride>;
   anniversaries: AnniversaryItem[];
-  dataSource: 'domain-mock' | 'local-fallback' | 'imported';
+  dataSource: 'empty' | 'imported';
   onDeleteOverride: (overrideId: string) => void;
   todos: TodoItem[];
   periods: PeriodTime[];
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
+  onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
+  onNavigateSettings: () => void;
 }
 
 export const CalendarPage: React.FC<CalendarPageProps> = ({
@@ -59,27 +63,27 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   todos,
   periods,
   onOpenCourse,
+  onPdfParsed,
+  onNavigateSettings,
 }) => {
   const [mode, setMode] = useState<CalendarViewMode>('week');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
 
+  const hasTimetable = dataSource === 'imported' && Boolean(semester);
   const allUnscheduled = useMemo(() => courses.filter((c) => c.isUnscheduled), [courses]);
 
   const weekStart = getMondayOfWeek(anchorDate);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const weekDateIsos = useMemo(() => weekDays.map((d) => toIsoDate(d)), [weekStart.getTime()]);
-  const weekNumberRaw = getWeekNumber(weekStart, semester.firstWeekMonday);
-  const weekInSemester = weekNumberRaw >= 1 && weekNumberRaw <= semester.totalWeeks;
-  const weekStatusBadge = getSemesterStatusBadge(
-    toIsoDate(weekStart),
-    semester,
-    allSemesters,
-    exams,
-    holidayOverrides
-  );
+  const weekNumberRaw = semester ? getWeekNumber(weekStart, semester.firstWeekMonday) : 0;
+  const weekInSemester = Boolean(semester && weekNumberRaw >= 1 && weekNumberRaw <= semester.totalWeeks);
+  const weekStatusBadge = semester
+    ? getSemesterStatusBadge(toIsoDate(weekStart), semester, allSemesters, exams, holidayOverrides)
+    : null;
 
   const weekCoursesByDate = useMemo(() => {
     const map = new Map<string, CourseItem[]>();
+    if (!semester) return map;
     for (const iso of weekDateIsos) {
       map.set(iso, getEffectiveCoursesForDate(iso, semester, courses, overrides, adjustDays));
     }
@@ -93,16 +97,12 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     return false;
   }, [weekCoursesByDate]);
 
-  const dayWeekRaw = getWeekNumber(anchorDate, semester.firstWeekMonday);
-  const dayInSemester = dayWeekRaw >= 1 && dayWeekRaw <= semester.totalWeeks;
+  const dayWeekRaw = semester ? getWeekNumber(anchorDate, semester.firstWeekMonday) : 0;
+  const dayInSemester = Boolean(semester && dayWeekRaw >= 1 && dayWeekRaw <= semester.totalWeeks);
   const dayIso = toIsoDate(anchorDate);
-  const dayStatusBadge = getSemesterStatusBadge(
-    dayIso,
-    semester,
-    allSemesters,
-    exams,
-    holidayOverrides
-  );
+  const dayStatusBadge = semester
+    ? getSemesterStatusBadge(dayIso, semester, allSemesters, exams, holidayOverrides)
+    : null;
   const dayLunar = getLunarInfo(dayIso);
   const dayExams = getExamsForDate(dayIso, exams);
   const dayAdjusts = getAdjustDaysForDate(dayIso, adjustDays);
@@ -119,7 +119,10 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   }, [allUnscheduled, activeWeekInSemester, activeWeekRaw]);
 
   const dayCourses = useMemo(
-    () => getEffectiveCoursesForDate(dayIso, semester, courses, overrides, adjustDays),
+    () =>
+      semester
+        ? getEffectiveCoursesForDate(dayIso, semester, courses, overrides, adjustDays)
+        : [],
     [dayIso, semester, courses, overrides, adjustDays]
   );
 
@@ -159,9 +162,42 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           : '未开学'
         : `${anchorDate.getMonth() + 1} 月 ${anchorDate.getDate()} 日`;
 
+  if (!hasTimetable || !semester) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="prism-glass-panel calendar-toolbar-panel">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span className="calendar-header-title">课表日历</span>
+              <span className="tag-pill tag-pill-unimported">未导入课表</span>
+            </div>
+            <PdfImportButton onParsed={onPdfParsed} compact />
+          </div>
+        </div>
+
+        <section className="prism-glass-panel empty-import-card" aria-label="未导入课表空状态">
+          <div className="empty-import-icon" aria-hidden="true">
+            <FileText size={26} />
+          </div>
+          <span className="tag-pill tag-pill-unimported">未导入课表</span>
+          <h2 className="empty-import-title">尚未导入课表</h2>
+          <p className="empty-import-desc">
+            导入教务系统 PDF 后，即可在周、月、日视图中查看全部课程、节假日、农历与调休安排。
+          </p>
+          <div className="empty-import-actions">
+            <PdfImportButton onParsed={onPdfParsed} />
+            <button type="button" className="btn-glass pressable" onClick={onNavigateSettings}>
+              前往设置
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   const subHeaderText =
     mode === 'week' && !weekInSemester
-      ? `${weekStatusBadge.label} · 首周周一 ${semester.firstWeekMonday}`
+      ? `${weekStatusBadge?.label ?? '未开学'} · 首周周一 ${semester.firstWeekMonday}`
       : mode === 'day'
         ? `${dayInSemester ? `第 ${dayWeekRaw} 周` : '未开学'} · 农历${dayLunar.fullLabel}`
         : null;
@@ -219,14 +255,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             />
           </div>
         </div>
-
-        {dataSource !== 'imported' ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <span className="tag-pill tag-pill-mock-warn">
-              暂时接入 mockCourses · 未导入课表 · 仅供展示
-            </span>
-          </div>
-        ) : null}
       </div>
 
       {/* Main calendar canvas */}
@@ -245,7 +273,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
               <div className="calendar-week-notice cal-tag-holiday" role="status">
                 <CalendarDays size={15} aria-hidden="true" />
                 <span>
-                  {`所选周为${weekStatusBadge.label}（首周周一：${semester.firstWeekMonday}，共 ${semester.totalWeeks} 周），请切换至学期周次或点击「今天」。`}
+                  {`所选周为${weekStatusBadge?.label ?? '未开学'}（首周周一：${semester.firstWeekMonday}，共 ${semester.totalWeeks} 周），请切换至学期周次或点击「今天」。`}
                 </span>
               </div>
             ) : !weekHasAnyCourse ? (
@@ -469,9 +497,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     ? 'cal-date-holiday'
                     : cellCourses.length > 0
                       ? 'cal-date-normal'
-                      : dataSource !== 'imported'
-                        ? 'cal-date-mock'
-                        : '';
+                      : '';
                 return (
                   <button
                     key={iso}
@@ -566,7 +592,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             <div className="section-head">
               <span className="section-title">当日日程</span>
               <span className="section-meta tabular-nums">
-                {`${dayStatusBadge.label} · 农历${dayLunar.fullLabel} · `}
+                {`${dayStatusBadge?.label ?? '未开学'} · 农历${dayLunar.fullLabel} · `}
                 {dayCourses.length} 门课程 · {dayTodos.length} 条待办
               </span>
             </div>
