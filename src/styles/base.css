@@ -549,6 +549,18 @@ button:focus-visible,
   background: #2849c8;
   transform: scale(0.96);
 }
+.btn-primary:disabled {
+  opacity: 0.54;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+.btn-primary:disabled:hover {
+  background: #3765f6;
+}
+[data-theme="dark"] .btn-primary:disabled:hover {
+  background: rgba(55, 101, 246, 0.84);
+}
 
 .btn-glass {
   display: inline-flex;
@@ -1404,6 +1416,16 @@ button:focus-visible,
   font-size: 12px;
   color: var(--amber-ink);
   font-weight: 500;
+}
+.import-date-error {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+.import-date-error-text {
+  flex: 1 1 140px;
+  min-width: 0;
 }
 
 .import-summary-strip {

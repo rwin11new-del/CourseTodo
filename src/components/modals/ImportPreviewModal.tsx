@@ -11,7 +11,7 @@ import {
 import type { CourseType, ParsedCourse, ParsedTimetable } from '../../data/types';
 import { COURSE_TYPE_META, WEEKDAY_FULL } from '../../data/schedule';
 import { isValidIsoDate } from '../../data/exams';
-import { isMondayIso } from '../../data/timetable';
+import { isMondayIso, snapToMondayIso } from '../../data/timetable';
 import {
   deriveFirstWeekMonday,
   deriveTotalWeeks,
@@ -169,9 +169,14 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
     return parseWeeksInput(editDraft.weeksText);
   }, [editDraft?.weeksText]);
 
+  const isStartDateValid = useMemo(() => isValidIsoDate(firstWeekMonday), [firstWeekMonday]);
   const isStartDateMonday = useMemo(
-    () => isMondayIso(firstWeekMonday),
-    [firstWeekMonday]
+    () => isStartDateValid && isMondayIso(firstWeekMonday),
+    [isStartDateValid, firstWeekMonday]
+  );
+  const suggestedMonday = useMemo(
+    () => (isStartDateValid && !isStartDateMonday ? snapToMondayIso(firstWeekMonday) : null),
+    [isStartDateValid, isStartDateMonday, firstWeekMonday]
   );
 
   const handleSemesterNameChange = (next: string) => {
@@ -323,6 +328,10 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
     }
     if (!isValidIsoDate(firstWeekMonday)) {
       setSubmitError('请选择合法的首周周一日期');
+      return;
+    }
+    if (!isMondayIso(firstWeekMonday)) {
+      setSubmitError('首周周一必须是星期一');
       return;
     }
     const totalWeeks = Number(totalWeeksText);
@@ -652,8 +661,29 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
                   if (submitError) setSubmitError('');
                 }}
               />
-              {!isStartDateMonday && isValidIsoDate(firstWeekMonday) ? (
-                <span className="import-date-hint">提示：所选日期不是周一，周次将按该日顺推</span>
+              {!isStartDateValid ? (
+                <div className="form-error-banner import-date-error" role="alert">
+                  <AlertTriangle size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+                  <span>请选择合法的首周周一日期</span>
+                </div>
+              ) : !isStartDateMonday ? (
+                <div className="form-error-banner import-date-error" role="alert">
+                  <AlertTriangle size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+                  <span className="import-date-error-text">首周周一必须是星期一</span>
+                  {suggestedMonday ? (
+                    <button
+                      type="button"
+                      className="btn-glass exams-retry-btn"
+                      onClick={() => {
+                        setFirstWeekMonday(suggestedMonday);
+                        setUserEditedDate(true);
+                        setSubmitError('');
+                      }}
+                    >
+                      <span>设为该周周一</span>
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
 
@@ -774,7 +804,13 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
           <button type="button" className="btn-glass" onClick={onCancel}>
             <span>取消</span>
           </button>
-          <button type="button" className="btn-primary" onClick={handleConfirm}>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={!isStartDateValid || !isStartDateMonday}
+            aria-disabled={!isStartDateValid || !isStartDateMonday}
+            onClick={handleConfirm}
+          >
             <span>确认导入（{entries.length} 门）</span>
           </button>
         </div>

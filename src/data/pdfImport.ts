@@ -431,6 +431,33 @@ export interface ParseTimetableResult {
   parserSource: 'domain-pdf' | 'fallback-sample';
 }
 
+export function formatPdfImportError(err: unknown): string {
+  const raw = err instanceof Error ? err.message.trim() : String(err ?? '').trim();
+  const name = err instanceof Error ? err.name : '';
+  const combined = `${name} ${raw}`.toLowerCase();
+
+  if (!raw) {
+    return '解析课表 PDF 失败，请确认文件未损坏后重试。';
+  }
+  if (/invalidpdfexception|invalid pdf|not a pdf|missing pdf header|formaterror/.test(combined)) {
+    return '无法解析该 PDF：文件格式异常或已损坏，请确认是教务系统导出的课表 PDF。';
+  }
+  if (/passwordexception|password|encrypted/.test(combined)) {
+    return '该 PDF 已加密或受密码保护，请先解除密码后再导入。';
+  }
+  if (/missingpdfexception|unexpectedresponseexception|network|fetch/.test(combined)) {
+    return '读取 PDF 文件失败，请重新选择本地文件后再试。';
+  }
+  if (/worker|setting up fake worker|pdfjs/.test(combined)) {
+    return 'PDF 解析引擎初始化失败，请刷新页面后重试。';
+  }
+  // If already contains Chinese characters, preserve the readable message directly
+  if (/[\u4e00-\u9fff]/.test(raw)) {
+    return raw;
+  }
+  return '解析课表 PDF 时出现异常，请确认文件为教务系统导出的课表 PDF 后重试。';
+}
+
 export async function parseTimetableFile(file: File): Promise<ParseTimetableResult> {
   const isPdfType = file.type === 'application/pdf';
   const isPdfExt = file.name.toLowerCase().endsWith('.pdf');
@@ -448,18 +475,23 @@ export async function parseTimetableFile(file: File): Promise<ParseTimetableResu
 
   const backend = getBackendParser();
   if (backend?.parseTimetablePdf) {
-    const raw = await backend.parseTimetablePdf(buffer, {
-      filename: file.name,
-      workerSrc: pdfWorkerUrl,
-    });
-    return {
-      parsed: {
-        semesterName: raw.semesterName?.trim() || inferSemesterFromFilename(file.name),
-        courses: Array.isArray(raw.courses) ? raw.courses.map(normalizeParsedCourse) : [],
-        warnings: Array.isArray(raw.warnings) ? raw.warnings.map((w) => String(w)) : [],
-      },
-      parserSource: 'domain-pdf',
-    };
+    try {
+      const raw = await backend.parseTimetablePdf(buffer, {
+        filename: file.name,
+        workerSrc: pdfWorkerUrl,
+      });
+      return {
+        parsed: {
+          semesterName: raw.semesterName?.trim() || inferSemesterFromFilename(file.name),
+          courses: Array.isArray(raw.courses) ? raw.courses.map(normalizeParsedCourse) : [],
+          warnings: Array.isArray(raw.warnings) ? raw.warnings.map((w) => String(w)) : [],
+        },
+        parserSource: 'domain-pdf',
+      };
+    } catch (err) {
+      console.warn('[课迹] PDF 解析失败详情：', err);
+      throw new Error(formatPdfImportError(err));
+    }
   }
 
   // Fallback mode for standalone frontend self-testing: still validate PDF magic header

@@ -86,7 +86,13 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         )
       )
     : [];
-  const unscheduled = courses.filter((c) => c.isUnscheduled);
+  const unscheduled = inSemester
+    ? courses.filter(
+        (c) =>
+          c.isUnscheduled &&
+          (c.weeks.length === 0 || c.weeks.includes(currentWeekRaw))
+      )
+    : [];
   const todayTodos = todos.filter((t) => t.date === todayIso);
   const doneCount = todayTodos.filter((t) => t.done).length;
   const todoProgress = todayTodos.length > 0 ? Math.round((doneCount / todayTodos.length) * 100) : 0;
