@@ -27,7 +27,8 @@ import { loadPreviewCourses, loadPreviewExams, loadPreviewSemesters } from './da
 import { createExamId, loadStoredExams, saveStoredExams } from './data/exams';
 import type { ParseTimetableResult } from './data/pdfImport';
 import {
-  buildImportedSemesterAndCourses,
+  applyImportedTimetable,
+  isImportedSemester,
   isMondayIso,
   loadStoredTimetable,
   saveStoredTimetable,
@@ -223,8 +224,8 @@ export const App: React.FC = () => {
     [courses, activeSemester.id]
   );
 
-  const dataSource: 'domain-mock' | 'local-fallback' | 'imported' = activeSemester.id.startsWith(
-    'imp-'
+  const dataSource: 'domain-mock' | 'local-fallback' | 'imported' = isImportedSemester(
+    activeSemester
   )
     ? 'imported'
     : loaded.source;
@@ -252,7 +253,7 @@ export const App: React.FC = () => {
 
   const handleChangeSemester = (nextId: string) => {
     setActiveSemesterId(nextId);
-    if (semesters.some((s) => s.id.startsWith('imp-'))) {
+    if (semesters.some((s) => isImportedSemester(s))) {
       persistTimetable(semesters, courses, nextId);
     }
   };
@@ -275,22 +276,21 @@ export const App: React.FC = () => {
       showToast('首周周一必须是星期一，未能导入');
       return;
     }
-    const built = buildImportedSemesterAndCourses(semesters, payload);
-    const nextSemesters = [...semesters, built.semester];
-    const nextCourses = [...courses, ...built.courses];
-    const nextActiveId = built.semester.id;
+    const result = applyImportedTimetable(semesters, courses, payload);
+    const nextActiveId = result.semester.id;
 
-    setSemesters(nextSemesters);
-    setCourses(nextCourses);
+    setSemesters(result.semesters);
+    setCourses(result.courses);
     setActiveSemesterId(nextActiveId);
     setImportPreviewOpen(false);
     setImportParsed(null);
 
-    const saved = persistTimetable(nextSemesters, nextCourses, nextActiveId);
+    const saved = persistTimetable(result.semesters, result.courses, nextActiveId);
+    const verb = result.overwritten ? '已覆盖导入' : '已导入';
     showToast(
       saved
-        ? `已导入 ${built.courses.length} 门课程`
-        : `已导入 ${built.courses.length} 门课程（当前为内存态，刷新可能丢失）`
+        ? `${verb} ${result.importedCourses.length} 门课程`
+        : `${verb} ${result.importedCourses.length} 门课程（当前为内存态，刷新可能丢失）`
     );
   };
 
@@ -488,7 +488,7 @@ export const App: React.FC = () => {
     }
     const nextSemesters = semesters.map((s) => (s.id === id ? { ...s, firstWeekMonday } : s));
     setSemesters(nextSemesters);
-    if (nextSemesters.some((s) => s.id.startsWith('imp-'))) {
+    if (nextSemesters.some((s) => isImportedSemester(s))) {
       persistTimetable(nextSemesters, courses, activeSemesterId);
     }
   };
@@ -515,6 +515,8 @@ export const App: React.FC = () => {
         }}
         focusTargetRef={focusTargetRef}
         onOpenNewTodo={handleOpenNewTodo}
+        topNotice={timetableNotice}
+        onDismissTopNotice={() => setTimetableNotice(null)}
       >
         <AnimatePresence mode="wait">
           <motion.div
@@ -573,7 +575,6 @@ export const App: React.FC = () => {
                 semesters={semesters}
                 activeSemesterId={activeSemester.id}
                 activeCourseCount={semesterCourses.length}
-                storageNotice={timetableNotice}
                 onUpdateSemesterStart={handleUpdateSemesterStart}
                 onPdfParsed={handlePdfParsed}
                 periods={periods}
@@ -649,6 +650,8 @@ export const App: React.FC = () => {
         open={importPreviewOpen}
         parsed={importParsed}
         parserSource={importParserSource}
+        existingSemesters={semesters}
+        existingCourses={courses}
         anchorRect={importAnchorRect}
         sourceEl={importSourceEl}
         onCancel={() => {

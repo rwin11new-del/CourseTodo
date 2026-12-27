@@ -8,10 +8,20 @@ import {
   Undo2,
   X,
 } from '../icons';
-import type { CourseType, ParsedCourse, ParsedTimetable } from '../../data/types';
+import type {
+  CourseItem,
+  CourseType,
+  ParsedCourse,
+  ParsedTimetable,
+  SemesterOption,
+} from '../../data/types';
 import { COURSE_TYPE_META, WEEKDAY_FULL } from '../../data/schedule';
 import { isValidIsoDate } from '../../data/exams';
-import { isMondayIso, snapToMondayIso } from '../../data/timetable';
+import {
+  findMatchingSemester,
+  isMondayIso,
+  snapToMondayIso,
+} from '../../data/timetable';
 import {
   deriveFirstWeekMonday,
   deriveTotalWeeks,
@@ -45,6 +55,8 @@ interface ImportPreviewModalProps {
   open: boolean;
   parsed: ParsedTimetable | null;
   parserSource: 'domain-pdf' | 'fallback-sample';
+  existingSemesters: SemesterOption[];
+  existingCourses: CourseItem[];
   anchorRect: DOMRect | null;
   sourceEl: HTMLElement | null;
   onCancel: () => void;
@@ -97,6 +109,8 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
   open,
   parsed,
   parserSource,
+  existingSemesters,
+  existingCourses,
   anchorRect,
   sourceEl,
   onCancel,
@@ -178,6 +192,36 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
     () => (isStartDateValid && !isStartDateMonday ? snapToMondayIso(firstWeekMonday) : null),
     [isStartDateValid, isStartDateMonday, firstWeekMonday]
   );
+
+  const matchingSemester = useMemo(
+    () => findMatchingSemester(existingSemesters, semesterName),
+    [existingSemesters, semesterName]
+  );
+  const existingCourseCount = useMemo(() => {
+    if (!matchingSemester) return 0;
+    const normalized = semesterName.trim().replace(/\s+/g, ' ').toLowerCase();
+    const matchedIds = new Set(
+      existingSemesters
+        .filter((s) => {
+          const codeKey = s.termCode.trim().replace(/\s+/g, ' ').toLowerCase();
+          const labelKey = s.label.trim().replace(/\s+/g, ' ').toLowerCase();
+          const strippedKey = s.label
+            .trim()
+            .replace(/[（(]\s*导入(?:\s+\d+)?\s*[）)]\s*$/, '')
+            .trim()
+            .replace(/\s+/g, ' ')
+            .toLowerCase();
+          return (
+            s.id === matchingSemester.id ||
+            codeKey === normalized ||
+            labelKey === normalized ||
+            strippedKey === normalized
+          );
+        })
+        .map((s) => s.id)
+    );
+    return existingCourses.filter((c) => matchedIds.has(c.semesterId)).length;
+  }, [existingCourses, existingSemesters, matchingSemester, semesterName]);
 
   const handleSemesterNameChange = (next: string) => {
     setSemesterName(next);
@@ -633,9 +677,21 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
             {parserSource === 'domain-pdf' ? '真实 PDF 解析结果' : '示例解析结果（待合并后端解析器）'}
           </span>
           <span className="section-meta">
-            核对或编辑单门课程后，点击「确认导入」保存到本地并切换为当前学期。
+            核对或编辑单门课程后，点击「{matchingSemester ? '覆盖导入' : '确认导入'}」保存到本地并切换为当前学期。
           </span>
         </div>
+
+        {/* Overwrite notice when semester already exists */}
+        {matchingSemester ? (
+          <div className="import-warnings-box" role="status" aria-live="polite">
+            <div className="import-warnings-title">
+              <AlertTriangle size={15} aria-hidden="true" />
+              <span>
+                该学期已存在，将覆盖更新其课程（{matchingSemester.termCode}：原 {existingCourseCount} 门 → 本次 {entries.length} 门）
+              </span>
+            </div>
+          </div>
+        ) : null}
 
         {/* Semester settings */}
         <section className="prism-glass-panel-inner import-settings-card" aria-label="学期设置">
@@ -811,7 +867,11 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
             aria-disabled={!isStartDateValid || !isStartDateMonday}
             onClick={handleConfirm}
           >
-            <span>确认导入（{entries.length} 门）</span>
+            <span>
+              {matchingSemester
+                ? `覆盖导入（${entries.length} 门）`
+                : `确认导入（${entries.length} 门）`}
+            </span>
           </button>
         </div>
       </div>

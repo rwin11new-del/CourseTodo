@@ -24,15 +24,56 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${idCounter}`;
 }
 
+const ISO_DATE_STRICT_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export function isMondayIso(iso: string): boolean {
-  if (!isValidIsoDate(iso)) return false;
-  return parseIsoDate(iso).getDay() === 1;
+  const trimmed = iso.trim();
+  if (!ISO_DATE_STRICT_RE.test(trimmed) || !isValidIsoDate(trimmed)) return false;
+  return parseIsoDate(trimmed).getDay() === 1;
 }
 
 /** Returns the local civil Monday (YYYY-MM-DD) of the week containing `iso`. */
 export function snapToMondayIso(iso: string): string {
-  if (!isValidIsoDate(iso)) return iso;
-  return toIsoDate(getMondayOfWeek(parseIsoDate(iso)));
+  const trimmed = iso.trim();
+  if (!ISO_DATE_STRICT_RE.test(trimmed) || !isValidIsoDate(trimmed)) return iso;
+  return toIsoDate(getMondayOfWeek(parseIsoDate(trimmed)));
+}
+
+export function normalizeSemesterKey(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function stripImportedSuffix(label: string): string {
+  return label
+    .trim()
+    .replace(/[（(]\s*导入(?:\s+\d+)?\s*[）)]\s*$/, '')
+    .trim();
+}
+
+export function isImportedSemester(s: Pick<SemesterOption, 'id' | 'source'>): boolean {
+  return s.source === 'imported' || s.id.startsWith('imp-');
+}
+
+export function findMatchingSemester(
+  semesters: SemesterOption[],
+  semesterName: string
+): SemesterOption | undefined {
+  const targetKey = normalizeSemesterKey(semesterName);
+  if (!targetKey) return undefined;
+  const importedMatch = semesters.find(
+    (s) =>
+      isImportedSemester(s) &&
+      (normalizeSemesterKey(s.termCode) === targetKey ||
+        normalizeSemesterKey(s.label) === targetKey ||
+        normalizeSemesterKey(stripImportedSuffix(s.label)) === targetKey)
+  );
+  if (importedMatch) return importedMatch;
+  return semesters.find(
+    (s) =>
+      normalizeSemesterKey(s.termCode) === targetKey ||
+      normalizeSemesterKey(s.label) === targetKey ||
+      normalizeSemesterKey(stripImportedSuffix(s.label)) === targetKey
+  );
 }
 
 export interface StoredTimetableState {
@@ -52,22 +93,52 @@ export interface LoadedTimetableResult {
   notice?: string;
 }
 
-function isValidSemester(raw: unknown): raw is SemesterOption {
-  if (!raw || typeof raw !== 'object') return false;
+type SemesterValidationResult =
+  | { ok: true; semester: SemesterOption }
+  | { ok: false; reason: 'non-monday' | 'invalid' };
+
+function validateAndNormalizeSemester(raw: unknown): SemesterValidationResult {
+  if (!raw || typeof raw !== 'object') return { ok: false, reason: 'invalid' };
   const r = raw as Record<string, unknown>;
-  return (
-    typeof r.id === 'string' &&
-    r.id.trim().length > 0 &&
-    typeof r.termCode === 'string' &&
-    r.termCode.trim().length > 0 &&
-    typeof r.label === 'string' &&
-    typeof r.firstWeekMonday === 'string' &&
-    isValidIsoDate(r.firstWeekMonday) &&
-    typeof r.totalWeeks === 'number' &&
-    Number.isFinite(r.totalWeeks) &&
-    r.totalWeeks >= 1 &&
-    r.totalWeeks <= 30
-  );
+  if (
+    typeof r.id !== 'string' ||
+    r.id.trim().length === 0 ||
+    typeof r.termCode !== 'string' ||
+    r.termCode.trim().length === 0 ||
+    typeof r.label !== 'string' ||
+    typeof r.firstWeekMonday !== 'string' ||
+    typeof r.totalWeeks !== 'number' ||
+    !Number.isFinite(r.totalWeeks) ||
+    r.totalWeeks < 1 ||
+    r.totalWeeks > 30
+  ) {
+    return { ok: false, reason: 'invalid' };
+  }
+
+  const mondayRaw = r.firstWeekMonday.trim();
+  if (ISO_DATE_STRICT_RE.test(mondayRaw) && isValidIsoDate(mondayRaw) && !isMondayIso(mondayRaw)) {
+    return { ok: false, reason: 'non-monday' };
+  }
+  if (!isMondayIso(mondayRaw)) {
+    return { ok: false, reason: 'invalid' };
+  }
+
+  const id = r.id.trim();
+  const termCode = r.termCode.trim();
+  const label = r.label.trim() || termCode;
+  const source: SemesterOption['source'] = r.source === 'imported' ? 'imported' : undefined;
+
+  return {
+    ok: true,
+    semester: {
+      id,
+      termCode,
+      label,
+      firstWeekMonday: mondayRaw,
+      totalWeeks: Math.max(1, Math.min(30, Math.round(r.totalWeeks))),
+      ...(source ? { source } : {}),
+    },
+  };
 }
 
 function isValidCourse(raw: unknown): raw is CourseItem {
@@ -83,12 +154,36 @@ function isValidCourse(raw: unknown): raw is CourseItem {
     typeof r.type === 'string' &&
     VALID_TYPES.has(r.type as CourseType) &&
     typeof r.dayOfWeek === 'number' &&
+    Number.isFinite(r.dayOfWeek) &&
     typeof r.startPeriod === 'number' &&
+    Number.isFinite(r.startPeriod) &&
     typeof r.endPeriod === 'number' &&
+    Number.isFinite(r.endPeriod) &&
     Array.isArray(r.weeks) &&
     typeof r.credits === 'number' &&
-    typeof r.hours === 'number'
+    Number.isFinite(r.credits) &&
+    typeof r.hours === 'number' &&
+    Number.isFinite(r.hours)
   );
+}
+
+function shouldReplaceDuplicateSemester(
+  current: SemesterOption,
+  candidate: SemesterOption,
+  preferredActiveId: string
+): boolean {
+  const currentIsActive = preferredActiveId !== '' && current.id === preferredActiveId;
+  const candidateIsActive = preferredActiveId !== '' && candidate.id === preferredActiveId;
+  if (candidateIsActive && !currentIsActive) return true;
+  if (currentIsActive && !candidateIsActive) return false;
+
+  const currentImported = isImportedSemester(current);
+  const candidateImported = isImportedSemester(candidate);
+  if (candidateImported && !currentImported) return true;
+  if (currentImported && !candidateImported) return false;
+
+  // Prefer the newer (later) record when both have equal priority
+  return true;
 }
 
 function probeLocalStorage(): Storage | null {
@@ -149,14 +244,71 @@ export function loadStoredTimetable(
     const obj = parsed as Partial<StoredTimetableState>;
     const rawSemesters = Array.isArray(obj.semesters) ? obj.semesters : [];
     const rawCourses = Array.isArray(obj.courses) ? obj.courses : [];
+    const preferredActiveId =
+      typeof obj.activeSemesterId === 'string' ? obj.activeSemesterId.trim() : '';
 
-    const validSemesters = rawSemesters.filter(isValidSemester);
-    const validSemesterIds = new Set(validSemesters.map((s) => s.id));
-    const validCourses = rawCourses
-      .filter(isValidCourse)
-      .filter((c) => validSemesterIds.has(c.semesterId));
+    let nonMondaySemesters = 0;
+    let otherInvalidSemesters = 0;
+    const validSemesters: SemesterOption[] = [];
 
-    if (validSemesters.length === 0) {
+    for (const item of rawSemesters) {
+      const checked = validateAndNormalizeSemester(item);
+      if (checked.ok) {
+        validSemesters.push(checked.semester);
+      } else if (checked.reason === 'non-monday') {
+        nonMondaySemesters += 1;
+      } else {
+        otherInvalidSemesters += 1;
+      }
+    }
+
+    // Deduplicate semesters by normalized id AND normalized termCode
+    const uniqueSemesters: SemesterOption[] = [];
+    let dedupedSemesters = 0;
+    for (const candidate of validSemesters) {
+      const candIdKey = normalizeSemesterKey(candidate.id);
+      const candTermKey = normalizeSemesterKey(candidate.termCode);
+      const matchingIndices: number[] = [];
+      for (let i = 0; i < uniqueSemesters.length; i += 1) {
+        const existing = uniqueSemesters[i];
+        if (
+          normalizeSemesterKey(existing.id) === candIdKey ||
+          normalizeSemesterKey(existing.termCode) === candTermKey
+        ) {
+          matchingIndices.push(i);
+        }
+      }
+
+      if (matchingIndices.length === 0) {
+        uniqueSemesters.push(candidate);
+        continue;
+      }
+
+      dedupedSemesters += matchingIndices.length;
+      const firstIdx = matchingIndices[0];
+      let winner = uniqueSemesters[firstIdx];
+      for (let m = 1; m < matchingIndices.length; m += 1) {
+        const extra = uniqueSemesters[matchingIndices[m]];
+        if (shouldReplaceDuplicateSemester(winner, extra, preferredActiveId)) {
+          winner = extra;
+        }
+      }
+      if (shouldReplaceDuplicateSemester(winner, candidate, preferredActiveId)) {
+        winner = candidate;
+      }
+      uniqueSemesters[firstIdx] = winner;
+      for (let m = matchingIndices.length - 1; m >= 1; m -= 1) {
+        uniqueSemesters.splice(matchingIndices[m], 1);
+      }
+    }
+
+    if (uniqueSemesters.length === 0) {
+      const detail =
+        nonMondaySemesters > 0
+          ? `拒绝 ${nonMondaySemesters} 个首周非周一的学期`
+          : otherInvalidSemesters > 0
+            ? `忽略 ${otherInvalidSemesters} 个无效学期`
+            : '缺少有效学期记录';
       return {
         semesters: fallbackSemesters,
         courses: fallbackCourses,
@@ -164,28 +316,64 @@ export function loadStoredTimetable(
         source: 'fallback',
         storageUnavailable: false,
         repaired: true,
-        notice: '本地课表缺少有效学期记录，已恢复默认示例课表',
+        notice: `本地课表已恢复默认示例（${detail}）`,
       };
     }
 
-    const droppedSemesters = rawSemesters.length - validSemesters.length;
-    const droppedCourses = rawCourses.length - validCourses.length;
-    const activeSemesterId =
-      typeof obj.activeSemesterId === 'string' && validSemesterIds.has(obj.activeSemesterId)
-        ? obj.activeSemesterId
-        : validSemesters[0].id;
+    const validSemesterIds = new Set(uniqueSemesters.map((s) => s.id));
+    const seenCourseIds = new Set<string>();
+    const uniqueCourses: CourseItem[] = [];
+    let droppedCourses = 0;
+    let dedupedCourses = 0;
+
+    for (const item of rawCourses) {
+      if (!isValidCourse(item)) {
+        droppedCourses += 1;
+        continue;
+      }
+      const courseId = item.id.trim();
+      const semesterId = item.semesterId.trim();
+      if (!validSemesterIds.has(semesterId)) {
+        droppedCourses += 1;
+        continue;
+      }
+      if (seenCourseIds.has(courseId)) {
+        dedupedCourses += 1;
+        continue;
+      }
+      seenCourseIds.add(courseId);
+      uniqueCourses.push({
+        ...item,
+        id: courseId,
+        semesterId,
+        name: item.name.trim(),
+        weeks: Array.from(
+          new Set(item.weeks.filter((w) => Number.isInteger(w) && w >= 1 && w <= 30))
+        ).sort((a, b) => a - b),
+      });
+    }
+
+    const activeSemesterId = validSemesterIds.has(preferredActiveId)
+      ? preferredActiveId
+      : uniqueSemesters[0].id;
+
+    const repairParts: string[] = [];
+    if (nonMondaySemesters > 0) repairParts.push(`拒绝 ${nonMondaySemesters} 个首周非周一的学期`);
+    if (otherInvalidSemesters > 0) repairParts.push(`忽略 ${otherInvalidSemesters} 个无效学期`);
+    if (dedupedSemesters > 0) repairParts.push(`合并去重 ${dedupedSemesters} 个重复学期`);
+    if (droppedCourses > 0) repairParts.push(`清理 ${droppedCourses} 条无效或孤立课程`);
+    if (dedupedCourses > 0) repairParts.push(`去重 ${dedupedCourses} 条重复课程`);
+
+    const repaired = repairParts.length > 0;
 
     return {
-      semesters: validSemesters,
-      courses: validCourses,
+      semesters: uniqueSemesters,
+      courses: uniqueCourses,
       activeSemesterId,
       source: 'stored',
       storageUnavailable: false,
-      repaired: droppedSemesters > 0 || droppedCourses > 0,
-      notice:
-        droppedSemesters > 0 || droppedCourses > 0
-          ? `本地课表已修复（忽略 ${droppedSemesters} 个无效学期、${droppedCourses} 条无效课程）`
-          : undefined,
+      repaired,
+      notice: repaired ? `本地课表已自动修复（${repairParts.join('，')}）` : undefined,
     };
   } catch {
     return {
@@ -236,32 +424,34 @@ export interface ImportTimetablePayload {
   courses: ParsedCourse[];
 }
 
-export function buildImportedSemesterAndCourses(
-  existingSemesters: SemesterOption[],
-  payload: ImportTimetablePayload
-): { semester: SemesterOption; courses: CourseItem[] } {
-  const termCode = payload.semesterName.trim();
-  const baseLabel = deriveSemesterLabel(termCode);
-  const sameCount = existingSemesters.filter((s) => s.termCode === termCode).length;
-  const slug = termCode.replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'term';
-  const semesterId = makeId(`imp-${slug}`);
+export interface ApplyImportedTimetableResult {
+  semesters: SemesterOption[];
+  courses: CourseItem[];
+  semester: SemesterOption;
+  importedCourses: CourseItem[];
+  overwritten: boolean;
+  removedCourseCount: number;
+}
 
-  const semester: SemesterOption = {
-    id: semesterId,
-    termCode,
-    label: sameCount > 0 ? `${baseLabel}（导入 ${sameCount}）` : `${baseLabel}（导入）`,
-    firstWeekMonday: payload.firstWeekMonday,
-    totalWeeks: Math.max(1, Math.min(30, Math.round(payload.totalWeeks))),
-  };
-
-  const courses: CourseItem[] = payload.courses.map((raw, idx) => {
+function buildCoursesForSemester(
+  semesterId: string,
+  parsedCourses: ParsedCourse[],
+  usedIds: Set<string>
+): CourseItem[] {
+  return parsedCourses.map((raw, idx) => {
     const isUnscheduled = raw.isUnscheduled || raw.dayOfWeek === 0 || raw.startPeriod === 0;
     const startPeriod = isUnscheduled ? 0 : Math.max(1, Math.min(12, Math.round(raw.startPeriod)));
     const endPeriod = isUnscheduled
       ? 0
       : Math.max(startPeriod, Math.min(12, Math.round(raw.endPeriod)));
+    let courseId = `${semesterId}-c${idx + 1}`;
+    while (usedIds.has(courseId)) {
+      courseId = `${semesterId}-c${idx + 1}-${makeId('k').slice(-4)}`;
+    }
+    usedIds.add(courseId);
+
     return {
-      id: `${semesterId}-c${idx + 1}-${makeId('k').slice(-4)}`,
+      id: courseId,
       semesterId,
       name: raw.name.trim(),
       type: raw.type,
@@ -272,7 +462,9 @@ export function buildImportedSemesterAndCourses(
       startPeriod,
       endPeriod,
       weeksText: raw.weeksText.trim(),
-      weeks: [...raw.weeks].sort((a, b) => a - b),
+      weeks: Array.from(
+        new Set(raw.weeks.filter((w) => Number.isInteger(w) && w >= 1 && w <= 30))
+      ).sort((a, b) => a - b),
       credits: Math.max(0, raw.credits),
       hours: Math.max(0, raw.hours),
       teachingClass: raw.teachingClass?.trim() || undefined,
@@ -280,6 +472,84 @@ export function buildImportedSemesterAndCourses(
       isUnscheduled,
     };
   });
+}
 
-  return { semester, courses };
+/**
+ * Idempotently applies an imported timetable:
+ * - Matches an existing semester by normalized termCode/label (stripping imported suffix).
+ * - When matched, overwrites that semester in place and replaces ALL of its courses
+ *   (and removes any pre-existing duplicate entries for the same normalized term).
+ * - When unmatched, appends a new imported semester with unique course IDs.
+ */
+export function applyImportedTimetable(
+  existingSemesters: SemesterOption[],
+  existingCourses: CourseItem[],
+  payload: ImportTimetablePayload
+): ApplyImportedTimetableResult {
+  const termCode = payload.semesterName.trim();
+  const targetKey = normalizeSemesterKey(termCode);
+  const baseLabel = deriveSemesterLabel(termCode);
+
+  const matching = existingSemesters.filter(
+    (s) =>
+      normalizeSemesterKey(s.termCode) === targetKey ||
+      normalizeSemesterKey(s.label) === targetKey ||
+      normalizeSemesterKey(stripImportedSuffix(s.label)) === targetKey
+  );
+  const primaryMatch = matching.find(isImportedSemester) ?? matching[0];
+  const overwritten = Boolean(primaryMatch);
+  const replacedIds = new Set(matching.map((s) => s.id));
+
+  const slug = termCode.replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'term';
+  const semesterId = primaryMatch ? primaryMatch.id : makeId(`imp-${slug}`);
+
+  const semester: SemesterOption = {
+    id: semesterId,
+    termCode,
+    label: `${baseLabel}（导入）`,
+    firstWeekMonday: payload.firstWeekMonday.trim(),
+    totalWeeks: Math.max(1, Math.min(30, Math.round(payload.totalWeeks))),
+    source: 'imported',
+  };
+
+  const keptCourses = existingCourses.filter((c) => !replacedIds.has(c.semesterId));
+  const removedCourseCount = existingCourses.length - keptCourses.length;
+  const usedIds = new Set(keptCourses.map((c) => c.id));
+  const importedCourses = buildCoursesForSemester(semesterId, payload.courses, usedIds);
+
+  let nextSemesters: SemesterOption[];
+  if (primaryMatch) {
+    let inserted = false;
+    nextSemesters = [];
+    for (const s of existingSemesters) {
+      if (s.id === primaryMatch.id) {
+        nextSemesters.push(semester);
+        inserted = true;
+      } else if (replacedIds.has(s.id)) {
+        continue;
+      } else {
+        nextSemesters.push(s);
+      }
+    }
+    if (!inserted) nextSemesters.push(semester);
+  } else {
+    nextSemesters = [...existingSemesters, semester];
+  }
+
+  return {
+    semesters: nextSemesters,
+    courses: [...keptCourses, ...importedCourses],
+    semester,
+    importedCourses,
+    overwritten,
+    removedCourseCount,
+  };
+}
+
+export function buildImportedSemesterAndCourses(
+  existingSemesters: SemesterOption[],
+  payload: ImportTimetablePayload
+): { semester: SemesterOption; courses: CourseItem[] } {
+  const result = applyImportedTimetable(existingSemesters, [], payload);
+  return { semester: result.semester, courses: result.importedCourses };
 }

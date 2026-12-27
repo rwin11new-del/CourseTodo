@@ -19,7 +19,6 @@ interface SettingsPageProps {
   semesters: SemesterOption[];
   activeSemesterId: string;
   activeCourseCount: number;
-  storageNotice: string | null;
   onUpdateSemesterStart: (id: string, firstWeekMonday: string) => void;
   onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
   periods: PeriodTime[];
@@ -60,7 +59,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   semesters,
   activeSemesterId,
   activeCourseCount,
-  storageNotice,
   onUpdateSemesterStart,
   onPdfParsed,
   periods,
@@ -131,13 +129,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
           <PdfImportButton onParsed={onPdfParsed} />
         </div>
-
-        {storageNotice ? (
-          <div className="exams-notice-banner" role="status" style={{ marginTop: 10 }}>
-            <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
-            <span className="exams-notice-text">{storageNotice}</span>
-          </div>
-        ) : null}
       </section>
 
       {/* Appearance & term */}
