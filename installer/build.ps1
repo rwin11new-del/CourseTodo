@@ -1,4 +1,4 @@
-﻿# Run .\installer\build.ps1 to rebuild with embedded frontend assets.
+# Run .\installer\build.ps1 to rebuild with embedded frontend assets.
 # -ReuseRelease: reuse an existing release and include any files in redist/.
 # With an empty redist/, missing runtimes are downloaded at install time.
 # -Offline downloads both full Microsoft installers before packaging.
@@ -11,7 +11,13 @@ try {
     $app = 'src-tauri\target\release\course-todo.exe'
     if (!$ReuseRelease -or !(Test-Path $app)) {
         npm.cmd ci
-        if ($LASTEXITCODE) { throw 'npm ci failed' }
+        if ($LASTEXITCODE) {
+            # Windows may keep esbuild.exe locked while a Vite preview/dev server is running;
+            # fall back to an in-place install that does not wipe node_modules.
+            Write-Warning 'npm ci failed (a running dev/preview server may lock esbuild.exe); retrying with npm install...'
+            npm.cmd install --no-audit --no-fund
+            if ($LASTEXITCODE) { throw 'npm ci / npm install failed' }
+        }
         npm.cmd run build
         if ($LASTEXITCODE) { throw 'Frontend build failed' }
         cargo build --release --manifest-path src-tauri\Cargo.toml --features tauri/custom-protocol
