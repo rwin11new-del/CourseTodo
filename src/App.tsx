@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import type {
   ConflictItem,
   CourseItem,
+  Exam,
   NavTab,
   PeriodTime,
   ReminderSettings,
@@ -19,7 +20,8 @@ import {
   parseIsoDate,
 } from './data/schedule';
 import { DEFAULT_SEMESTERS, DEFAULT_TODOS, TODO_GROUPS } from './data/fallbackPreview';
-import { loadPreviewCourses } from './data/previewAdapter';
+import { loadPreviewCourses, loadPreviewExams } from './data/previewAdapter';
+import { loadStoredExams, saveStoredExams } from './data/exams';
 import { AppShell } from './components/layout/AppShell';
 import { ToastSnackbar, type ToastMessage } from './components/layout/ToastSnackbar';
 import { PrismSplash } from './components/motion/PrismSplash';
@@ -29,6 +31,7 @@ import { PAGE_SWITCH_TRANSITION } from './components/motion/springs';
 import { CourseDetailModal } from './components/modals/CourseDetailModal';
 import { CreateTodoModal, type TodoDraft } from './components/modals/CreateTodoModal';
 import { ConflictDialog } from './components/modals/ConflictDialog';
+import { ConfirmDeleteExamModal, ExamModal, type ExamDraft } from './components/modals/ExamModal';
 import { TodayPage } from './pages/TodayPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { TodosPage } from './pages/TodosPage';
@@ -45,6 +48,7 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
 
 export const App: React.FC = () => {
   const loaded = useMemo(() => loadPreviewCourses(), []);
+  const loadedExams = useMemo(() => loadPreviewExams(), []);
 
   const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [showSplash, setShowSplash] = useState(true);
@@ -58,6 +62,7 @@ export const App: React.FC = () => {
   const [activeSemesterId, setActiveSemesterId] = useState<string>(DEFAULT_SEMESTERS[0].id);
   const [periods, setPeriods] = useState<PeriodTime[]>(DEFAULT_PERIOD_SCHEDULE);
   const [todos, setTodos] = useState<TodoItem[]>(DEFAULT_TODOS);
+  const [exams, setExams] = useState<Exam[]>(() => loadStoredExams(loadedExams.exams));
   const [overrides, setOverrides] = useState<SessionOverride[]>([]);
   const [reminders, setReminders] = useState<ReminderSettings>({
     enabled: true,
@@ -80,6 +85,15 @@ export const App: React.FC = () => {
   const [newTodoOpen, setNewTodoOpen] = useState(false);
   const [todoAnchorRect, setTodoAnchorRect] = useState<DOMRect | null>(null);
   const [todoSourceEl, setTodoSourceEl] = useState<HTMLElement | null>(null);
+
+  const [examModalOpen, setExamModalOpen] = useState(false);
+  const [editingExam, setEditingExam] = useState<Exam | null>(null);
+  const [examAnchorRect, setExamAnchorRect] = useState<DOMRect | null>(null);
+  const [examSourceEl, setExamSourceEl] = useState<HTMLElement | null>(null);
+
+  const [deletingExam, setDeletingExam] = useState<Exam | null>(null);
+  const [deleteExamAnchorRect, setDeleteExamAnchorRect] = useState<DOMRect | null>(null);
+  const [deleteExamSourceEl, setDeleteExamSourceEl] = useState<HTMLElement | null>(null);
 
   // Conflict confirmation state
   const [pendingDraft, setPendingDraft] = useState<TodoDraft | null>(null);
@@ -149,10 +163,77 @@ export const App: React.FC = () => {
     setSelectedCourse(course);
   };
 
+  // Persist exams cleanly to localStorage (gracefully ignored if unavailable)
+  useEffect(() => {
+    saveStoredExams(exams);
+  }, [exams]);
+
   const handleOpenNewTodo = (el: HTMLElement) => {
     setTodoAnchorRect(el.getBoundingClientRect());
     setTodoSourceEl(el);
     setNewTodoOpen(true);
+  };
+
+  const handleAddExam = (el: HTMLElement) => {
+    setEditingExam(null);
+    setExamAnchorRect(el.getBoundingClientRect());
+    setExamSourceEl(el);
+    setExamModalOpen(true);
+  };
+
+  const handleEditExam = (exam: Exam, el: HTMLElement) => {
+    setEditingExam(exam);
+    setExamAnchorRect(el.getBoundingClientRect());
+    setExamSourceEl(el);
+    setExamModalOpen(true);
+  };
+
+  const handleSubmitExam = (draft: ExamDraft) => {
+    if (draft.id) {
+      setExams((prev) =>
+        prev.map((item) =>
+          item.id === draft.id
+            ? {
+                ...item,
+                name: draft.name,
+                date: draft.date,
+                startTime: draft.startTime,
+                location: draft.location,
+              }
+            : item
+        )
+      );
+      showToast(`已更新「${draft.name}」`);
+    } else {
+      const next: Exam = {
+        id: `exam-${Date.now()}`,
+        name: draft.name,
+        date: draft.date,
+        startTime: draft.startTime,
+        location: draft.location,
+      };
+      setExams((prev) => [...prev, next]);
+      showToast(`已添加「${draft.name}」`);
+    }
+    setExamModalOpen(false);
+    setEditingExam(null);
+  };
+
+  const handleRequestDeleteExam = (exam: Exam, el: HTMLElement) => {
+    setDeleteExamAnchorRect(el.getBoundingClientRect());
+    setDeleteExamSourceEl(el);
+    setDeletingExam(exam);
+  };
+
+  const handleConfirmDeleteExam = (exam: Exam) => {
+    setExams((prev) => prev.filter((item) => item.id !== exam.id));
+    setDeletingExam(null);
+    showToast(`已删除「${exam.name}」`);
+  };
+
+  const handleResetSampleExams = () => {
+    setExams(loadedExams.exams);
+    showToast('已恢复示例考试');
   };
 
   const commitTodo = (draft: TodoDraft) => {
@@ -273,6 +354,7 @@ export const App: React.FC = () => {
                 semester={activeSemester}
                 courses={semesterCourses}
                 todos={todos}
+                exams={exams}
                 periods={periods}
                 dataSource={loaded.source}
                 onOpenCourse={handleOpenCourse}
@@ -280,6 +362,10 @@ export const App: React.FC = () => {
                 onStartFocus={handleStartFocus}
                 onOpenNewTodo={handleOpenNewTodo}
                 onNavigateTodos={() => setActiveTab('todos')}
+                onAddExam={handleAddExam}
+                onEditExam={handleEditExam}
+                onRequestDeleteExam={handleRequestDeleteExam}
+                onResetSampleExams={handleResetSampleExams}
               />
             ) : activeTab === 'calendar' ? (
               <CalendarPage
@@ -352,6 +438,26 @@ export const App: React.FC = () => {
         onConfirm={() => {
           if (pendingDraft) commitTodo(pendingDraft);
         }}
+      />
+
+      <ExamModal
+        open={examModalOpen}
+        editingExam={editingExam}
+        anchorRect={examAnchorRect}
+        sourceEl={examSourceEl}
+        onClose={() => {
+          setExamModalOpen(false);
+          setEditingExam(null);
+        }}
+        onSubmit={handleSubmitExam}
+      />
+
+      <ConfirmDeleteExamModal
+        exam={deletingExam}
+        anchorRect={deleteExamAnchorRect}
+        sourceEl={deleteExamSourceEl}
+        onCancel={() => setDeletingExam(null)}
+        onConfirm={handleConfirmDeleteExam}
       />
 
       <ToastSnackbar toast={toast} onDismiss={() => setToast(null)} />

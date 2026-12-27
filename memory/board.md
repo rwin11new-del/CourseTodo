@@ -16,7 +16,7 @@
 
 ## 现在在做什么
 
-- 前端：在 632b15e 基础上完成三项复验修复：深色分段控件选中态深钴蓝玻璃 thumb（实测日历 6.69:1、待办 6.69:1、设置 6.71:1；浅色均 7.44:1；侧栏浅 5.80:1 / 深 4.91:1 均带 2px 钴蓝焦点环）、MeniscusCup 真实 0%–100% 端点（0% 无水波残留、100% 全满、几何中心双层遮罩不变）及非模态 GlassSelect/GlassDatePicker 文档边界 Tab 放行原生行为（模态框仍循环约束），已通过 npm run build、git diff --check 与 Playwright 像素级实测（0 控制台错误），待复验与合并（工作树 phase1-ui）。
+- 前端：在 1b3991e 基础上新增今天页【考试信息】功能：Exam 类型、previewAdapter 自动消费 mockExams（附 fallback 四条示例）、localStorage 持久化（course-todo.exams.v1，含恢复示例与优雅降级）、最近考试突出大卡与动态倒计时（30s 自动刷新并在越过当前时间时切换已结束重排）、已结束考试弱化虚线展示（对比度 >= 5.28:1）、InPlaceModal 复用新增/编辑/校验/两步删除确认弹窗。已通过 npm run build、git diff --check、app-craft-pro audit（91/100，FAIL 0）及 Playwright 全量自测（CRUD/持久化/校验/时钟推进切换/深浅对比度/8 视口比例自适应/0 控制台错误），待复验与合并（工作树 phase1-ui）。
 - 后端：阶段 1 SQLite、类型与预览数据，工作树 phase1-data。
 - 总控：等待两项自测结果，再将同一候选版本分别交给 A、B。
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Clock, MapPin, Play, Check, Plus, Sparkles } from '../components/icons';
-import type { CourseItem, PeriodTime, SemesterOption, TodoItem } from '../data/types';
+import type { CourseItem, Exam, PeriodTime, SemesterOption, TodoItem } from '../data/types';
 import {
   COURSE_TYPE_META,
   formatChineseDateHeader,
@@ -17,11 +17,13 @@ import { OdometerNumber } from '../components/motion/OdometerNumber';
 import { RhythmDial } from '../components/motion/RhythmDial';
 import { burstEmeraldSparkles } from '../components/motion/SparkleBurst';
 import { SPRING_SNAPPY } from '../components/motion/springs';
+import { ExamsSection } from '../components/today/ExamsSection';
 
 interface TodayPageProps {
   semester: SemesterOption;
   courses: CourseItem[];
   todos: TodoItem[];
+  exams: Exam[];
   periods: PeriodTime[];
   dataSource: 'domain-mock' | 'local-fallback';
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
@@ -29,12 +31,17 @@ interface TodayPageProps {
   onStartFocus: (triggerEl: HTMLElement) => void;
   onOpenNewTodo: (triggerEl: HTMLElement) => void;
   onNavigateTodos: () => void;
+  onAddExam: (triggerEl: HTMLElement) => void;
+  onEditExam: (exam: Exam, triggerEl: HTMLElement) => void;
+  onRequestDeleteExam: (exam: Exam, triggerEl: HTMLElement) => void;
+  onResetSampleExams: () => void;
 }
 
 export const TodayPage: React.FC<TodayPageProps> = ({
   semester,
   courses,
   todos,
+  exams,
   periods,
   dataSource,
   onOpenCourse,
@@ -42,6 +49,10 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   onStartFocus,
   onOpenNewTodo,
   onNavigateTodos,
+  onAddExam,
+  onEditExam,
+  onRequestDeleteExam,
+  onResetSampleExams,
 }) => {
   const now = new Date();
   const todayIso = toIsoDate(now);
@@ -176,6 +187,15 @@ export const TodayPage: React.FC<TodayPageProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Exams overview & countdown */}
+      <ExamsSection
+        exams={exams}
+        onAddExam={onAddExam}
+        onEditExam={onEditExam}
+        onRequestDeleteExam={onRequestDeleteExam}
+        onResetSampleExams={onResetSampleExams}
+      />
 
       {/* Main two-column workspace (80% neutral clear glass) */}
       <div className="today-grid">

@@ -1,4 +1,4 @@
-import type { CourseItem, SemesterOption, TodoItem } from './types';
+import type { CourseItem, Exam, SemesterOption, TodoItem } from './types';
 import { toIsoDate, addDays } from './schedule';
 
 const today = new Date();
@@ -284,3 +284,38 @@ export const DEFAULT_TODOS: TodoItem[] = [
 ];
 
 export const TODO_GROUPS = ['全部', '课程作业', '校园事务', '个人计划'];
+
+/**
+ * Local fallback exams used ONLY when src/domain/mock.ts does not export `mockExams`.
+ * Includes 1 past exam, 1 nearest upcoming exam, and 2 later upcoming exams around 2026-12-27.
+ */
+export const FALLBACK_EXAMS: Exam[] = [
+  {
+    id: 'fb-exam-past',
+    name: '科技文献检索',
+    date: '2026-12-20',
+    startTime: '09:00',
+    location: '北教 1-108',
+  },
+  {
+    id: 'fb-exam-next',
+    name: '空气动力学基础',
+    date: '2026-12-30',
+    startTime: '09:00',
+    location: '北教 3-204',
+  },
+  {
+    id: 'fb-exam-later-1',
+    name: '信号与系统',
+    date: '2027-01-05',
+    startTime: '14:00',
+    location: '南教 2-108',
+  },
+  {
+    id: 'fb-exam-later-2',
+    name: '概率论与数理统计',
+    date: '2027-01-12',
+    startTime: '08:30',
+    location: '南教 4-201',
+  },
+];

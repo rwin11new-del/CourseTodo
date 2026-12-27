@@ -1,5 +1,6 @@
-import type { CourseItem, CourseType } from './types';
-import { FALLBACK_COURSES } from './fallbackPreview';
+import type { CourseItem, CourseType, Exam } from './types';
+import { FALLBACK_COURSES, FALLBACK_EXAMS } from './fallbackPreview';
+import { isValidExamTime, isValidIsoDate } from './exams';
 
 /**
  * Backend integration contract:
@@ -14,8 +15,18 @@ type RawMockCourse = {
   [key: string]: unknown;
 };
 
+type RawMockExam = {
+  id?: unknown;
+  name?: unknown;
+  date?: unknown;
+  startTime?: unknown;
+  location?: unknown;
+  [key: string]: unknown;
+};
+
 type DomainMockModule = {
   mockCourses?: RawMockCourse[];
+  mockExams?: RawMockExam[];
 };
 
 const domainModules = import.meta.glob<DomainMockModule>('../domain/mock.ts', {
@@ -131,6 +142,40 @@ export function loadPreviewCourses(): LoadedCoursesResult {
   }
   return {
     courses: FALLBACK_COURSES,
+    source: 'local-fallback',
+  };
+}
+
+export interface LoadedExamsResult {
+  exams: Exam[];
+  source: 'domain-mock' | 'local-fallback';
+}
+
+export function loadPreviewExams(): LoadedExamsResult {
+  const mod = domainModules['../domain/mock.ts'];
+  if (mod && Array.isArray(mod.mockExams) && mod.mockExams.length > 0) {
+    const normalized: Exam[] = [];
+    mod.mockExams.forEach((raw, index) => {
+      if (!raw || typeof raw.name !== 'string' || !raw.name.trim()) return;
+      if (typeof raw.date !== 'string' || !isValidIsoDate(raw.date)) return;
+      if (typeof raw.startTime !== 'string' || !isValidExamTime(raw.startTime)) return;
+      normalized.push({
+        id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `domain-exam-${index}`,
+        name: raw.name.trim(),
+        date: raw.date.trim(),
+        startTime: raw.startTime.trim(),
+        location: typeof raw.location === 'string' ? raw.location.trim() : '',
+      });
+    });
+    if (normalized.length > 0) {
+      return {
+        exams: normalized,
+        source: 'domain-mock',
+      };
+    }
+  }
+  return {
+    exams: FALLBACK_EXAMS,
     source: 'local-fallback',
   };
 }
