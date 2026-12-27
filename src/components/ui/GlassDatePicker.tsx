@@ -17,6 +17,13 @@ function formatDisplayDate(iso: string): string {
   return `${y}/${m}/${d}`;
 }
 
+function shiftMonthClamped(iso: string, delta: number): Date {
+  const current = parseIsoDate(iso);
+  const firstOfTarget = new Date(current.getFullYear(), current.getMonth() + delta, 1);
+  const maxDay = new Date(firstOfTarget.getFullYear(), firstOfTarget.getMonth() + 1, 0).getDate();
+  return new Date(firstOfTarget.getFullYear(), firstOfTarget.getMonth(), Math.min(current.getDate(), maxDay));
+}
+
 export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
   value,
   onChange,
@@ -104,7 +111,13 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
     requestAnimationFrame(() => triggerRef.current?.focus());
   };
 
-  const shiftMonth = (delta: number) => {
+  const shiftMonth = (delta: number, syncFocus = false) => {
+    if (syncFocus) {
+      const nextDate = shiftMonthClamped(focusedIso, delta);
+      setViewMonth(new Date(nextDate.getFullYear(), nextDate.getMonth(), 1));
+      setFocusedIso(toIsoDate(nextDate));
+      return;
+    }
     setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
   };
 
@@ -139,10 +152,10 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
       moveFocusByDays(7);
     } else if (e.key === 'PageUp') {
       e.preventDefault();
-      shiftMonth(-1);
+      shiftMonth(-1, true);
     } else if (e.key === 'PageDown') {
       e.preventDefault();
-      shiftMonth(1);
+      shiftMonth(1, true);
     } else if (e.key === 'Home') {
       e.preventDefault();
       setFocusedIso(toIsoDate(new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1)));
@@ -218,28 +231,33 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
                 ))}
               </div>
 
-              <div className="glass-dp-grid" role="grid">
-                {monthCells.map((d) => {
-                  const iso = toIsoDate(d);
-                  const inMonth = d.getMonth() === viewMonth.getMonth();
-                  const isSelected = iso === value;
-                  const isToday = iso === todayIso;
-                  const isFocused = iso === focusedIso;
-                  return (
-                    <button
-                      key={iso}
-                      type="button"
-                      data-iso={iso}
-                      tabIndex={isFocused ? 0 : -1}
-                      aria-label={iso}
-                      aria-selected={isSelected}
-                      className={`glass-dp-day tabular-nums ${inMonth ? '' : 'is-outside'} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''}`}
-                      onClick={() => commitDate(iso)}
-                    >
-                      {d.getDate()}
-                    </button>
-                  );
-                })}
+              <div className="glass-dp-grid" role="grid" aria-label={`${viewMonth.getFullYear()} 年 ${viewMonth.getMonth() + 1} 月`}>
+                {Array.from({ length: 6 }, (_, weekIdx) => (
+                  <div key={weekIdx} role="row" style={{ display: 'contents' }}>
+                    {monthCells.slice(weekIdx * 7, weekIdx * 7 + 7).map((d) => {
+                      const iso = toIsoDate(d);
+                      const inMonth = d.getMonth() === viewMonth.getMonth();
+                      const isSelected = iso === value;
+                      const isToday = iso === todayIso;
+                      const isFocused = iso === focusedIso;
+                      return (
+                        <div key={iso} role="gridcell" aria-selected={isSelected} style={{ display: 'contents' }}>
+                          <button
+                            type="button"
+                            data-iso={iso}
+                            tabIndex={isFocused ? 0 : -1}
+                            aria-label={iso}
+                            aria-current={isToday ? 'date' : undefined}
+                            className={`glass-dp-day tabular-nums ${inMonth ? '' : 'is-outside'} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''}`}
+                            onClick={() => commitDate(iso)}
+                          >
+                            {d.getDate()}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
 
               <div className="glass-dp-footer">

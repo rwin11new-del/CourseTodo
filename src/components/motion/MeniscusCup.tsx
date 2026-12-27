@@ -25,11 +25,12 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
   const waterTop = 100 - clamped;
   const cornerRadius = 26;
 
-  const frontColor = tone === 'emerald' ? '#10b981' : '#0ea5e9';
-  const backColor = tone === 'emerald' ? '#34d399' : '#38bdf8';
+  const frontColor = tone === 'emerald' ? '#70fc8e' : '#3765f6';
+  const backColor = tone === 'emerald' ? '#4be86d' : '#6e93ff';
 
   const liftText = clamped >= 24 && clamped <= 54;
   const overLiquid = clamped > 54;
+  const textOnFill = tone === 'emerald' ? '#0e3b20' : '#ffffff';
 
   return (
     <div
@@ -134,8 +135,8 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
           style={{
             fontSize: size > 100 ? 22 : 19,
             fontWeight: 700,
-            color: overLiquid ? '#06281c' : 'var(--ink-primary)',
-            textShadow: overLiquid ? '0 1px 0 rgba(255,255,255,0.34)' : 'none',
+            color: overLiquid ? textOnFill : 'var(--ink-primary)',
+            textShadow: overLiquid && tone === 'emerald' ? '0 1px 0 rgba(255,255,255,0.28)' : 'none',
             lineHeight: 1.08,
           }}
         >
@@ -147,8 +148,8 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
             fontWeight: 600,
             marginTop: 4,
             lineHeight: 1.1,
-            color: overLiquid ? '#06281c' : 'var(--ink-secondary)',
-            textShadow: overLiquid ? '0 1px 0 rgba(255,255,255,0.28)' : 'none',
+            color: overLiquid ? textOnFill : 'var(--ink-secondary)',
+            textShadow: overLiquid && tone === 'emerald' ? '0 1px 0 rgba(255,255,255,0.22)' : 'none',
           }}
         >
           {label}

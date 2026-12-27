@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from '../icons';
 
@@ -24,6 +24,8 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
   variant = 'field',
   className = '',
 }) => {
+  const baseId = useId().replace(/:/g, '');
+  const listboxId = `${baseId}-listbox`;
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(() =>
     Math.max(0, options.findIndex((o) => o.value === value))
@@ -83,11 +85,18 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
     };
   }, [open]);
 
+  const hasCoords = coords !== null;
   useEffect(() => {
-    if (open) {
+    if (open && hasCoords) {
       menuRef.current?.focus();
     }
-  }, [open]);
+  }, [open, hasCoords]);
+
+  useEffect(() => {
+    if (!open) return;
+    const activeEl = document.getElementById(`${baseId}-opt-${activeIdx}`);
+    activeEl?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, activeIdx, baseId]);
 
   const commitSelection = (nextVal: string) => {
     onChange(nextVal);
@@ -149,6 +158,7 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
         className={`glass-select-trigger ${variant === 'pill' ? 'is-pill' : 'is-field'} ${open ? 'is-open' : ''} ${className}`}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={handleTriggerKeyDown}
@@ -165,8 +175,10 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
         ? createPortal(
             <div
               ref={menuRef}
+              id={listboxId}
               role="listbox"
               aria-label={ariaLabel}
+              aria-activedescendant={options[activeIdx] ? `${baseId}-opt-${activeIdx}` : undefined}
               tabIndex={-1}
               className="glass-popover glass-select-menu"
               style={{
@@ -185,6 +197,7 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
                 return (
                   <div
                     key={opt.value}
+                    id={`${baseId}-opt-${idx}`}
                     role="option"
                     aria-selected={isSelected}
                     className={`glass-select-option ${isSelected ? 'is-selected' : ''} ${isActive ? 'is-active' : ''}`}

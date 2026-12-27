@@ -66,19 +66,21 @@ export function SegmentedDroplet<T extends string>({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    let nextIdx: number | null = null;
     if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      handleSelect(options[(activeIndex + 1) % count].value);
+      nextIdx = (activeIndex + 1) % count;
     } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      handleSelect(options[(activeIndex - 1 + count) % count].value);
+      nextIdx = (activeIndex - 1 + count) % count;
     } else if (e.key === 'Home') {
-      e.preventDefault();
-      handleSelect(options[0].value);
+      nextIdx = 0;
     } else if (e.key === 'End') {
-      e.preventDefault();
-      handleSelect(options[count - 1].value);
+      nextIdx = count - 1;
     }
+    if (nextIdx === null) return;
+    e.preventDefault();
+    const targetIdx = nextIdx;
+    handleSelect(options[targetIdx].value);
+    btnRefs.current[targetIdx]?.focus();
   };
 
   return (
