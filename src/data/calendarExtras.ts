@@ -5,11 +5,15 @@ import { addDays, getWeekNumber, parseIsoDate, toIsoDate, toMinutes } from './sc
 
 export const CALENDAR_EXTRAS_STORAGE_KEY = 'course-todo.calendar-extras.v1';
 
+export type HolidayResolution = 'exam-end' | 'next-semester';
+
 export interface HolidayOverride {
-  name: string;
-  startDate: string; // YYYY-MM-DD
-  endDate: string;   // YYYY-MM-DD
+  name?: string;
+  startDate?: string; // optional user estimated start YYYY-MM-DD
+  endDate?: string;   // optional user estimated end YYYY-MM-DD
   startTime?: string; // optional HH:mm
+  resolution?: HolidayResolution;
+  resolutionSignature?: string;
 }
 
 export interface AnniversaryItem {
@@ -102,24 +106,48 @@ export function loadStoredCalendarExtras(): LoadedCalendarExtrasResult {
     const holidayOverrides: Record<string, HolidayOverride> = {};
     if (obj.holidayOverrides && typeof obj.holidayOverrides === 'object') {
       for (const [semId, val] of Object.entries(obj.holidayOverrides)) {
-        if (
-          val &&
-          typeof val === 'object' &&
-          typeof val.name === 'string' &&
-          val.name.trim() &&
-          typeof val.startDate === 'string' &&
-          isValidIsoDate(val.startDate) &&
-          typeof val.endDate === 'string' &&
-          isValidIsoDate(val.endDate)
-        ) {
-          holidayOverrides[semId] = {
-            name: val.name.trim(),
-            startDate: val.startDate.trim(),
-            endDate: val.endDate.trim(),
-            ...(typeof val.startTime === 'string' && val.startTime.trim()
-              ? { startTime: val.startTime.trim() }
-              : {}),
-          };
+        if (val && typeof val === 'object') {
+          const cleanName = typeof val.name === 'string' && val.name.trim() ? val.name.trim() : undefined;
+          const cleanStart =
+            typeof val.startDate === 'string' && val.startDate.trim() && isValidIsoDate(val.startDate)
+              ? val.startDate.trim()
+              : undefined;
+          const cleanEnd =
+            typeof val.endDate === 'string' && val.endDate.trim() && isValidIsoDate(val.endDate)
+              ? val.endDate.trim()
+              : undefined;
+          const cleanTime =
+            typeof val.startTime === 'string' && val.startTime.trim()
+              ? val.startTime.trim()
+              : undefined;
+          const cleanRes: HolidayResolution | undefined =
+            val.resolution === 'exam-end' || val.resolution === 'next-semester'
+              ? val.resolution
+              : undefined;
+          const cleanSig =
+            typeof val.resolutionSignature === 'string' && val.resolutionSignature.length > 0
+              ? val.resolutionSignature
+              : undefined;
+
+          if (cleanStart && cleanEnd && cleanEnd < cleanStart) {
+            repaired = true;
+            continue;
+          }
+          if (val.startDate && !cleanStart) repaired = true;
+          if (val.endDate && !cleanEnd) repaired = true;
+
+          if (cleanName || cleanStart || cleanEnd || cleanTime) {
+            holidayOverrides[semId] = {
+              ...(cleanName ? { name: cleanName } : {}),
+              ...(cleanStart ? { startDate: cleanStart } : {}),
+              ...(cleanEnd ? { endDate: cleanEnd } : {}),
+              ...(cleanTime ? { startTime: cleanTime } : {}),
+              ...(cleanRes ? { resolution: cleanRes } : {}),
+              ...(cleanSig ? { resolutionSignature: cleanSig } : {}),
+            };
+          } else {
+            repaired = true;
+          }
         } else {
           repaired = true;
         }
@@ -277,18 +305,48 @@ export function getLunarInfo(iso: string): LunarDayInfo {
   }
 }
 
+export interface VacationExamAnchor {
+  date: string;         // YYYY-MM-DD
+  startTime: string;    // HH:mm (+2h estimated end)
+  examName: string;
+  examStartTime: string;
+}
+
+export interface VacationNextSemesterAnchor {
+  date: string;         // YYYY-MM-DD (firstWeekMonday)
+  semesterLabel: string;
+}
+
+export interface VacationResolutionOption {
+  startDate: string | null;
+  startTime?: string;
+  endDate: string | null;
+}
+
 export interface ResolvedVacation {
+  available: boolean;
   name: string;
-  startDate: string; // YYYY-MM-DD
-  endDate: string;   // YYYY-MM-DD
-  startTime?: string; // HH:mm
-  isOverridden: boolean;
   defaultName: string;
-  defaultStartDate: string;
-  defaultEndDate: string;
-  defaultStartTime?: string;
+  startDate: string | null; // YYYY-MM-DD or null
+  endDate: string | null;   // YYYY-MM-DD or null (never guessed!)
+  startTime?: string;       // HH:mm
+  isOverridden: boolean;
+  estimated: boolean;
+  estimatedStart: boolean;
+  estimatedEnd: boolean;
+  needsResolution: boolean;
+  resolutionSignature: string;
+  activeResolution: HolidayResolution | null;
+  examAnchor: VacationExamAnchor | null;
+  nextSemesterStart: VacationNextSemesterAnchor | null;
+  userStartDate: string | null;
+  userEndDate: string | null;
   startBasis: string;
   endBasis: string;
+  conflictOptions?: {
+    examEnd: VacationResolutionOption;
+    nextSemester: VacationResolutionOption;
+  };
 }
 
 function addTwoHoursHHMM(startTime: string): string {
@@ -317,11 +375,14 @@ export function resolveVacationForSemester(
   const sortedSemesters = [...allSemesters].sort((a, b) =>
     a.firstWeekMonday.localeCompare(b.firstWeekMonday)
   );
-  const nextSemester = sortedSemesters.find(
+  const nextSem = sortedSemesters.find(
     (s) => s.id !== semester.id && s.firstWeekMonday > semester.firstWeekMonday
   );
+  const nextSemesterStart: VacationNextSemesterAnchor | null = nextSem
+    ? { date: nextSem.firstWeekMonday, semesterLabel: nextSem.label }
+    : null;
 
-  // Default start: latest FINAL exam ('期末考试', or missing type treated as '期末考试') end (startTime + 2h)
+  // Exam anchor: latest final exam ('期末考试', or missing type treated as '期末考试') + 2h
   const finalExams = [...exams]
     .filter(
       (e) =>
@@ -330,52 +391,174 @@ export function resolveVacationForSemester(
     )
     .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
   const lastExam = finalExams[finalExams.length - 1];
+  const examAnchor: VacationExamAnchor | null = lastExam
+    ? {
+        date: lastExam.date,
+        startTime: addTwoHoursHHMM(lastExam.startTime || '09:00'),
+        examName: lastExam.name,
+        examStartTime: lastExam.startTime || '09:00',
+      }
+    : null;
 
-  const defaultStartDate = lastExam
-    ? lastExam.date
-    : toIsoDate(addDays(parseIsoDate(semester.firstWeekMonday), semester.totalWeeks * 7));
-  const defaultStartTime = lastExam ? addTwoHoursHHMM(lastExam.startTime || '09:00') : undefined;
-  const startBasis = lastExam
-    ? `按最后一场期末考试「${lastExam.name}」结束估算（${lastExam.startTime} + 2 小时）`
-    : '当前无期末考试记录，按学期结束推算';
+  const predStart =
+    override?.startDate && isValidIsoDate(override.startDate) ? override.startDate.trim() : null;
+  const predEnd =
+    override?.endDate && isValidIsoDate(override.endDate) ? override.endDate.trim() : null;
+  const customName = override?.name?.trim() || null;
+  const customStartTime = override?.startTime?.trim() || undefined;
 
-  // Default end: next semester first Monday, else defaultStart + 60 days
-  const defaultEndDate = nextSemester
-    ? nextSemester.firstWeekMonday
-    : toIsoDate(addDays(parseIsoDate(defaultStartDate), 60));
-  const endBasis = nextSemester
-    ? `下一学期「${nextSemester.label}」首周周一`
-    : '无后续学期，默认开始后 60 天';
+  const resolutionSignature = `${predStart ?? ''}|${predEnd ?? ''}|${examAnchor?.date ?? ''}|${nextSemesterStart?.date ?? ''}`;
 
-  // Infer holiday name from next semester (or current semester fallback)
+  // Infer holiday name from next semester, exam anchor month, or current semester fallback
   let defaultName: string;
-  if (nextSemester) {
-    defaultName = inferVacationNameFromSemester(nextSemester);
-  } else {
-    const startMonth = parseIsoDate(defaultStartDate).getMonth() + 1;
+  if (nextSem) {
+    defaultName = inferVacationNameFromSemester(nextSem);
+  } else if (examAnchor) {
+    const startMonth = parseIsoDate(examAnchor.date).getMonth() + 1;
     defaultName = startMonth >= 6 && startMonth <= 9 ? '暑假' : '寒假';
+  } else {
+    defaultName = inferVacationNameFromSemester(semester);
+  }
+  const name = customName || defaultName;
+  const isOverridden = Boolean(customName || predStart || predEnd || customStartTime);
+
+  // Rule 1: No examAnchor AND no user-provided estimated dates -> unavailable (no guessing!)
+  if (!examAnchor && !predStart && !predEnd) {
+    return {
+      available: false,
+      name,
+      defaultName,
+      startDate: null,
+      endDate: null,
+      startTime: undefined,
+      isOverridden,
+      estimated: false,
+      estimatedStart: false,
+      estimatedEnd: false,
+      needsResolution: false,
+      resolutionSignature,
+      activeResolution: null,
+      examAnchor: null,
+      nextSemesterStart,
+      userStartDate: null,
+      userEndDate: null,
+      startBasis: '未录入期末考试（请在考试信息中添加期末考试，或填写预计开始日期）',
+      endBasis: nextSemesterStart
+        ? `下一学期「${nextSemesterStart.semesterLabel}」首周周一（${nextSemesterStart.date}）`
+        : '未录入下一学期课表/开学时间，结束日期暂不显示',
+    };
   }
 
+  // Rule 4 & 5: Compare YYYY-MM-DD only between user estimated dates and existing anchors
+  const startConflicts = Boolean(predStart && examAnchor && predStart !== examAnchor.date);
+  const endConflicts = Boolean(predEnd && nextSemesterStart && predEnd !== nextSemesterStart.date);
+  const hasConflict = startConflicts || endConflicts;
+  const hasMatchedResolution = Boolean(
+    hasConflict &&
+      (override?.resolution === 'exam-end' || override?.resolution === 'next-semester') &&
+      override.resolutionSignature === resolutionSignature
+  );
+  const needsResolution = hasConflict && !hasMatchedResolution;
+
+  const examEndOption: VacationResolutionOption = {
+    startDate: examAnchor?.date ?? predStart ?? null,
+    startTime: examAnchor?.startTime ?? customStartTime,
+    endDate: predEnd ?? nextSemesterStart?.date ?? null,
+  };
+  const nextSemesterOption: VacationResolutionOption = {
+    startDate: predStart ?? examAnchor?.date ?? null,
+    startTime:
+      customStartTime ??
+      ((predStart ?? examAnchor?.date) === examAnchor?.date ? examAnchor?.startTime : undefined),
+    endDate: nextSemesterStart?.date ?? predEnd ?? null,
+  };
+
+  let startDate: string | null;
+  let startTime: string | undefined;
+  let endDate: string | null;
+  let estimatedStart = false;
+  let estimatedEnd = false;
+  let activeResolution: HolidayResolution | null = null;
+
+  if (hasMatchedResolution && override?.resolution) {
+    activeResolution = override.resolution;
+    const chosen = override.resolution === 'exam-end' ? examEndOption : nextSemesterOption;
+    startDate = chosen.startDate;
+    startTime = chosen.startTime;
+    endDate = chosen.endDate;
+    estimatedStart = false;
+    estimatedEnd = false;
+  } else {
+    startDate = predStart ?? examAnchor?.date ?? null;
+    startTime =
+      customStartTime ??
+      (startDate && examAnchor && startDate === examAnchor.date ? examAnchor.startTime : undefined);
+    endDate = predEnd ?? nextSemesterStart?.date ?? null;
+
+    // Estimated iff user entered a date that is NOT confirmed equal to its existing anchor
+    estimatedStart = Boolean(predStart && (!examAnchor || predStart !== examAnchor.date));
+    estimatedEnd = Boolean(predEnd && (!nextSemesterStart || predEnd !== nextSemesterStart.date));
+  }
+
+  const startBasis =
+    activeResolution === 'exam-end' && examAnchor
+      ? `已确认以期末考试「${examAnchor.examName}」结束为准（${examAnchor.date} ${examAnchor.startTime}）`
+      : predStart
+        ? examAnchor && predStart === examAnchor.date
+          ? `预计开始日期与期末考试「${examAnchor.examName}」同日，已确认`
+          : `使用用户填写的预计开始日期（${predStart}）`
+        : examAnchor
+          ? `按最后一场期末考试「${examAnchor.examName}」结束估算（${examAnchor.date} ${examAnchor.examStartTime} + 2 小时）`
+          : '未录入期末考试（请添加期末考试或填写预计开始日期）';
+
+  const endBasis =
+    activeResolution === 'next-semester' && nextSemesterStart
+      ? `已确认以下一学期「${nextSemesterStart.semesterLabel}」开学为准（${nextSemesterStart.date}）`
+      : predEnd
+        ? nextSemesterStart && predEnd === nextSemesterStart.date
+          ? `预计结束日期与下一学期「${nextSemesterStart.semesterLabel}」开学同日，已确认`
+          : `使用用户填写的预计结束日期（${predEnd}）`
+        : nextSemesterStart
+          ? `下一学期「${nextSemesterStart.semesterLabel}」首周周一（${nextSemesterStart.date}）`
+          : '未录入下一学期课表/开学时间，结束日期暂不显示';
+
   return {
-    name: override?.name || defaultName,
-    startDate: override?.startDate || defaultStartDate,
-    endDate: override?.endDate || defaultEndDate,
-    startTime: override?.startTime ?? defaultStartTime,
-    isOverridden: Boolean(override),
+    available: true,
+    name,
     defaultName,
-    defaultStartDate,
-    defaultEndDate,
-    defaultStartTime,
+    startDate,
+    endDate,
+    startTime,
+    isOverridden,
+    estimated: estimatedStart || estimatedEnd,
+    estimatedStart,
+    estimatedEnd,
+    needsResolution,
+    resolutionSignature,
+    activeResolution,
+    examAnchor,
+    nextSemesterStart,
+    userStartDate: predStart,
+    userEndDate: predEnd,
     startBasis,
     endBasis,
+    ...(hasConflict
+      ? {
+          conflictOptions: {
+            examEnd: examEndOption,
+            nextSemester: nextSemesterOption,
+          },
+        }
+      : {}),
   };
 }
 
 export interface SemesterDayBadge {
-  kind: 'week' | 'vacation';
+  kind: 'week' | 'vacation' | 'outside';
   label: string;
   weekNumber: number;
   inSemester: boolean;
+  estimated?: boolean;
 }
 
 export function getSemesterStatusBadge(
@@ -390,32 +573,70 @@ export function getSemesterStatusBadge(
   const inSemester = weekNum >= 1 && weekNum <= semester.totalWeeks;
   const override = holidayOverrides[semester.id];
   const resolved = resolveVacationForSemester(semester, allSemesters, exams, override);
+  const hasExplicitRange = Boolean(
+    override?.startDate || override?.endDate || resolved.activeResolution
+  );
 
-  // Explicit user override range takes priority
-  if (override && dateIso >= override.startDate && dateIso <= override.endDate) {
-    return {
-      kind: 'vacation',
-      label: override.name,
-      weekNumber: weekNum,
-      inSemester: false,
-    };
+  // Explicit user override / resolved range takes priority (even during active weeks)
+  if (
+    hasExplicitRange &&
+    resolved.available &&
+    resolved.startDate &&
+    dateIso >= resolved.startDate &&
+    (!resolved.endDate || dateIso <= resolved.endDate)
+  ) {
+    // When no end date is specified, only mark days outside teaching weeks as vacation
+    if (resolved.endDate || !inSemester) {
+      return {
+        kind: 'vacation',
+        label: resolved.name,
+        weekNumber: weekNum,
+        inSemester: false,
+        estimated: resolved.estimated,
+      };
+    }
   }
 
-  // Before semester first week Monday -> upcoming semester's preceding vacation (e.g. 2027 春季 -> 寒假)
+  // Before semester first week Monday
   if (weekNum < 1) {
+    if (resolved.available && (!resolved.startDate || dateIso >= resolved.startDate)) {
+      if (!resolved.endDate || dateIso <= resolved.endDate) {
+        return {
+          kind: 'vacation',
+          label: resolved.name,
+          weekNumber: weekNum,
+          inSemester: false,
+          estimated: resolved.estimated,
+        };
+      }
+    }
     return {
-      kind: 'vacation',
-      label: override?.name || inferVacationNameFromSemester(semester),
+      kind: 'outside',
+      label: '未开学',
       weekNumber: weekNum,
       inSemester: false,
     };
   }
 
-  // After semester total weeks -> resolved vacation name
+  // After semester total weeks
   if (weekNum > semester.totalWeeks) {
+    if (
+      resolved.available &&
+      resolved.startDate &&
+      dateIso >= resolved.startDate &&
+      (!resolved.endDate || dateIso <= resolved.endDate)
+    ) {
+      return {
+        kind: 'vacation',
+        label: resolved.name,
+        weekNumber: weekNum,
+        inSemester: false,
+        estimated: resolved.estimated,
+      };
+    }
     return {
-      kind: 'vacation',
-      label: resolved.name,
+      kind: 'outside',
+      label: '未开学',
       weekNumber: weekNum,
       inSemester: false,
     };
@@ -432,15 +653,17 @@ export function getSemesterStatusBadge(
 export interface VacationProgress {
   name: string;
   startDate: string;
-  endDate: string;
+  endDate: string | null;
   elapsedDays: number;
-  remainingDays: number;
+  remainingDays: number | null;
+  estimated: boolean;
   label: string;
 }
 
 /**
  * Returns vacation day progress when `dateIso` falls inside the resolved/overridden
- * vacation range (startDate <= dateIso <= endDate); returns null outside vacation.
+ * vacation range; returns null when unavailable, before startDate, or after endDate.
+ * When endDate is null (no next semester & no estimated end), omits remaining days!
  */
 export function getVacationDayProgress(
   dateIso: string,
@@ -454,31 +677,49 @@ export function getVacationDayProgress(
   const weekNum = getWeekNumber(dateObj, semester.firstWeekMonday);
   const inSemester = weekNum >= 1 && weekNum <= semester.totalWeeks;
 
-  // Do not show a default-computed vacation progress pill during active teaching weeks
-  // unless the user explicitly overrode the holiday range to include this date.
-  const inOverrideRange = Boolean(
-    override && dateIso >= override.startDate && dateIso <= override.endDate
-  );
-  if (inSemester && !inOverrideRange) {
+  const resolved = resolveVacationForSemester(semester, allSemesters, exams, override);
+  if (!resolved.available || !resolved.startDate) {
     return null;
   }
 
-  const resolved = resolveVacationForSemester(
-    semester,
-    allSemesters,
-    exams,
-    override
+  const hasExplicitRange = Boolean(
+    override?.startDate || override?.endDate || resolved.activeResolution
   );
-  if (!resolved.startDate || !resolved.endDate || resolved.endDate < resolved.startDate) {
+  if (inSemester && (!hasExplicitRange || !resolved.endDate)) {
     return null;
   }
-  if (dateIso < resolved.startDate || dateIso > resolved.endDate) {
+
+  if (resolved.endDate && resolved.endDate < resolved.startDate) {
     return null;
   }
+  if (dateIso < resolved.startDate) {
+    return null;
+  }
+  if (resolved.endDate && dateIso > resolved.endDate) {
+    return null;
+  }
+
   const cur = parseIsoDate(dateIso);
   const start = parseIsoDate(resolved.startDate);
-  const end = parseIsoDate(resolved.endDate);
   const elapsedDays = Math.max(0, daysBetweenCivil(start, cur));
+
+  if (!resolved.endDate) {
+    const label =
+      elapsedDays === 0
+        ? `${resolved.name} · 今天开始`
+        : `${resolved.name} · 已放假 ${elapsedDays} 天`;
+    return {
+      name: resolved.name,
+      startDate: resolved.startDate,
+      endDate: null,
+      elapsedDays,
+      remainingDays: null,
+      estimated: resolved.estimated,
+      label,
+    };
+  }
+
+  const end = parseIsoDate(resolved.endDate);
   const remainingDays = Math.max(0, daysBetweenCivil(cur, end));
 
   let label: string;
@@ -498,6 +739,7 @@ export function getVacationDayProgress(
     endDate: resolved.endDate,
     elapsedDays,
     remainingDays,
+    estimated: resolved.estimated,
     label,
   };
 }
@@ -705,10 +947,11 @@ export interface UpcomingHolidayItem {
   id: string;
   name: string;
   source: 'vacation' | 'legal';
-  startDate: string; // YYYY-MM-DD
-  endDate: string;   // YYYY-MM-DD
-  startTime?: string; // HH:mm (optional, e.g. vacation start after final exam)
+  startDate: string;      // YYYY-MM-DD
+  endDate: string | null; // YYYY-MM-DD or null (unknown end date)
+  startTime?: string;     // HH:mm (optional, e.g. vacation start after final exam)
   inProgress: boolean;
+  estimated: boolean;
   countdownLabel: string;
   dateRangeLabel: string;
 }
@@ -761,23 +1004,44 @@ export function getUpcomingHolidays(
     name: string;
     source: 'vacation' | 'legal';
     startDate: string;
-    endDate: string;
+    endDate: string | null;
     startTime?: string;
+    estimated: boolean;
   }
 
   const raw: RawHoliday[] = [];
   const seenKeys = new Set<string>();
+  const vacByNameStart = new Map<string, number>();
 
   const pushUnique = (item: RawHoliday) => {
-    if (!item.name || !item.startDate || !item.endDate || item.endDate < item.startDate) return;
-    if (item.endDate < todayIso) return;
-    const key = `${item.source}|${item.name}|${item.startDate}|${item.endDate}`;
+    if (!item.name || !item.startDate) return;
+    if (item.endDate && item.endDate < item.startDate) return;
+    if (item.endDate && item.endDate < todayIso) return;
+    if (item.source === 'vacation') {
+      const vacKey = `${item.name}|${item.startDate}`;
+      const existingIdx = vacByNameStart.get(vacKey);
+      if (existingIdx !== undefined) {
+        const existing = raw[existingIdx];
+        // Prefer bounded/confirmed vacation over open-ended/duplicate entry from another semester
+        const replace =
+          (!existing.endDate && Boolean(item.endDate)) ||
+          (Boolean(existing.endDate) === Boolean(item.endDate) &&
+            existing.estimated &&
+            !item.estimated);
+        if (replace) raw[existingIdx] = item;
+        return;
+      }
+      vacByNameStart.set(vacKey, raw.length);
+      raw.push(item);
+      return;
+    }
+    const key = `${item.source}|${item.name}|${item.startDate}|${item.endDate ?? 'open'}`;
     if (seenKeys.has(key)) return;
     seenKeys.add(key);
     raw.push(item);
   };
 
-  // 1) All semesters' vacations
+  // 1) All semesters' vacations (skip unavailable ones — Rule 1!)
   for (const sem of allSemesters) {
     const resolved = resolveVacationForSemester(
       sem,
@@ -785,6 +1049,7 @@ export function getUpcomingHolidays(
       exams,
       holidayOverrides[sem.id]
     );
+    if (!resolved.available || !resolved.startDate) continue;
     pushUnique({
       id: `vac-${sem.id}-${resolved.startDate}`,
       name: resolved.name,
@@ -792,6 +1057,7 @@ export function getUpcomingHolidays(
       startDate: resolved.startDate,
       endDate: resolved.endDate,
       startTime: resolved.startTime,
+      estimated: resolved.estimated,
     });
   }
 
@@ -812,6 +1078,7 @@ export function getUpcomingHolidays(
             source: 'legal',
             startDate: currentLegal.startDate,
             endDate: currentLegal.endDate,
+            estimated: false,
           });
         }
         currentLegal = { name: hName, startDate: iso, endDate: iso };
@@ -823,6 +1090,7 @@ export function getUpcomingHolidays(
         source: 'legal',
         startDate: currentLegal.startDate,
         endDate: currentLegal.endDate,
+        estimated: false,
       });
       currentLegal = null;
     }
@@ -834,15 +1102,19 @@ export function getUpcomingHolidays(
       source: 'legal',
       startDate: currentLegal.startDate,
       endDate: currentLegal.endDate,
+      estimated: false,
     });
   }
 
   const enriched: Array<UpcomingHolidayItem & { sortStartMs: number }> = raw.map((item) => {
     const startMs = parseLocalDateTimeMs(item.startDate, item.startTime || '00:00');
-    const inProgress = startMs <= nowMs && item.endDate >= todayIso;
+    const inProgress =
+      startMs <= nowMs && (!item.endDate || item.endDate >= todayIso);
     let countdownLabel: string;
     if (inProgress) {
-      if (item.endDate === todayIso) {
+      if (!item.endDate) {
+        countdownLabel = '进行中';
+      } else if (item.endDate === todayIso) {
         countdownLabel = '进行中 · 最后一天';
       } else {
         const remDays = Math.max(0, daysBetweenCivil(today, parseIsoDate(item.endDate)));
@@ -852,8 +1124,9 @@ export function getUpcomingHolidays(
       countdownLabel = formatHolidayStartCountdown(startMs, nowMs);
     }
 
-    const dateRangeLabel =
-      item.startDate === item.endDate
+    const dateRangeLabel = !item.endDate
+      ? `${formatSlashDate(item.startDate)} 起`
+      : item.startDate === item.endDate
         ? formatSlashDate(item.startDate)
         : `${formatSlashDate(item.startDate)} – ${formatSlashDate(item.endDate)}`;
 
@@ -865,6 +1138,7 @@ export function getUpcomingHolidays(
       endDate: item.endDate,
       startTime: item.startTime,
       inProgress,
+      estimated: item.estimated,
       countdownLabel,
       dateRangeLabel,
       sortStartMs: startMs,

@@ -129,12 +129,14 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   // Unified status pill right of date · lunar:
   // makeup -> "加课" (amber, no dot/name)
   // rest -> "调休" or custom name (amber/yellow)
-  // legal holiday / vacation -> holiday name (green)
+  // legal holiday / vacation -> holiday name (green, with small "预计" badge if estimated)
   // normal teaching week -> "学期中"
+  // unavailable outside semester -> omit vacation name (show nothing extra)
   const hasMakeupToday = todayAdjusts.some((a) => a.kind === 'makeup');
   const restAdjust = todayAdjusts.find((a) => a.kind === 'rest');
-  let statusPillLabel = '学期中';
+  let statusPillLabel: string | null = inSemester ? '学期中' : null;
   let statusPillTone: 'amber' | 'holiday' | 'neutral' = 'neutral';
+  let statusPillEstimated = false;
   if (hasMakeupToday) {
     statusPillLabel = '加课';
     statusPillTone = 'amber';
@@ -147,6 +149,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   } else if (semBadge.kind === 'vacation') {
     statusPillLabel = semBadge.label;
     statusPillTone = 'holiday';
+    statusPillEstimated = Boolean(semBadge.estimated);
   }
 
   const todayCourses = getEffectiveCoursesForDate(
@@ -234,25 +237,30 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               <span style={{ fontSize: 13.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
                 {formatChineseDateHeader(now)} · 农历{todayLunar.fullLabel}
               </span>
-              <span
-                className={`tag-pill ${
-                  statusPillTone === 'amber'
-                    ? 'cal-tag-amber'
-                    : statusPillTone === 'holiday'
-                      ? 'cal-tag-holiday'
-                      : ''
-                }`}
-                style={
-                  statusPillTone === 'neutral'
-                    ? {
-                        background: 'var(--accent-soft)',
-                        color: 'var(--accent-ink)',
-                      }
-                    : undefined
-                }
-              >
-                {statusPillLabel}
-              </span>
+              {statusPillLabel ? (
+                <span
+                  className={`tag-pill ${
+                    statusPillTone === 'amber'
+                      ? 'cal-tag-amber'
+                      : statusPillTone === 'holiday'
+                        ? 'cal-tag-holiday'
+                        : ''
+                  }`}
+                  style={
+                    statusPillTone === 'neutral'
+                      ? {
+                          background: 'var(--accent-soft)',
+                          color: 'var(--accent-ink)',
+                        }
+                      : undefined
+                  }
+                >
+                  {statusPillLabel}
+                  {statusPillEstimated ? (
+                    <span style={{ fontSize: 10, opacity: 0.9, marginLeft: 4 }}>预计</span>
+                  ) : null}
+                </span>
+              ) : null}
               {todayExams.map((ex) => (
                 <span key={ex.id} className="tag-pill cal-tag-amber">
                   考试 · {ex.name}
@@ -266,6 +274,9 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               {vacationProgress ? (
                 <span className="tag-pill cal-tag-holiday tabular-nums">
                   {vacationProgress.label}
+                  {vacationProgress.estimated ? (
+                    <span style={{ fontSize: 10, opacity: 0.9, marginLeft: 4 }}>预计</span>
+                  ) : null}
                 </span>
               ) : null}
               {dataSource === 'domain-mock' ? (

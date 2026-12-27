@@ -5,15 +5,17 @@ import { focusRelativeToTrigger } from './focusOrder';
 import { WEEKDAY_SHORT, addDays, getMondayOfWeek, parseIsoDate, toIsoDate } from '../../data/schedule';
 
 interface GlassDatePickerProps {
-  value: string; // "YYYY-MM-DD"
+  value: string; // "YYYY-MM-DD" or ""
   onChange: (isoDate: string) => void;
   ariaLabel: string;
+  placeholder?: string;
+  allowClear?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }
 
-function formatDisplayDate(iso: string): string {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '选择日期';
+function formatDisplayDate(iso: string, placeholder = '选择日期'): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return placeholder;
   const [y, m, d] = iso.split('-');
   return `${y}/${m}/${d}`;
 }
@@ -29,6 +31,8 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
   value,
   onChange,
   ariaLabel,
+  placeholder = '选择日期',
+  allowClear = false,
   className = '',
   style,
 }) => {
@@ -212,7 +216,9 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
           }
         }}
       >
-        <span className="glass-date-value">{formatDisplayDate(value)}</span>
+        <span className="glass-date-value" style={!value ? { color: 'var(--ink-muted)' } : undefined}>
+          {formatDisplayDate(value, placeholder)}
+        </span>
         <Calendar size={16} className="glass-date-icon" aria-hidden="true" />
       </button>
 
@@ -297,16 +303,32 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
                 >
                   今天
                 </button>
-                <button
-                  type="button"
-                  className="glass-dp-link"
-                  onClick={() => {
-                    setOpen(false);
-                    triggerRef.current?.focus();
-                  }}
-                >
-                  关闭
-                </button>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {allowClear && value ? (
+                    <button
+                      type="button"
+                      className="glass-dp-link"
+                      aria-label={`清除${ariaLabel}`}
+                      onClick={() => {
+                        onChange('');
+                        setOpen(false);
+                        triggerRef.current?.focus();
+                      }}
+                    >
+                      清除
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="glass-dp-link"
+                    onClick={() => {
+                      setOpen(false);
+                      triggerRef.current?.focus();
+                    }}
+                  >
+                    关闭
+                  </button>
+                </div>
               </div>
             </div>,
             document.body

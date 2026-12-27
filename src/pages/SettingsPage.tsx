@@ -113,24 +113,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     holidayOverrides[activeSemester.id]
   );
 
-  const [vacName, setVacName] = useState(resolvedVacation.name);
-  const [vacStart, setVacStart] = useState(resolvedVacation.startDate);
-  const [vacEnd, setVacEnd] = useState(resolvedVacation.endDate);
-  const [vacStartTime, setVacStartTime] = useState(resolvedVacation.startTime ?? '');
+  const [vacName, setVacName] = useState(holidayOverrides[activeSemester.id]?.name ?? '');
+  const [vacStart, setVacStart] = useState(holidayOverrides[activeSemester.id]?.startDate ?? '');
+  const [vacEnd, setVacEnd] = useState(holidayOverrides[activeSemester.id]?.endDate ?? '');
+  const [vacStartTime, setVacStartTime] = useState(holidayOverrides[activeSemester.id]?.startTime ?? '');
   const [vacError, setVacError] = useState('');
 
+  const currentOverride = holidayOverrides[activeSemester.id];
   useEffect(() => {
-    setVacName(resolvedVacation.name);
-    setVacStart(resolvedVacation.startDate);
-    setVacEnd(resolvedVacation.endDate);
-    setVacStartTime(resolvedVacation.startTime ?? '');
+    setVacName(currentOverride?.name ?? '');
+    setVacStart(currentOverride?.startDate ?? '');
+    setVacEnd(currentOverride?.endDate ?? '');
+    setVacStartTime(currentOverride?.startTime ?? '');
     setVacError('');
   }, [
     activeSemester.id,
-    resolvedVacation.name,
-    resolvedVacation.startDate,
-    resolvedVacation.endDate,
-    resolvedVacation.startTime,
+    currentOverride?.name,
+    currentOverride?.startDate,
+    currentOverride?.endDate,
+    currentOverride?.startTime,
   ]);
 
   const [annName, setAnnName] = useState('');
@@ -640,12 +641,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <CalendarDays size={16} aria-hidden="true" />
             寒暑假设置
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span
-              className={`tag-pill ${resolvedVacation.isOverridden ? 'cal-tag-amber' : 'cal-tag-holiday'}`}
-            >
-              {resolvedVacation.isOverridden ? '已自定义覆盖' : '默认推算'}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {resolvedVacation.estimated ? (
+              <span className="tag-pill cal-tag-amber">预计</span>
+            ) : !resolvedVacation.available ? (
+              <span
+                className="tag-pill"
+                style={{ background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)' }}
+              >
+                待完善信息
+              </span>
+            ) : resolvedVacation.activeResolution ? (
+              <span className="tag-pill cal-tag-holiday">
+                已按{resolvedVacation.activeResolution === 'exam-end' ? '考试结束' : '下学期开学'}确认
+              </span>
+            ) : resolvedVacation.isOverridden ? (
+              <span className="tag-pill cal-tag-holiday">已确认</span>
+            ) : (
+              <span className="tag-pill cal-tag-holiday">按系统基准</span>
+            )}
             {resolvedVacation.isOverridden ? (
               <button
                 type="button"
@@ -661,17 +675,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 8px 8px' }}>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', lineHeight: 1.5 }}>
-            当前学期：{activeSemester.label}。开始：{resolvedVacation.startBasis}；结束：{resolvedVacation.endBasis}。
+          <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', lineHeight: 1.55 }}>
+            <div>当前学期：{activeSemester.label}</div>
+            <div>开始基准：{resolvedVacation.startBasis}</div>
+            <div>结束基准：{resolvedVacation.endBasis}</div>
           </div>
 
           <div className="form-row-2">
             <label className="form-field">
-              <span className="form-label">假期名称</span>
+              <span className="form-label">假期名称（选填）</span>
               <input
                 className="form-input"
                 style={{ height: 38 }}
-                placeholder="例如：寒假 / 暑假"
+                placeholder={`默认自动推断：${resolvedVacation.defaultName}`}
                 value={vacName}
                 onChange={(e) => {
                   setVacName(e.target.value);
@@ -694,10 +710,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <div className="form-row-2">
             <div className="form-field">
-              <span className="form-label">开始日期</span>
+              <span className="form-label">寒暑假预计开始日期（选填）</span>
               <GlassDatePicker
-                ariaLabel="假期开始日期"
+                ariaLabel="寒暑假预计开始日期"
                 value={vacStart}
+                placeholder="留空按期末考试"
+                allowClear
                 onChange={(v) => {
                   setVacStart(v);
                   if (vacError) setVacError('');
@@ -705,10 +723,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               />
             </div>
             <div className="form-field">
-              <span className="form-label">结束日期</span>
+              <span className="form-label">寒暑假预计结束日期（选填）</span>
               <GlassDatePicker
-                ariaLabel="假期结束日期"
+                ariaLabel="寒暑假预计结束日期"
                 value={vacEnd}
+                placeholder="留空按下学期开学"
+                allowClear
                 onChange={(v) => {
                   setVacEnd(v);
                   if (vacError) setVacError('');
@@ -723,29 +743,40 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </p>
           ) : null}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button
               type="button"
               className="btn-primary"
               style={{ height: 34, padding: '0 14px', fontSize: 13 }}
               onClick={() => {
-                if (!vacName.trim()) {
-                  setVacError('请填写假期名称');
+                const cleanName = vacName.trim();
+                const cleanStart = vacStart.trim();
+                const cleanEnd = vacEnd.trim();
+                const cleanTime = vacStartTime.trim();
+
+                if (!cleanName && !cleanStart && !cleanEnd && !cleanTime) {
+                  setVacError('');
+                  onClearHolidayOverride(activeSemester.id);
                   return;
                 }
-                if (!isValidIsoDate(vacStart) || !isValidIsoDate(vacEnd)) {
-                  setVacError('请填写有效的起止日期');
+                if (cleanStart && !isValidIsoDate(cleanStart)) {
+                  setVacError('预计开始日期格式不正确');
                   return;
                 }
-                if (vacEnd < vacStart) {
-                  setVacError('结束日期不能早于开始日期');
+                if (cleanEnd && !isValidIsoDate(cleanEnd)) {
+                  setVacError('预计结束日期格式不正确');
                   return;
                 }
+                if (cleanStart && cleanEnd && cleanEnd < cleanStart) {
+                  setVacError('预计结束日期不能早于预计开始日期');
+                  return;
+                }
+                setVacError('');
                 onSaveHolidayOverride(activeSemester.id, {
-                  name: vacName.trim(),
-                  startDate: vacStart,
-                  endDate: vacEnd,
-                  ...(vacStartTime.trim() ? { startTime: vacStartTime.trim() } : {}),
+                  ...(cleanName ? { name: cleanName } : {}),
+                  ...(cleanStart ? { startDate: cleanStart } : {}),
+                  ...(cleanEnd ? { endDate: cleanEnd } : {}),
+                  ...(cleanTime ? { startTime: cleanTime } : {}),
                 });
               }}
             >
