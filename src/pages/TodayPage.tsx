@@ -136,11 +136,8 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                 {formatChineseDateHeader(now)}
               </span>
               {dataSource === 'domain-mock' ? (
-                <span
-                  className="tag-pill"
-                  style={{ background: 'var(--emerald-soft)', color: 'var(--emerald-ink)' }}
-                >
-                  已接入 mockCourses
+                <span className="tag-pill tag-pill-mock-warn">
+                  暂时接入 mockCourses · 未导入课表 · 仅供展示
                 </span>
               ) : dataSource === 'imported' ? (
                 <span
