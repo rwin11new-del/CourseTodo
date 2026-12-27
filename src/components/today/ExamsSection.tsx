@@ -47,7 +47,8 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
     [exams, nowMs]
   );
 
-  const otherUpcoming = nextExam ? upcoming.slice(1) : [];
+  const otherUpcoming = upcoming.slice(1, 4);
+  const visiblePast = past.slice(Math.max(0, past.length - (3 - otherUpcoming.length)));
   const allEnded = exams.length > 0 && upcoming.length === 0 && past.length > 0;
   const nextCountdown = nextExam ? formatExamCountdownForExam(nextExam, nowMs) : '';
   const nextOngoing = nextExam ? isExamOngoing(nextExam, nowMs) : false;
@@ -61,7 +62,7 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
             考试信息
           </span>
           <span className="section-meta tabular-nums">
-            共 {exams.length} 场 · {upcoming.length} 场待考
+            {upcoming.length} 场未结束
           </span>
         </div>
 
@@ -72,7 +73,7 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
               className="btn-glass exams-ghost-btn pressable"
               onClick={onNavigateExams}
             >
-              <span>管理考试</span>
+              <span>查看所有考试</span>
             </button>
           ) : null}
           <button
@@ -177,7 +178,7 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
             </button>
           ) : null}
 
-          {otherUpcoming.length > 0 || past.length > 0 ? (
+          {otherUpcoming.length > 0 || visiblePast.length > 0 ? (
             <div className="exams-side-list">
               {otherUpcoming.map((exam) => {
                 const cd = formatExamCountdownForExam(exam, nowMs);
@@ -219,7 +220,7 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                 );
               })}
 
-              {past.map((exam) => (
+              {visiblePast.map((exam) => (
                 <button
                   key={exam.id}
                   type="button"
