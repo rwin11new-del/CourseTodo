@@ -57,14 +57,25 @@ const fixturePeriods = [
 ]
 
 const db = new DatabaseSync(':memory:')
-const migrations = ['001_initial', '002_exams', '003_calendar_extras', '004_exam_types'].map(name =>
+const migrations = [
+  '001_initial', '002_exams', '003_calendar_extras', '004_exam_types',
+  '005_holiday_predictions', '006_exam_extended_fields',
+].map(name =>
   readFileSync(new URL('../src-tauri/migrations/' + name + '.sql', import.meta.url), 'utf8'))
 for (const sql of migrations.slice(0, 3)) db.exec(sql)
 db.exec("INSERT INTO exams VALUES ('legacy','旧考试','2027-01-01','09:00','教室')")
-db.exec(migrations[3])
+for (const sql of migrations.slice(3)) db.exec(sql)
+const examText = {
+  seatNumber: '007', academicYear: '2027-2028', term: '1', courseCode: 'EN01',
+  examName: '2027-2028-1集中考试', campus: '南校区', note: '', classInfo: '英语一班',
+  college: '外国语学院', examMode: '闭卷', retakeFlag: '否',
+}
+const extension = { endTime: '11:00', deadlineDate: '2028-02-29', deadlineTime: '11:30', ...examText }
+const nullFields = Object.fromEntries(Object.keys(extension).map(key => [key, null]))
+const examRow = exam => ({ ...nullFields, ...exam })
 const rows = table => db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all().map(row => ({ ...row }))
 assert.deepEqual(rows('exams'), [{ id: 'legacy', name: '旧考试', date: '2027-01-01',
-  startTime: '09:00', location: '教室', type: '期末考试' }])
+  startTime: '09:00', location: '教室', type: '期末考试', ...nullFields }])
 db.exec("DELETE FROM exams WHERE id='legacy'")
 assert.deepEqual(rows('exam_types'), [{ name: '半期考试', builtin: 1 }, { name: '期末考试', builtin: 1 }])
 assert.throws(() => db.exec("INSERT INTO exam_types VALUES ('月考',2)"), /constraint/i)
@@ -83,17 +94,32 @@ for (const [table, data] of Object.entries({
     db.prepare(`INSERT INTO ${table} (${keys}) VALUES (${keys.map(() => '?')})`).run(...values)
     return Object.fromEntries(keys.map((k, i) => [k, values[i]]))
   })
-  assert.deepEqual(rows(table), expected)
+  assert.deepEqual(rows(table), table === 'exams' ? expected.map(examRow) : expected)
 }
 const extra = { id: 'extra', name: '英语', date: '2028-02-29', startTime: '23:59', location: '' }
 assert.ok(validateExamInput(extra))
 db.prepare('INSERT INTO exams(id, name, date, startTime) VALUES (?, ?, ?, ?)')
   .run(extra.id, extra.name, extra.date, extra.startTime)
 const added = createExam(fixtureExams, extra)
-assert.deepEqual(rows('exams'), added)
+assert.deepEqual(rows('exams'), added.map(examRow))
+const full = { ...extra, startTime: '09:00', type: '集中考试', ...extension }
+assert.ok(validateExamInput(full))
+const created = createExam([], full)
+assert.deepEqual(created, [full])
+assert.deepEqual(updateExam(created, full.id, { seatNumber: '008' }), [{ ...full, seatNumber: '008' }])
+assert.deepEqual(updateExam([extra], extra.id, full), [full])
+for (const key of Object.keys(examText)) {
+  assert.equal(validateExamInput({ ...full, [key]: 42 }), false)
+  assert.throws(() => createExam([], { ...full, [key]: null }), /无效/)
+}
+db.prepare(`UPDATE exams SET ${Object.keys(extension).map(key => key + ' = ?')} WHERE id='extra'`)
+  .run(...Object.values(extension))
+assert.deepEqual(rows('exams').at(-1), { ...added.at(-1), ...extension })
+db.exec(`UPDATE exams SET ${Object.keys(extension).map(key => key + ' = NULL')} WHERE id='extra'`)
 assert.throws(() => createExam(added, extra), /重复/)
 for (const [key, value] of Object.entries({
   name: '  ', type: '  ', date: '2027-02-29', startTime: '24:00', location: null,
+  endTime: '25:00', deadlineTime: '9:00', deadlineDate: '2027-02-29',
 })) {
   const changes = { [key]: value }
   assert.equal(validateExamInput({ ...extra, ...changes }), false)
@@ -102,14 +128,14 @@ for (const [key, value] of Object.entries({
 }
 const edited = updateExam(added, extra.id, { date: '2026-12-30', startTime: '08:30' })
 db.exec("UPDATE exams SET date='2026-12-30', startTime='08:30' WHERE id='extra'")
-assert.deepEqual(rows('exams'), edited)
+assert.deepEqual(rows('exams'), edited.map(examRow))
 assert.deepEqual(sortExamsByTime(edited).map(item => item.id),
   db.prepare('SELECT id FROM exams ORDER BY date, startTime').all().map(row => row.id))
 assert.equal(edited.at(-1).id, extra.id)
 assert.deepEqual(added.at(-1), { ...extra, type: '期末考试' })
 db.exec("DELETE FROM exams WHERE id='extra'")
 assert.deepEqual(deleteExam(edited, extra.id), fixtureExams)
-assert.deepEqual(rows('exams'), fixtureExams)
+assert.deepEqual(rows('exams'), fixtureExams.map(examRow))
 assert.equal(edited.length, fixtureExams.length + 1)
 
 assert.deepEqual(db.prepare('SELECT id, firstPeriod FROM effectiveSessions ORDER BY id').all()

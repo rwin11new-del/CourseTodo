@@ -1,0 +1,14 @@
+ALTER TABLE exams ADD COLUMN endTime TEXT CHECK (endTime GLOB '[01][0-9]:[0-5][0-9]' OR endTime GLOB '2[0-3]:[0-5][0-9]');
+ALTER TABLE exams ADD COLUMN deadlineDate TEXT CHECK (deadlineDate IS NULL OR date(deadlineDate, '+0 days') IS deadlineDate);
+ALTER TABLE exams ADD COLUMN deadlineTime TEXT CHECK (deadlineTime GLOB '[01][0-9]:[0-5][0-9]' OR deadlineTime GLOB '2[0-3]:[0-5][0-9]');
+ALTER TABLE exams ADD COLUMN seatNumber TEXT;
+ALTER TABLE exams ADD COLUMN academicYear TEXT;
+ALTER TABLE exams ADD COLUMN term TEXT;
+ALTER TABLE exams ADD COLUMN courseCode TEXT;
+ALTER TABLE exams ADD COLUMN examName TEXT;
+ALTER TABLE exams ADD COLUMN campus TEXT;
+ALTER TABLE exams ADD COLUMN note TEXT;
+ALTER TABLE exams ADD COLUMN classInfo TEXT;
+ALTER TABLE exams ADD COLUMN college TEXT;
+ALTER TABLE exams ADD COLUMN examMode TEXT;
+ALTER TABLE exams ADD COLUMN retakeFlag TEXT;
