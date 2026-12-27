@@ -78,3 +78,11 @@ export interface SessionOverride {
   action: 'moved' | 'cancelled' | 'makeup';
   note: string;
 }
+
+export interface Exam {
+  id: string;
+  name: string;
+  date: string;      // "YYYY-MM-DD"
+  startTime: string; // "HH:mm"
+  location: string;
+}

@@ -1,0 +1,143 @@
+import type { Exam } from './types';
+
+export const EXAMS_STORAGE_KEY = 'course-todo.exams.v1';
+
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function isValidIsoDate(value: string): boolean {
+  const m = ISO_DATE_RE.exec(value.trim());
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
+
+export function isValidExamTime(value: string): boolean {
+  return TIME_RE.test(value.trim());
+}
+
+/** Parses local wall-clock YYYY-MM-DD + HH:mm into a timestamp (ms) without UTC drift. */
+export function parseExamTimestamp(exam: Pick<Exam, 'date' | 'startTime'>): number {
+  const dm = ISO_DATE_RE.exec(exam.date.trim());
+  const tm = TIME_RE.exec(exam.startTime.trim());
+  if (!dm || !tm) return Number.NaN;
+  const y = Number(dm[1]);
+  const mo = Number(dm[2]);
+  const d = Number(dm[3]);
+  const hh = Number(tm[1]);
+  const mm = Number(tm[2]);
+  return new Date(y, mo - 1, d, hh, mm, 0, 0).getTime();
+}
+
+export interface PartitionedExams {
+  upcoming: Exam[];
+  past: Exam[];
+  nextExam: Exam | null;
+}
+
+/**
+ * Splits exams relative to `nowMs`:
+ * - upcoming: chronological ascending (nearest exam first as `nextExam`)
+ * - past: chronological ascending (placed after upcoming, marked as ended)
+ */
+export function partitionAndSortExams(exams: Exam[], nowMs: number): PartitionedExams {
+  const upcoming: Exam[] = [];
+  const past: Exam[] = [];
+
+  for (const exam of exams) {
+    const ts = parseExamTimestamp(exam);
+    if (!Number.isFinite(ts) || ts <= nowMs) {
+      past.push(exam);
+    } else {
+      upcoming.push(exam);
+    }
+  }
+
+  const byTimeAsc = (a: Exam, b: Exam) => {
+    const ta = parseExamTimestamp(a);
+    const tb = parseExamTimestamp(b);
+    if (ta !== tb) return ta - tb;
+    return a.name.localeCompare(b.name, 'zh-CN');
+  };
+
+  upcoming.sort(byTimeAsc);
+  past.sort(byTimeAsc);
+
+  return {
+    upcoming,
+    past,
+    nextExam: upcoming[0] ?? null,
+  };
+}
+
+export function formatExamCountdown(targetMs: number, nowMs: number): string {
+  const diffMs = targetMs - nowMs;
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return '已结束';
+
+  const totalMinutes = Math.max(1, Math.ceil(diffMs / 60000));
+  const totalHours = Math.floor(totalMinutes / 60);
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  const remMinutes = totalMinutes % 60;
+
+  if (days >= 1) {
+    return `还剩 ${days} 天 ${remHours} 小时`;
+  }
+  if (totalHours >= 1) {
+    return `还剩 ${totalHours} 小时 ${remMinutes} 分钟`;
+  }
+  return `还剩 ${totalMinutes} 分钟`;
+}
+
+export function formatExamDateLabel(dateIso: string): string {
+  const m = ISO_DATE_RE.exec(dateIso.trim());
+  if (!m) return dateIso;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const wd = weekdays[new Date(y, mo - 1, d).getDay()] ?? '';
+  return `${y}/${String(mo).padStart(2, '0')}/${String(d).padStart(2, '0')} ${wd}`;
+}
+
+function isValidExamEntry(raw: unknown): raw is Exam {
+  if (!raw || typeof raw !== 'object') return false;
+  const rec = raw as Record<string, unknown>;
+  return (
+    typeof rec.id === 'string' &&
+    rec.id.trim().length > 0 &&
+    typeof rec.name === 'string' &&
+    rec.name.trim().length > 0 &&
+    typeof rec.date === 'string' &&
+    isValidIsoDate(rec.date) &&
+    typeof rec.startTime === 'string' &&
+    isValidExamTime(rec.startTime) &&
+    typeof rec.location === 'string'
+  );
+}
+
+export function loadStoredExams(fallback: Exam[]): Exam[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    const raw = window.localStorage.getItem(EXAMS_STORAGE_KEY);
+    if (raw === null) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return fallback;
+    return parsed.filter(isValidExamEntry);
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveStoredExams(exams: Exam[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(exams));
+  } catch {
+    // Gracefully degrade to in-memory state when storage is blocked or full
+  }
+}
