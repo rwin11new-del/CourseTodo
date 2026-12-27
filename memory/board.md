@@ -7,24 +7,22 @@
 
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
-| 项目总控 | Codex · GPT-6.2-Astra | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase1-ui |
-| 后端工程师 | Codex · GPT-6.3-Astra | phase1-data |
-| 测试工程师 A（双盲） | Claude · Swift-Qwen4 35B A3B 512K | 待建 |
-| 测试工程师 B（双盲） | Copilot（独立测试会话） | phase1-test-b |
-| 独立代码审查员 | Copilot（默认模型，独立盲审会话） | 待建 |
+| 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase1-ui（rwin11new-del/phase1-ui） |
+| 后端工程师 | Codex · GPT-6.3-Astra | phase1-data（rwin11new-del/phase1-data） |
+| 测试工程师 A（双盲） | Claude · Swift-Qwen4 35B A3B 512K | phase1-test-a（rwin11new-del/phase1-test-a） |
+| 测试工程师 B（双盲） | Copilot（独立测试会话） | phase1-test-b（rwin11new-del/phase1-test-b） |
+| 独立代码审查员 | Copilot（默认模型，独立盲审会话） | phase1-review（rwin11new-del/phase1-review） |
 
 ## 现在在做什么
 
-- 7657c29 双盲复验均指出弹窗内展开面板后的双向 Tab 路径存在风险。原前端正在修复并验证真实焦点，同时复核水波合成对比度。
-
-- 测试 A/B 只能读取文件、执行确认无写盘的检查。使用可用的只读权限，禁止创建、修改或删除任何文件，包括测试脚本、报告、快照、缓存、数据库及看板。需要写盘的项目在各自会话说明未测项和原因。两人独立通过会话报告，总控更新看板，修复交实现者。
-
-- 前端：阶段 1 五页骨架、设计系统与动效，工作树 phase1-ui。
-- 后端：阶段 1 SQLite、类型与预览数据已在 phase1-data 自测通过；独立 PDF 归格原型已离线核对三份样例的节次标记数。
-- 前端按五张截图修订进度框、主题弹层、时间图标、主题滑块与按钮悬停；后端已提交原生 SQLite、迁移与 CSP 修复。总控安排累计版双盲只读复验。
+- 总控已由 DeepSeek-V4.1-Flash 接手。产品候选为 7657c29，候选分支最新提交 b4ff7f2 仅更新看板。main 仍为 fa8c18d，所有工作树保留。
+- 原前端会话 ctx_a8eddab406c1 因 Orca 重启被停止，任务 task_7652dc01e048 状态为 blocked；其 phase1-ui 工作树留有未提交修订（focusOrder.ts、GlassSelect/GlassDatePicker 的 Tab 焦点、AppShell 侧栏方向键改用 activeElement、MeniscusCup 水波穿越时加玻璃底），最后一次 npm run build 通过但浏览器复测、提交与看板未完成。
+- 总控已重新派前端在其工作树收尾验证并提交；完成后按流程做测试 A/B 双盲只读复验、独立盲审、合并 main、累计可交互预览（含同页深浅主题截图）。A/B 只读。
 
 ## 刚干完什么
+
+- 2026-12-27 总控交接给 DeepSeek-V4.1-Flash，看板团队表更新。
 
 - 98c3e98 已交付键盘焦点、弹层语义和钴蓝/薄荷主题；前端浏览器实测最低对比度 4.82:1。等待独立复验。
 
