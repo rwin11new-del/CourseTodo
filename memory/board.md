@@ -8,7 +8,7 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成今天页「假期倒计时 / 即将到来的假期」区块：`getUpcomingHolidays`（汇总全部学期寒暑假/覆盖假期 + 未来 365 天法定节假日并合并同名连续日，进行中优先再按开始日期升序）、`UpcomingHolidaysSection`（每 30s 刷新，主卡突出下一个/进行中假期 + 其余紧凑两列卡片，390px 自适应单列，空态友好）、深浅主题高对比翡翠玻璃样式。`npm run build`、`git diff --check`、Playwright 11/11（0 控制台/页面错误，4 张截图复核）通过。未改 `src-tauri` 与 `src/domain`。 |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成寒暑假预计日期与倒计时新规则改造：移除无考试/无下学期的臆测日期（无期末且无预计→`available=false` 不显示寒暑假；无下学期且无预计结束→`endDate=null` 仅显示 `YYYY/MM/DD 起`/「进行中」/「已放假 X 天」）；支持选填预计起止日期（`GlassDatePicker` 增加 `allowClear`），未匹配锚点显示「预计」小标签，仅比较 YYYY-MM-DD 同日自动确认去预计；冲突自动弹出 `HolidayResolutionModal`（以考试结束/以下一学期开学为准 + 签名防重复弹窗 + 稍后决定）；多学期同起点假期去重；开屏期间延后弹窗避免遮挡。`npm run build`、`git diff --check`、Playwright A–E 13/13（0 控制台/页面错误，6 张截图复核）通过。未改 `src-tauri` 与 `src/domain`。 |
 | 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
@@ -28,6 +28,8 @@
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 - **主人界面修订已完成并合并本地 main（`64ab41f`，尚未推送，待主人再次验收）**：透明液态玻璃分段滑块/开关、桌面侧栏与 390px 移动底栏浮动玻璃导航胶囊 + 滑动透镜指示器动画（拉伸/回弹、可打断、减少动态效果降级）、柔和焦点环；首页 mockCourses 标签按主人撤销保持原样。预览 `http://127.0.0.1:4310/` 与截图 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\` 已更新，快速冒烟通过（真实 PDF 导入 20 门、深浅/移动/滑块/开关正常，0 控制台错误）；验收通过后再最终打包与推送。
 ## 刚干完什么
+
+- 2026-12-27 前端（phase34-ui，寒暑假预计日期与倒计时新规则）：① `src/data/calendarExtras.ts` 扩展 `HolidayOverride`（`name?`/`startDate?`/`endDate?`/`startTime?`/`resolution?`/`resolutionSignature?`，放宽 load/save 兼容旧数据），移除「无考试回退学期末」与「无下一学期 +60 天」臆测逻辑；无 `examAnchor` 且无预计输入 → `available=false`；无 `nextSemesterStart` 且无预计结束 → `endDate=null`（不显示结束日与还剩天数）；仅按 YYYY-MM-DD 比较锚点：同日自动去「预计」，冲突置 `needsResolution=true` 并生成签名；`getSemesterStatusBadge`/`getVacationDayProgress`/`getUpcomingHolidays` 全量适配可空字段、预计标记与多学期同起点去重；② `GlassDatePicker.tsx` 新增 `allowClear` 与 `placeholder`；`SettingsPage.tsx` 寒暑假设置改为选填预计起止日期、清晰展示开始/结束基准与确认/预计状态；③ 新增 `HolidayResolutionModal.tsx`（`InPlaceModal` 液态玻璃风格：以考试结束时间为准 / 以下一学期开学时间为准 / 稍后决定），`App.tsx` 保存后与开屏结束后自动弹出冲突选择并持久化签名避免重复弹窗；④ `TodayPage.tsx` 与 `UpcomingHolidaysSection.tsx` 隐藏不可用寒暑假、无结束日显示 `起`/无还剩天数、预计项显示「预计」小标签。已通过 `npm run build`、`git diff --check`、Playwright A–E 13/13（0 控制台/页面错误，6 张截图复核）；未改 `src-tauri` 与 `src/domain`。
 
 - 2026-12-27 前端（phase34-ui，今天页假期倒计时与即将到来的假期列表）：① `src/data/calendarExtras.ts` 新增 `getUpcomingHolidays`（覆盖全部 `allSemesters` 寒暑假/用户覆盖 + 未来 365 天法定节假日扫描并合并连续同名日期；仅保留 `endDate >= todayIso`，进行中优先、再按开始日期升序与名称稳定排序；未开始 `还剩 X 天 Y 小时`/`X 小时 Y 分钟`/`X 分钟`，进行中 `进行中 · 还剩 X 天`/`最后一天`，日期 `YYYY/MM/DD` 或区间）；② 新增 `src/components/today/UpcomingHolidaysSection.tsx`（30 秒自动刷新并清理定时器，最近一项突出翡翠玻璃主卡，其余紧凑卡片网格，空态「近期没有即将到来的假期」）；③ 接入 `TodayPage.tsx`（位于纪念日卡片后）并在 `base.css` 增加 `≤860px` 单列响应式规则。已通过 `npm run build`、`git diff --check`、Playwright 11/11（含浅色元旦倒计时、深色进行中优先+双学期假期+清空覆盖回退、不足 24h 小时分钟、390px 无横向溢出，0 控制台/页面错误，4 张截图复核）；未改 `src-tauri` 与 `src/domain`。
 

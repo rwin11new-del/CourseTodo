@@ -80,6 +80,11 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
               <span className="tag-pill cal-tag-holiday" style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}>
                 {nextHoliday.inProgress ? '进行中' : '下一个假期'}
               </span>
+              {nextHoliday.estimated ? (
+                <span className="tag-pill cal-tag-amber" style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}>
+                  预计
+                </span>
+              ) : null}
               <span
                 className="tag-pill"
                 style={{
@@ -139,12 +144,17 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-primary)' }}>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-primary)', display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                       {item.name}
+                      {item.estimated ? (
+                        <span className="tag-pill cal-tag-amber" style={{ height: 18, padding: '0 6px', fontSize: 10.5 }}>
+                          预计
+                        </span>
+                      ) : null}
                     </span>
                     <span
                       className="tag-pill cal-tag-holiday"
-                      style={{ height: 20, padding: '0 7px', fontSize: 11 }}
+                      style={{ height: 20, padding: '0 7px', fontSize: 11, flexShrink: 0 }}
                     >
                       {item.inProgress ? '进行中' : item.source === 'vacation' ? '寒暑假' : '节假日'}
                     </span>

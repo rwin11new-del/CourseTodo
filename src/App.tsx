@@ -57,9 +57,12 @@ import {
   type AnniversaryItem,
   type CalendarExtrasState,
   type HolidayOverride,
+  type HolidayResolution,
   loadStoredCalendarExtras,
+  resolveVacationForSemester,
   saveStoredCalendarExtras,
 } from './data/calendarExtras';
+import { HolidayResolutionModal } from './components/modals/HolidayResolutionModal';
 import type { ParseTimetableResult } from './data/pdfImport';
 import {
   applyImportedTimetable,
@@ -179,6 +182,8 @@ export const App: React.FC = () => {
   const [adjustDaysOpen, setAdjustDaysOpen] = useState(false);
   const [adjustDaysAnchorRect, setAdjustDaysAnchorRect] = useState<DOMRect | null>(null);
   const [adjustDaysSourceEl, setAdjustDaysSourceEl] = useState<HTMLElement | null>(null);
+  const [holidayResModalSemId, setHolidayResModalSemId] = useState<string | null>(null);
+  const dismissedHolidaySigsRef = useRef<Set<string>>(new Set());
   const firedDateRef = useRef<string>(initialRemindersLoad.firedDate);
   const firedKeysRef = useRef<Set<string>>(new Set(initialRemindersLoad.firedKeys));
 
@@ -476,22 +481,84 @@ export const App: React.FC = () => {
   );
 
   const handleSaveHolidayOverride = (semesterId: string, override: HolidayOverride) => {
+    const sem = semesters.find((s) => s.id === semesterId);
+    const nextOverride: HolidayOverride = { ...override };
     const next: CalendarExtrasState = {
       ...calendarExtras,
       holidayOverrides: {
         ...calendarExtras.holidayOverrides,
-        [semesterId]: override,
+        [semesterId]: nextOverride,
       },
     };
     persistCalendarExtras(next);
-    showToast(`已保存「${override.name}」设置`);
+
+    if (sem) {
+      const resolved = resolveVacationForSemester(sem, semesters, exams, nextOverride);
+      if (resolved.needsResolution) {
+        dismissedHolidaySigsRef.current.delete(`${semesterId}|${resolved.resolutionSignature}`);
+        setHolidayResModalSemId(semesterId);
+        return;
+      }
+      if (!resolved.estimated && resolved.available) {
+        showToast(`已保存并确认「${resolved.name}」日期`);
+        return;
+      }
+      showToast(`已保存「${resolved.name}」设置`);
+    } else {
+      showToast('已保存假期设置');
+    }
   };
+
+  const handleResolveHolidayConflict = (semesterId: string, choice: HolidayResolution) => {
+    const sem = semesters.find((s) => s.id === semesterId);
+    const current = calendarExtras.holidayOverrides[semesterId];
+    if (!sem || !current) {
+      setHolidayResModalSemId(null);
+      return;
+    }
+    const resolved = resolveVacationForSemester(sem, semesters, exams, current);
+    const updated: HolidayOverride = {
+      ...current,
+      resolution: choice,
+      resolutionSignature: resolved.resolutionSignature,
+    };
+    const next: CalendarExtrasState = {
+      ...calendarExtras,
+      holidayOverrides: {
+        ...calendarExtras.holidayOverrides,
+        [semesterId]: updated,
+      },
+    };
+    persistCalendarExtras(next);
+    setHolidayResModalSemId(null);
+    showToast(
+      choice === 'exam-end'
+        ? '已按期末考试结束时间确认假期'
+        : '已按下一学期开学时间确认假期'
+    );
+  };
+
+  // Auto-open resolution dialog after splash finishes if persisted override conflicts with anchors
+  useEffect(() => {
+    if (showSplash || holidayResModalSemId !== null) return;
+    for (const sem of semesters) {
+      const ov = calendarExtras.holidayOverrides[sem.id];
+      if (!ov || (!ov.startDate && !ov.endDate)) continue;
+      const resolved = resolveVacationForSemester(sem, semesters, exams, ov);
+      const sigKey = `${sem.id}|${resolved.resolutionSignature}`;
+      if (resolved.needsResolution && !dismissedHolidaySigsRef.current.has(sigKey)) {
+        setHolidayResModalSemId(sem.id);
+        break;
+      }
+    }
+  }, [showSplash, semesters, exams, calendarExtras.holidayOverrides, holidayResModalSemId]);
 
   const handleClearHolidayOverride = (semesterId: string) => {
     const rest = { ...calendarExtras.holidayOverrides };
     delete rest[semesterId];
+    if (holidayResModalSemId === semesterId) setHolidayResModalSemId(null);
     persistCalendarExtras({ ...calendarExtras, holidayOverrides: rest });
-    showToast('已恢复默认假期推算');
+    showToast('已恢复默认假期设置');
   };
 
   const handleAddAnniversary = (item: AnniversaryItem) => {
@@ -1272,6 +1339,38 @@ export const App: React.FC = () => {
         onUpdateAdjustDay={handleUpdateAdjustDay}
         onDeleteAdjustDay={handleDeleteAdjustDay}
       />
+
+      {(() => {
+        const resSem = holidayResModalSemId
+          ? semesters.find((s) => s.id === holidayResModalSemId) ?? null
+          : null;
+        const resResolved = resSem
+          ? resolveVacationForSemester(
+              resSem,
+              semesters,
+              exams,
+              calendarExtras.holidayOverrides[resSem.id]
+            )
+          : null;
+        return (
+          <HolidayResolutionModal
+            open={Boolean(resSem && resResolved?.needsResolution)}
+            semesterLabel={resSem?.label ?? ''}
+            resolved={resResolved}
+            onResolve={(choice) => {
+              if (resSem) handleResolveHolidayConflict(resSem.id, choice);
+            }}
+            onClose={() => {
+              if (resSem && resResolved) {
+                dismissedHolidaySigsRef.current.add(
+                  `${resSem.id}|${resResolved.resolutionSignature}`
+                );
+              }
+              setHolidayResModalSemId(null);
+            }}
+          />
+        );
+      })()}
 
       <ToastSnackbar toast={toast} onDismiss={() => setToast(null)} />
     </MotionConfig>
