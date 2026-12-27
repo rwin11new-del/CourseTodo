@@ -16,13 +16,12 @@
 
 ## 现在在做什么
 
-- 候选分支 phase1-candidate 已合入前端 1b3991e 与后端 f2afa63：深色分段控件选中态改为深钴蓝玻璃 thumb（实测 6.69–6.71:1；浅色 7.44:1；侧栏浅 5.80:1 / 深 4.91:1，带 2px 钴蓝焦点环）、MeniscusCup 真实 0%–100% 端点（0% 无残留、100% 全满，几何中心双层遮罩与对比度保持）、非模态 GlassSelect/GlassDatePicker 文档边界 Tab 放行（模态框仍循环约束）；原生窗口 minWidth/minHeight 由 920×620 调至 390×450；含前端 632b15e（樱花自然下落停帧、关闭零重影、导航钴蓝选中）、弹窗双向 Tab/焦点恢复、侧栏连按方向键及 12 组多比例/缩放适配。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
-- 产品候选为 71509b7（phase1-candidate），总控自测 `npm run build`、`node tests/domain.mjs` 与全套源码 app-craft 审计 100/100 通过。已交测试 A、Copilot 测试 B 对 93a61c2..71509b7 增量做最终只读复验，并交独立审查员增量盲审；通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
+- 候选分支 phase1-candidate 已合入前端 1b3991e（深色分段控件深钴蓝玻璃 thumb 6.69–6.71:1、MeniscusCup 真实 0%–100% 端点、非模态 GlassSelect/GlassDatePicker 文档边界 Tab 放行）、前端 632b15e（樱花自然下落停帧、关闭零重影、导航钴蓝选中）、后端 f2afa63（原生窗口 minWidth/minHeight 390×450）及后端考试数据层 19bd5ea（exams 迁移表/索引、Migration v2 注册、Exam 类型、mockExams、exams.ts 校验/排序/增删改辅助、领域测试）。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
+- 71509b7 的最终增量复验均通过：测试 A（0 阻断，2 非阻断）、Copilot 测试 B（0 阻断，1 项 P2：深色焦点环对比度 <3:1）、独立审查员增量盲审通过（保留意见仍为阶段二范围前端 SQL 接线/capability，原生 Tauri 因本机缺 Rust 未测）。
+- 主人新增【考试信息】功能已由后端交付数据层，前端考试界面（今天页考试卡片、最近考试更大更醒目、剩余天/小时 30 秒更新、过去标已结束、新增/编辑/两步删除确认、localStorage 持久化、4 条 fallback、响应式与对比度实测）已提交 ed5c6f3，正合并入候选。合并后总控自测并请 A/B 与审查员做最终复验/盲审，通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话（ctx_5385953776c9 / task_dfc97841272c）的 2327faf 及 93a61c2 任何报告与结论全部作废、不计入验收，不得引用；Opus 会话已停止并禁用。**
-- 独立盲审已完成 2327faf、增量 93a61c2 两轮（增量通过）；唯一保留意见为阶段二范围的前端 SQL 接线/capability。4 项 app-craft audit FAIL 经复核为脚本单文件目标误报（总控将候选全套源码组装后本地审计 100/100、0 FAIL/0 WARN），浏览器 9 组视口矩阵五页与弹窗通过；原生 Tauri 构建因本机缺 Rust 未测。
-- 主人新增【考试信息】功能并纳入阶段一交付与累计预览（计划已更新）：前端与后端并行开发——后端补 exams 数据表/迁移、TS 类型、mockExams、CRUD/持久化接口与领域测试；前端在今天页加考试卡片（按时间排序、最近考试更大更醒目、剩余天/小时实时更新、过去标已结束、可增删改），沿用液态玻璃/比例自适应/深浅对比度。完成后更新候选并重新做 A/B 双盲只读复验、独立盲审、合并 main 与阶段一累计预览。
 - 主人新增【打包与安装】要求，已写入 memory/plan.md 第五节（阶段 6，主人审核通过后执行）：Inno Setup（ISCC）Windows 安装包、向导可选安装路径（默认 Program Files）、自动检测并安装 WebView2 Runtime 与 VC++ 2015–2022 x64 运行库（已存在跳过；在线精简版默认、离线完整版可选）。本机当前缺 rustc/cargo 与 Inno Setup，需待主人确认后安装工具再实际打包；暂不推送 GitHub。
-- 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、提醒全局设置（提前量/托盘/自启）持久化、前端 SQLite 持久化与 capability。
+- 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、提醒全局设置（提前量/托盘/自启）持久化、前端 SQLite 持久化与 capability、深色焦点环对比度提升至 ≥3:1（P2）。
 ## 刚干完什么
 
 - 前端 38c087b/3d03bd8：弹窗内弹层双向 Tab 焦点顺序与外点关闭焦点恢复（focusOrder.ts、GlassSelect、GlassDatePicker、InPlaceModal）、MeniscusCup 几何中心双层波浪遮罩（去方框/去上浮下沉，全填充段最低对比度 ≥5.12:1，水面下 6.14–9.62:1，动画零漂移）、侧栏同帧连按键盘导航及 12 组多比例/缩放（16:9/16:10/21:9/4:3/390px/720px/80%/125%/150%）比例自适应与 DPR/字体重测；已通过 npm run build、app-craft-pro audit（91/100，FAIL 0）与 Playwright 实测（0 控制台错误），已合并入 phase1-candidate。

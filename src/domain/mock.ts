@@ -1,4 +1,11 @@
-import type { Adjustment, Course, CourseComponent, Period, Reminder, Semester, Session, Todo, TodoGroup } from './types'
+import type { Adjustment, Course, CourseComponent, Exam, Period, Reminder, Semester, Session, Todo, TodoGroup } from './types'
+
+export const mockExams: Exam[] = [
+  { id: 'exam-en', name: '大学英语', date: '2026-12-20', startTime: '09:00', location: '北教楼 201' },
+  { id: 'exam-math', name: '高等数学', date: '2026-12-30', startTime: '09:00', location: '南教楼 302' },
+  { id: 'exam-physics', name: '大学物理', date: '2027-01-05', startTime: '14:00', location: '理学楼 105' },
+  { id: 'exam-cs', name: '计算机基础', date: '2027-01-12', startTime: '08:30', location: '实验楼第三机房' },
+]
 
 export const mockSemesters: Semester[] = [
   { id: 'spring', name: '2027 春季', firstMonday: '2027-03-01', weeks: 18 },

@@ -1,6 +1,13 @@
 /** Local civil dates (YYYY-MM-DD) and wall times (HH:mm). */
 export type LocalDate = string
 export type LocalTime = string
+export interface Exam {
+  id: string
+  name: string
+  date: LocalDate
+  startTime: LocalTime
+  location: string
+}
 export type PeriodNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
 export interface Period {
   number: PeriodNumber
