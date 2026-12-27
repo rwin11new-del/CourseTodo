@@ -83,7 +83,7 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
   return (
     <>
     <section className="prism-glass-panel" aria-label="即将到来的假期">
-      <div className="section-head">
+      <div className="section-head home-centered-head">
         <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
           <CalendarDays size={15} aria-hidden="true" />
           假期倒计时
@@ -170,9 +170,9 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(min(210px, 100%), 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))',
                 gap: 8,
-                alignContent: 'start',
+                gridAutoRows: '1fr',
               }}
             >
               {restHolidays.map((item) => (
@@ -184,7 +184,7 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
                   aria-label={`查看 ${item.name} 假期详情，${item.countdownLabel}`}
                   onClick={(e) => handleOpenDetail(item, e.currentTarget)}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 8, width: '100%' }}>
                     <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-primary)', display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                       {item.name}
                       {item.estimated ? (

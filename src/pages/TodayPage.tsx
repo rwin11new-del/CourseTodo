@@ -204,8 +204,6 @@ export const TodayPage: React.FC<TodayPageProps> = ({
       : [];
 
 
-  const waiting = upcomingTodayCourses.filter(course => toMinutes(formatPeriodRange(course.startPeriod, course.endPeriod, periods).start) > nowMin);
-  const ongoing = upcomingTodayCourses.filter(course => !waiting.includes(course));
   const completed = todayCourses.filter(course => !upcomingTodayCourses.includes(course));
   const renderCourse = (course: typeof todayCourses[number], ended = false) => {
     const rng = formatPeriodRange(course.startPeriod, course.endPeriod, periods);
@@ -544,14 +542,22 @@ export const TodayPage: React.FC<TodayPageProps> = ({
       <div className="today-grid">
         {/* Today's schedule */}
         <section className="prism-glass-panel">
-          <div className="section-head"><span className="section-title">今日课程</span></div>
+          <div className="section-head home-day-head"><span className="section-title">今日课程</span></div>
           <div className="home-day-columns">
-            <div><h3>待上课程</h3>
-              {waiting.map(course => renderCourse(course))}
-              {!waiting.length && <p>{!todayCourses.length ? '今日无课' : ongoing.length ? '暂无待上课程' : '今日课程已结束'}</p>}
-              {ongoing.length > 0 && <><h3>进行中</h3>{ongoing.map(course => renderCourse(course))}</>}
+            <div>
+              {upcomingTodayCourses.length ? (
+                <>
+                  <h3>待上课程</h3>
+                  {upcomingTodayCourses.map(course => renderCourse(course))}
+                </>
+              ) : (
+                <p>{todayCourses.length ? '今日课程已结束' : '今日无课'}</p>
+              )}
             </div>
-            <div>{todayCourses.length > 0 && <h3>已上完的课程</h3>}{completed.map(course => renderCourse(course, true))}</div>
+            <div>
+              {todayCourses.length > 0 && <h3>已结束</h3>}
+              {completed.map(course => renderCourse(course, true))}
+            </div>
           </div>
           {relevantOverrides.length > 0 ? (
             <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--divider)', display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -622,7 +628,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         {/* Right: Today Todos */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <section className="prism-glass-panel">
-            <div className="section-head">
+            <div className="section-head home-centered-head">
               <div>
                 <span className="section-title">今日待办</span>
                 <div className="section-meta tabular-nums" style={{ marginTop: 2 }}>
@@ -659,7 +665,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
 
                     <button
                       type="button"
-                      className="task-row-trigger"
+                      className="task-row-trigger home-todo-trigger"
                       aria-label={`查看待办详情：${todo.title}`}
                       onClick={(e) => handleOpenTodoDetail(todo, e.currentTarget)}
                     >
@@ -685,7 +691,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               </div>
             )}
 
-            <div style={{ padding: '8px 6px 2px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ padding: '8px 6px 2px', display: 'flex', justifyContent: 'center' }}>
               <button
                 type="button"
                 style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-ink)' }}

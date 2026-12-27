@@ -119,7 +119,7 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
 
       {exams.length === 0 ? (
         <div className="prism-glass-panel-inner exams-empty">
-          <p>暂无考试安排，点击右上角「添加考试」开始倒计时。</p>
+          <p>暂无考试安排，点击「添加考试」开始倒计时。</p>
         </div>
       ) : allEnded ? (
         <div className="prism-glass-panel-inner exams-empty" data-testid="exams-all-ended">

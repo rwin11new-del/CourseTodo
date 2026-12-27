@@ -3500,14 +3500,68 @@ button:focus-visible,
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(12px, 1.8vw, 22px);
-  align-items: start;
+  align-items: stretch;
+  text-align: center;
 }
-.home-exam-pair > *, .home-day-columns > * { min-width: 0; }
-.home-exam-pair .exams-layout, .today-grid:has(.home-day-columns) { grid-template-columns: minmax(0, 1fr); }
-.home-exam-pair .exams-head { flex-wrap: wrap; }
-.home-day-columns h3 { margin: 0 0 8px; font-size: 14px; }
-.home-day-columns p, .home-tomorrow p { color: var(--ink-secondary); }
-.home-day-columns .today-course-row, .home-tomorrow .today-course-row { width: 100%; margin-bottom: 6px; }
-.today-course-row.course-ended { color: var(--ink-secondary); background: var(--slate-tag-soft); }
-@media (max-width: 850px) { .home-exam-pair { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) { .home-day-columns { grid-template-columns: minmax(0, 1fr); } }
+.home-exam-pair > *, .home-day-columns > * {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+}
+.home-exam-pair .exams-layout, .today-grid:has(.home-day-columns) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-day-head, .home-exam-pair :is(.section-head, .exams-head-left, .exam-hero-top,
+  .exam-hero-meta, .exam-row-title-line, .exam-row-meta) {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.home-exam-pair .exams-head, .home-exam-pair .exams-head-left {
+  flex-direction: column;
+  gap: 6px;
+}
+.home-exam-pair .exam-clickable { text-align: center; }
+.home-day-columns h3 { margin: 0; font-size: 14px; }
+.home-day-columns > div > p, .home-tomorrow > p, .home-exam-pair .exams-empty {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 90px;
+  margin: 0;
+  color: var(--ink-secondary);
+}
+:is(.home-day-columns, .home-tomorrow) .today-course-row {
+  grid-template-columns: 1fr minmax(0, 3fr) 1fr;
+  text-align: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.today-course-row > div > div { justify-content: center; }
+.today-course-row > .tag-pill { justify-self: center; }
+.today-course-row.course-ended {
+  color: var(--ink-secondary);
+  background: var(--slate-tag-soft);
+  border-color: var(--divider);
+  filter: grayscale(1);
+}
+.home-centered-head {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+}
+.home-todo-trigger.task-row-trigger,
+.upcoming-holidays-layout .holiday-card-btn {
+  text-align: center;
+  align-items: center;
+}
+.home-todo-trigger > div, .holiday-card-btn > div,
+.home-exam-pair .exam-hero-top > div { justify-content: center; }
+@media (max-width: 850px) {
+  .home-exam-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .home-day-columns { grid-template-columns: minmax(0, 1fr); }
+  .home-day-columns > div:empty { display: none; }
+}

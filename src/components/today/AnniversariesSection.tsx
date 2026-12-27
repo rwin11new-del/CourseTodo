@@ -20,7 +20,7 @@ export const AnniversariesSection: React.FC<AnniversariesSectionProps> = ({
 
   return (
     <section className="prism-glass-panel" aria-label="纪念日">
-      <div className="section-head">
+      <div className="section-head home-centered-head">
         <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
           <Sparkles size={15} aria-hidden="true" />
           纪念日
@@ -42,7 +42,7 @@ export const AnniversariesSection: React.FC<AnniversariesSectionProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
             gap: 10,
             padding: '2px 4px 4px',
           }}
@@ -56,13 +56,15 @@ export const AnniversariesSection: React.FC<AnniversariesSectionProps> = ({
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
+                  alignItems: 'center',
+                  textAlign: 'center',
                   gap: 6,
                   padding: '12px 14px',
                   background: 'var(--glass-subtle-bg)',
                   border: '1px solid var(--divider)',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-primary)' }}>
                     {item.name}
                   </span>
@@ -84,7 +86,7 @@ export const AnniversariesSection: React.FC<AnniversariesSectionProps> = ({
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
+                    justifyContent: 'center', flexWrap: 'wrap',
                     gap: 8,
                     marginTop: 2,
                     fontSize: 12.5,
