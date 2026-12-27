@@ -186,4 +186,22 @@ flowchart LR
 
 - 同一门课连续节次在日历上合并成一个时间块（如 1-2 节 = 08:00-09:35）。
 
+## R13 大轮：Excel 导入考试 / 考试与日历主页交互 / 双版本交付（主人 2026-12-27 晚）
+
+### 一、需求
+- **Excel 导入考试**：模板 `C:\Users\Qwaoyin\Desktop\2026-2027_1.xlsx`（sheet1，17 列中文表头；考试时间如 `第19周,周5,(2027-01-08),13:00-15:00`）。用 SheetJS `xlsx@0.18.5` 解析为首条考试记录（学年、学期、课程代码、课程名称、考试名称/类型、日期、起止时间、地点/校区、座位号、截止时间默认=结束时间、备注、教学班/学院/考试方式/重修标记等）；保留手动新增。去重严格按「学年 + 学期 + 课程代码」三项（跨批与同文件内重复均跳过）；导入提示新增/跳过/无效数量（模板 7 行 → 4/3/0，重复上传 → 0/7/0）。考试新增「截止时间（默认取结束时间，可编辑）」「座位号」等字段。
+- **考试与日历/主页交互**：导航新增「考试」栏（查看/修改/删除/Excel 导入/手动添加）；考试结束（按截止/结束时间）自动变灰并置底，主页全部考试已结束时清空主页已结束展示（考试栏/日历保留历史）；考试与待办都按日期/时段直接排入日历对应时间网格（与课程分栏避让不重叠，不再统一堆在顶部；顶部仅保留全天待办带），日视图统一时间线按时间排序、月视图按时间展示；主页考试/待办点击只读详情，不提供编辑/删除，通过「前往日历修改」跳转日历对应日期并高亮条目，日历中修改/删除并全端同步；主页移除呼吸/专注/24h 节律内容，基础版固定精简模块布局；保留全部既有功能。
+- **双版本交付**：
+  - 基础版：包含上述全部核心功能，不包含高级版自定义项目；验收通过后重新构建 Tauri release + Inno Setup 安装包并推送 GitHub main 与 Release（替换/更新资产，版本号升级至 0.2.0，安装包命名如 `CourseTodo-Setup-0.2.0-basic.exe`）。
+  - 高级版：基础版之上包含自定义窗口（主页模块排序/显隐/新增插件板块位置）、公开 JSON 插件模板系统（`templates/` 规范与示例、上传/启用停用/删除、安全声明式纯文本渲染、不执行脚本/HTML）、自定义导航（类 wiki.js，可绑定插件页面或自定义内容，持久化、内置/移动导航可用）。高级版**不上传 GitHub、不推送任何远端**；本地独立文件夹 `E:\project for Orca git\CourseTodo-advanced\` 存放高级版完整代码与后续两个安装包（`CourseTodo-Setup-0.2.0-basic.exe` / `CourseTodo-Setup-0.2.0-advanced.exe`）。
+- **GitHub 公开仓库安全策略**（主人已把 `https://github.com/rwin11new-del/CourseTodo` 改为 public）：main 仅保留基础版代码与公开 `templates/` 规范/示例，不包含任何高级版自定义功能代码与敏感信息（`fixtures-private/`、安装包产物等继续 gitignore）；高级版代码仅存本地 `CourseTodo-advanced`。验收预览 `http://127.0.0.1:4310/` 由高级版文件夹的 preview 模式构建（含运行时「版本预览：基础版/高级版」切换，可同时体验两版）；验收后打包时基础版由 main 用 `build:basic` 构建，高级版由文件夹用 `build:advanced` 构建，仅基础版推送 GitHub。
+- **模型与分工**：总控 DeepSeek · DeepSeek-V4.1-Flash（只改 memory/、合并、验证与交付）；后端 Codex · GPT-6.3-Astra（`--agent codex --model gpt-6.3-astra`）；前端 Antigravity · Gemini Helium（`--agent antigravity --model gemini-helium`）；测试/审查 Copilot（不使用 Opus）。
+
+### 二、实现架构与交付状态
+- 数据层 `c0aa932`：扩展 `src/domain/types.ts` Exam 字段、`src/domain/exams.ts` 校验、SQLite 迁移 `006_exam_extended_fields.sql` 与 Rust 注册，domain/迁移测试与 `cargo check --locked` 通过。
+- 前端核心 `710728c`：新增 `excelExams.ts`、`ExamXlsxImportButton`、`ExamsPage`、`ExamDetailModal`、`calendarLayout.ts`；扩展 `exams.ts` 截止时间/结束判断、主页只读与跳转高亮、日历周视图时间网格分栏避让（课程/定时待办/考试）与全天带/月日视图统一、移除专注/RhythmDial/呼吸；合并 main `caecad9`。
+- 高级版 `665a2bf`（独立本地分支，不合并 main）：`.env.basic/.advanced/.preview`、`build/build:basic/build:advanced`、`edition.ts` 版本开关、`homeLayout.ts`、`plugins.ts`、`customNav.ts`、`CustomizeModal.tsx`（主页布局/插件模板/自定义导航三标签）、`PluginBlockCard/PluginPageView/CustomNavPage`、AppShell 自定义导航适配、TodayPage 模块化；工作树代码已复制到 `E:\project for Orca git\CourseTodo-advanced\`（本地无 .git/无远端），`README-ADVANCED.md` 说明构建/打包命名；当前 `dist` 为 preview 构建并作为 4310 预览服务（PID 重启为高级版文件夹 node vite preview）。
+- 公开模板 `c95d26a`：main 仓库新增 `templates/README.md`、`templates/example-study-block.json`（仅公开规范与示例 JSON，不含高级版运行时实现）。
+- **当前状态**：代码与累计预览完成，待主人验收；**未最终打包、未推送 GitHub**。验收通过后执行：版本号升级 0.2.0 → main 执行 `build:basic` 构建基础版 Tauri/Inno（`CourseTodo-Setup-0.2.0-basic.exe`）并推送 GitHub main + Release；`CourseTodo-advanced` 执行 `build:advanced` 构建高级版 Tauri/Inno（`CourseTodo-Setup-0.2.0-advanced.exe`）；两个安装包均放入 `CourseTodo-advanced`，仅基础版上传。
+
 
