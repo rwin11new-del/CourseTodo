@@ -315,8 +315,8 @@ button:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 0 26px;
+  gap: clamp(8px, 1.4vw, 16px);
+  padding: 0 clamp(12px, 2vw, 26px);
   background: var(--glass-topbar-bg);
   backdrop-filter: blur(22px) saturate(155%);
   -webkit-backdrop-filter: blur(22px) saturate(155%);
@@ -328,12 +328,12 @@ button:focus-visible,
 .toolbar-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: clamp(8px, 1.2vw, 14px);
   min-width: 0;
 }
 
 .page-title {
-  font-size: 24px;
+  font-size: clamp(19px, 1.8vw, 24px);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
@@ -344,7 +344,7 @@ button:focus-visible,
 .toolbar-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: clamp(6px, 0.9vw, 10px);
   flex-shrink: 0;
 }
 
@@ -353,11 +353,11 @@ button:focus-visible,
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 22px 26px 36px;
+  padding: clamp(14px, 2vw, 24px) clamp(12px, 2.2vw, 28px) clamp(24px, 3vh, 38px);
 }
 
 .content-inner {
-  max-width: 1180px;
+  max-width: min(1440px, 100%);
   margin: 0 auto;
   width: 100%;
 }
@@ -754,7 +754,9 @@ button:focus-visible,
 }
 
 .glass-datepicker-pop {
-  width: 286px;
+  width: min(286px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   padding: 12px;
 }
 .glass-dp-header {
@@ -1048,7 +1050,7 @@ button:focus-visible,
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: clamp(10px, 2vw, 24px);
   background: var(--surface-overlay);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -1057,11 +1059,11 @@ button:focus-visible,
 .modal-sheet {
   position: relative;
   width: 100%;
-  max-width: 500px;
-  max-height: calc(100dvh - 56px);
+  max-width: min(500px, 100%);
+  max-height: calc(100dvh - clamp(20px, 4vh, 56px));
   overflow-y: auto;
   border-radius: var(--r-outer);
-  padding: 22px;
+  padding: clamp(16px, 2.2vw, 22px);
   background: var(--surface-sheet);
   backdrop-filter: blur(32px) saturate(180%);
   -webkit-backdrop-filter: blur(32px) saturate(180%);
@@ -1175,15 +1177,15 @@ button:focus-visible,
 /* === Page Grids === */
 .today-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.95fr);
+  gap: clamp(12px, 1.5vw, 18px);
   align-items: start;
 }
 
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 18px;
+  gap: clamp(12px, 1.5vw, 18px);
 }
 
 .stats-span-12 {
@@ -1260,9 +1262,9 @@ button:focus-visible,
 
 .stats-course-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px 88px;
+  grid-template-columns: minmax(0, 1fr) clamp(72px, 10vw, 140px) minmax(72px, auto);
   align-items: center;
-  gap: 14px;
+  gap: clamp(8px, 1.2vw, 14px);
   padding: 11px 12px;
   background: var(--glass-subtle-bg);
   border: 1px solid var(--divider);
@@ -1271,13 +1273,13 @@ button:focus-visible,
 .calendar-month-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: clamp(3px, 0.5vw, 6px);
 }
 
 .calendar-month-cell {
   min-width: 0;
-  min-height: 86px;
-  padding: 8px;
+  min-height: clamp(58px, 9.5vh, 112px);
+  padding: clamp(4px, 0.7vw, 8px);
   border-radius: var(--r-panel-inner);
   display: flex;
   flex-direction: column;

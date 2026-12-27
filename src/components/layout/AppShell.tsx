@@ -70,11 +70,16 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   const handleSidebarKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    const focusedIdx = sidebarTabRefs.current.indexOf(
+      document.activeElement as HTMLButtonElement
+    );
+    const baseIdx = focusedIdx !== -1 ? focusedIdx : activeNavIdx;
+
     let nextIdx: number | null = null;
     if (e.key === 'ArrowDown') {
-      nextIdx = (activeNavIdx + 1) % NAV_ITEMS.length;
+      nextIdx = (baseIdx + 1) % NAV_ITEMS.length;
     } else if (e.key === 'ArrowUp') {
-      nextIdx = (activeNavIdx - 1 + NAV_ITEMS.length) % NAV_ITEMS.length;
+      nextIdx = (baseIdx - 1 + NAV_ITEMS.length) % NAV_ITEMS.length;
     } else if (e.key === 'Home') {
       nextIdx = 0;
     } else if (e.key === 'End') {

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight } from '../icons';
+import { focusRelativeToTrigger } from './focusOrder';
 import { WEEKDAY_SHORT, addDays, getMondayOfWeek, parseIsoDate, toIsoDate } from '../../data/schedule';
 
 interface GlassDatePickerProps {
@@ -53,13 +54,14 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
     const el = triggerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const popW = 286;
-    const popH = 336;
+    const popW = Math.min(286, Math.max(220, window.innerWidth - 24));
+    const popH = Math.min(336, Math.max(200, window.innerHeight - 24));
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const flipUp = spaceBelow < popH && rect.top > popH;
     const maxLeft = Math.max(12, window.innerWidth - popW - 12);
     const left = Math.max(12, Math.min(rect.left, maxLeft));
-    const top = flipUp ? Math.max(12, rect.top - popH - 6) : Math.min(window.innerHeight - popH - 12, rect.bottom + 6);
+    const rawTop = flipUp ? rect.top - popH - 6 : rect.bottom + 6;
+    const top = Math.max(12, Math.min(rawTop, window.innerHeight - popH - 12));
     setCoords({ top, left, flipUp });
   };
 
@@ -77,7 +79,23 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (triggerRef.current?.contains(target) || dialogRef.current?.contains(target)) return;
+      const wasFocusedInside = Boolean(dialogRef.current?.contains(document.activeElement));
       setOpen(false);
+      if (
+        wasFocusedInside &&
+        target instanceof HTMLElement &&
+        !target.classList.contains('modal-backdrop')
+      ) {
+        requestAnimationFrame(() => {
+          if (
+            document.activeElement === document.body &&
+            triggerRef.current &&
+            document.contains(triggerRef.current)
+          ) {
+            triggerRef.current.focus();
+          }
+        });
+      }
     };
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -162,6 +180,12 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
     } else if (e.key === 'End') {
       e.preventDefault();
       setFocusedIso(toIsoDate(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0)));
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      e.stopPropagation();
+      const direction: 1 | -1 = e.shiftKey ? -1 : 1;
+      setOpen(false);
+      focusRelativeToTrigger(triggerRef.current, direction);
     }
   };
 

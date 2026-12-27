@@ -16,12 +16,12 @@
 
 ## 现在在做什么
 
-- 总控已由 DeepSeek-V4.1-Flash 接手。产品候选为 7657c29，候选分支最新提交 b4ff7f2 仅更新看板。main 仍为 fa8c18d，所有工作树保留。
-- 原前端会话 ctx_a8eddab406c1 因 Orca 重启被停止，任务 task_7652dc01e048 状态为 blocked；其 phase1-ui 工作树留有未提交修订（focusOrder.ts、GlassSelect/GlassDatePicker 的 Tab 焦点、AppShell 侧栏方向键改用 activeElement、MeniscusCup 水波穿越时加玻璃底），最后一次 npm run build 通过但浏览器复测、提交与看板未完成。
-- 总控已重新派前端在其工作树收尾验证并提交；主人新增比例自适应要求（不同宽高比/DPI、窗口缩放时五页布局、导航、卡片、弹窗、日历/待办网格、滑块与悬停动效不错位，需在 16:9、16:10、21:9、4:3、窄窗与浏览器缩放下真实浏览器截图验收），已转交前端纳入本轮。
-- 完成后按流程做测试 A/B 双盲只读复验、独立盲审、合并 main、累计可交互预览（含同页深浅主题截图）。A/B 只读。
+- 总控已由 DeepSeek-V4.1-Flash 接手；候选分支 phase1-candidate 已合并前端 38c087b/3d03bd8 修订（弹窗内 GlassSelect/GlassDatePicker 双向 Tab 焦点、MeniscusCup 双层波浪遮罩最低对比度 5.12:1、侧栏同帧连续方向键、12 组多比例/缩放自适应，已按主人新增比例自适应要求验收）。main 仍为 fa8c18d，所有工作树保留。
+- 下一步：总控在合并后候选上自测构建，再交测试 A、B 只读双盲复验与独立审查员盲审，通过后合并 main、出阶段一累计可交互预览（含同页深浅主题截图）并向代码项目总工汇报。A/B 只读，不推送 GitHub。
 
 ## 刚干完什么
+
+- 前端 38c087b/3d03bd8：弹窗内弹层双向 Tab 焦点顺序与外点关闭焦点恢复（focusOrder.ts、GlassSelect、GlassDatePicker、InPlaceModal）、MeniscusCup 几何中心双层波浪遮罩（去方框/去上浮下沉，全填充段最低对比度 ≥5.12:1，水面下 6.14–9.62:1，动画零漂移）、侧栏同帧连按键盘导航及 12 组多比例/缩放（16:9/16:10/21:9/4:3/390px/720px/80%/125%/150%）比例自适应与 DPR/字体重测；已通过 npm run build、app-craft-pro audit（91/100，FAIL 0）与 Playwright 实测（0 控制台错误），已合并入 phase1-candidate。
 
 - 2026-12-27 总控交接给 DeepSeek-V4.1-Flash，看板团队表更新。
 
