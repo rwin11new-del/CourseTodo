@@ -16,8 +16,7 @@ import {
   X,
   PrismMark,
 } from '../icons';
-import { GlassSelect } from '../ui/GlassSelect';
-import type { NavTab, SemesterOption, ThemePreference } from '../../data/types';
+import type { NavTab, ThemePreference } from '../../data/types';
 
 import type { LucideIcon } from 'lucide-react';
 
@@ -32,9 +31,6 @@ export const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: LucideIcon }> =
 interface AppShellProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
-  semesters: SemesterOption[];
-  activeSemesterId: string;
-  onChangeSemester: (id: string) => void;
   themePreference: ThemePreference;
   onCycleTheme: () => void;
   focusSecondsLeft: number | null;
@@ -51,9 +47,6 @@ interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({
   activeTab,
   onSelectTab,
-  semesters,
-  activeSemesterId,
-  onChangeSemester,
   themePreference,
   onCycleTheme,
   focusSecondsLeft,
@@ -74,7 +67,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   const navIconTransition = prefersReduced
     ? { duration: 0 }
     : { type: 'spring' as const, stiffness: 460, damping: 24, mass: 0.6 };
-  const activeTitle = NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? '今天';
   const activeNavIdx = Math.max(
     0,
     NAV_ITEMS.findIndex((i) => i.id === activeTab)
@@ -187,31 +179,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main area */}
       <div className="workbench-main">
-        <header className="top-toolbar">
-          <div className="toolbar-left">
-            <h1 className="page-title">{activeTitle}</h1>
-
-            <GlassSelect
-              ariaLabel="切换学期"
-              variant="pill"
-              value={activeSemesterId}
-              onChange={onChangeSemester}
-              options={semesters.map((s) => {
-                const dupCount = semesters.filter((x) => x.termCode === s.termCode).length;
-                if (dupCount > 1 && s.id.startsWith('imp-')) {
-                  const idxMatch = /导入\s+(\d+)/.exec(s.label);
-                  return {
-                    value: s.id,
-                    label: idxMatch
-                      ? `${s.termCode} · 导入${idxMatch[1]}`
-                      : `${s.termCode} · 导入`,
-                  };
-                }
-                return { value: s.id, label: s.termCode };
-              })}
-            />
-          </div>
-
+        <header className="top-toolbar" style={{ justifyContent: 'flex-end' }}>
           <div className="toolbar-right">
             <div ref={focusTargetRef} style={{ display: 'inline-flex', alignItems: 'center' }}>
               {focusSecondsLeft !== null ? (

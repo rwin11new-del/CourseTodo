@@ -18,8 +18,9 @@ import {
   getAnniversariesForDate,
   getExamsForDate,
   getLunarInfo,
-  getSemesterStatusBadge,
+  getStatusDisplay,
 } from '../data/calendarExtras';
+import { AnniversariesSection } from '../components/today/AnniversariesSection';
 import {
   formatOverrideActionLabel,
   getEffectiveCoursesForDate,
@@ -56,6 +57,7 @@ interface TodayPageProps {
   onStartFocus: (triggerEl: HTMLElement) => void;
   onOpenNewTodo: (triggerEl: HTMLElement) => void;
   onNavigateTodos: () => void;
+  onNavigateSettings: () => void;
   onAddExam: (triggerEl: HTMLElement) => void;
   onEditExam: (exam: Exam, triggerEl: HTMLElement) => void;
   onRequestDeleteExam: (exam: Exam, triggerEl: HTMLElement) => void;
@@ -86,6 +88,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   onStartFocus,
   onOpenNewTodo,
   onNavigateTodos,
+  onNavigateSettings,
   onAddExam,
   onEditExam,
   onRequestDeleteExam,
@@ -95,15 +98,16 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   const todayIso = toIsoDate(now);
   const currentWeekRaw = getWeekNumber(now, semester.firstWeekMonday);
   const inSemester = currentWeekRaw >= 1 && currentWeekRaw <= semester.totalWeeks;
-  const statusBadge = getSemesterStatusBadge(
+  const statusBadge = getStatusDisplay(
     todayIso,
     semester,
     allSemesters,
     exams,
-    holidayOverrides
+    holidayOverrides,
+    adjustDays
   );
   const weekBadgeText = statusBadge.label;
-  const isVacationToday = statusBadge.kind === 'vacation';
+  const isVacationToday = statusBadge.kind === 'vacation' || statusBadge.kind === 'short-holiday';
   const todayLunar = getLunarInfo(todayIso);
   const todayAdjusts = getAdjustDaysForDate(todayIso, adjustDays);
   const todayAnniversaries = getAnniversariesForDate(todayIso, anniversaries);
@@ -301,6 +305,12 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         onEditExam={onEditExam}
         onRequestDeleteExam={onRequestDeleteExam}
         onResetSampleExams={onResetSampleExams}
+      />
+
+      {/* Anniversaries elapsed / countdown */}
+      <AnniversariesSection
+        anniversaries={anniversaries}
+        onNavigateSettings={onNavigateSettings}
       />
 
       {/* Main two-column workspace (80% neutral clear glass) */}

@@ -213,3 +213,51 @@ export function createTodoId(): string {
   }
   return `td-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
+
+export type BatchWeekParity = 'all' | 'odd' | 'even';
+
+export const MAX_BATCH_TODOS = 1000;
+
+/**
+ * Generates civil ISO dates matching startDate..endDate, week parity
+ * (week containing startDate's Monday = week 1 / odd), and ISO weekdays (1..7).
+ */
+export function generateBatchTodoDates(config: {
+  startDate: string;
+  endDate: string;
+  parity: BatchWeekParity;
+  weekdays: number[];
+}): string[] {
+  if (!isValidIsoDate(config.startDate) || !isValidIsoDate(config.endDate)) return [];
+  if (config.endDate < config.startDate || config.weekdays.length === 0) return [];
+
+  const toUtc = (iso: string) => {
+    const [y, m, d] = iso.split('-').map((n) => parseInt(n, 10));
+    return Date.UTC(y, (m || 1) - 1, d || 1);
+  };
+  const isoWeekdayUtc = (ms: number) => {
+    const wd = new Date(ms).getUTCDay();
+    return wd === 0 ? 7 : wd;
+  };
+  const fmtUtc = (ms: number) => {
+    const d = new Date(ms);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  };
+
+  const startMs = toUtc(config.startDate);
+  const endMs = toUtc(config.endDate);
+  const startMonMs = startMs - (isoWeekdayUtc(startMs) - 1) * 86_400_000;
+  const weekdaySet = new Set(config.weekdays);
+  const out: string[] = [];
+
+  for (let t = startMs; t <= endMs; t += 86_400_000) {
+    const weekIdx = Math.floor((t - startMonMs) / (7 * 86_400_000)) + 1;
+    if (config.parity === 'odd' && weekIdx % 2 !== 1) continue;
+    if (config.parity === 'even' && weekIdx % 2 !== 0) continue;
+    if (!weekdaySet.has(isoWeekdayUtc(t))) continue;
+    out.push(fmtUtc(t));
+    if (out.length > MAX_BATCH_TODOS + 1) break;
+  }
+
+  return out;
+}

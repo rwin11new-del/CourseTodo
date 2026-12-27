@@ -8,6 +8,7 @@ interface ConflictDialogProps {
   conflicts: ConflictItem[];
   pendingTitle: string;
   mode?: 'create' | 'edit';
+  batchCount?: number;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -17,10 +18,12 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
   conflicts,
   pendingTitle,
   mode = 'create',
+  batchCount,
   onCancel,
   onConfirm,
 }) => {
   const isEdit = mode === 'edit';
+  const isBatch = typeof batchCount === 'number' && batchCount > 1;
   return (
     <InPlaceModal open={open} title="发现时间冲突" onClose={onCancel}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -39,7 +42,8 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
         >
           <AlertTriangle size={17} style={{ flexShrink: 0 }} />
           <span>
-            「{pendingTitle}」与以下安排重叠（共 {conflicts.length} 项），确认后仍会{isEdit ? '保存' : '创建'}。
+            「{pendingTitle}」与以下安排重叠（共 {conflicts.length} 项），确认后仍会
+            {isBatch ? `创建全部 ${batchCount} 条` : isEdit ? '保存' : '创建'}。
           </span>
         </div>
 
@@ -84,7 +88,7 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
             <span>返回修改</span>
           </button>
           <button type="button" className="btn-primary" onClick={onConfirm}>
-            <span>{isEdit ? '仍要保存' : '仍要创建'}</span>
+            <span>{isBatch ? `仍要创建（${batchCount} 条）` : isEdit ? '仍要保存' : '仍要创建'}</span>
           </button>
         </div>
       </div>
