@@ -24,7 +24,7 @@
 - 阶段一工作树（phase1-ui、phase1-data、phase1-test-a、phase1-test-b、phase1-review）已按主人确认清理完毕，主仓库与 memory 报告证据（review 报告在 memory/evidence/phase1/）保留。
 - GitHub 私有仓库已创建并推送 main：`https://github.com/rwin11new-del/CourseTodo`（仅 main 分支，未推送阶段工作树分支）。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话的历史报告与结论全部作废、不计入验收，不得引用。**
-- 阶段 6 打包：Rust 工具链（rustc/cargo 1.101.0，`C:\Users\Qwaoyin\.cargo\bin\`）、MSVC、WebView2 159、Inno Setup 6（`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`）均已就绪；后台 release 原生构建预热成功（`src-tauri\target\release\course-todo.exe` 约 12.4MB）。**主人最新指令：打包与上传前必须先给主人预览验收——阶段三+四合并到本地 main 后先启动最新累计可交互预览与关键截图交主人验收；验收通过前不执行最终 Inno Setup 打包、不推送/上传剩余提交与安装包到 GitHub（仅可提前准备并语法验证 Inno Setup 脚本）；验收通过后立即执行 Tauri 构建、Inno Setup 打包并推送/上传交付。**
+- 阶段 6 打包：Rust 工具链（rustc/cargo 1.101.0，`C:\Users\Qwaoyin\.cargo\bin\`）、MSVC、WebView2 159、Inno Setup 6（`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`）均已就绪；Inno Setup 6 脚本与构建脚本已完成（`installer/course-todo.iss`、`installer/build.ps1`，支持 `DisableDirPage=no` 自选路径、WebView2/VC++ 注册表检测与随包/官方下载静默安装、失败中止、快捷方式/卸载/x64；验证编译在线版 4.69MB 与离线版通过，脚本无发布）。**主人指令：打包与上传前必须先给主人预览验收——阶段三+四合并到本地 main 后先启动最新累计可交互预览与关键截图交主人验收；验收通过前不执行最终 Inno Setup 打包、不推送/上传剩余提交与安装包到 GitHub；验收通过后立即执行 Tauri 构建（installer/build.ps1）、Inno Setup 打包并推送/上传交付。**
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 ## 刚干完什么
 

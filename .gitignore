@@ -1,7 +1,8 @@
-﻿node_modules/
+node_modules/
 dist/
 src-tauri/target/
 fixtures-private/
 *.log
-
 src-tauri/gen/schemas/
+installer/output/
+installer/redist/
