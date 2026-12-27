@@ -242,6 +242,23 @@ export function loadStoredTimetable(
     }
 
     const obj = parsed as Partial<StoredTimetableState>;
+    if (
+      !Array.isArray(parsed) &&
+      Array.isArray(obj.semesters) &&
+      obj.semesters.length === 0 &&
+      Array.isArray(obj.courses) &&
+      obj.courses.length === 0
+    ) {
+      return {
+        semesters: [],
+        courses: [],
+        activeSemesterId: '',
+        source: 'stored',
+        storageUnavailable: false,
+        repaired: false,
+      };
+    }
+
     const rawSemesters = Array.isArray(obj.semesters) ? obj.semesters : [];
     const rawCourses = Array.isArray(obj.courses) ? obj.courses : [];
     const preferredActiveId =
