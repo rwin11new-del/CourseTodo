@@ -8,7 +8,7 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | Codex · GPT-6.2-Astra | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | 待建 |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase1-ui |
 | 后端工程师 | Codex · GPT-6.3-Astra | 待建 |
 | 测试工程师 A（双盲） | Claude · Swift-Qwen4 35B A3B 512K | 待建 |
 | 测试工程师 B（双盲） | Copilot（独立测试会话） | 待建 |
@@ -17,8 +17,8 @@
 ## 现在在做什么
 
 - 前端：阶段 1 五页骨架、设计系统与动效，工作树 phase1-ui。
-- 后端：阶段 1 SQLite、类型与预览数据，工作树 phase1-data。
-- 总控：等待两项自测结果，再将同一候选版本分别交给 A、B。
+- 后端：阶段 1 SQLite、类型与预览数据已在 phase1-data 自测通过；独立 PDF 归格原型已离线核对三份样例的节次标记数。
+- 总控：等待前端自测结果，再将同一候选版本分别交给 A、B。
 
 ## 刚干完什么
 
@@ -27,4 +27,3 @@
 ## 等主人确认
 
 - （暂无）
-
