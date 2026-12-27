@@ -16,9 +16,9 @@
 
 ## 现在在做什么
 
-- 总控已由 DeepSeek-V4.1-Flash 接手；候选分支 phase1-candidate 已合并前端 38c087b/3d03bd8 修订（弹窗内 GlassSelect/GlassDatePicker 双向 Tab 焦点、MeniscusCup 双层波浪遮罩最低对比度 5.12:1、侧栏同帧连续方向键、12 组多比例/缩放自适应，已按主人新增比例自适应要求验收）。main 仍为 fa8c18d，所有工作树保留。
-- 产品候选版本为 2327faf（phase1-candidate，含前端 38c087b/3d03bd8、后端 0968f69 与看板）；总控已自测 `npm run build` 与 `node tests/domain.mjs` 通过。正在交测试 A、B 只读双盲复验与独立审查员盲审，通过后合并 main、出阶段一累计可交互预览（含同页深浅主题截图）并向代码项目总工汇报。A/B 只读，不推送 GitHub。
-
+- 产品候选版本为 2327faf（phase1-candidate，HEAD e3c5608 仅看板；含前端 38c087b/3d03bd8 与后端 0968f69）：弹窗内 GlassSelect/GlassDatePicker 双向 Tab 焦点与外点关闭焦点恢复、MeniscusCup 双层波浪遮罩（最低合成对比度 5.12:1）、侧栏同帧连续方向键、比例自适应与 DPR/字体重测。总控自测 `npm run build` 与 `node tests/domain.mjs` 通过。main 仍为 fa8c18d，所有工作树保留。
+- 正在并行只读验收：测试 A（task_868299de3a5e / ctx_defce6c14cb7）、测试 B（task_4ece8384d35c / ctx_e5d8af2d16fb）、独立代码审查员盲审（task_5d5ed8f6495f / ctx_8c0252f1b3fc）。A/B 只读，互不可见。
+- 验收通过后：合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
 ## 刚干完什么
 
 - 前端 38c087b/3d03bd8：弹窗内弹层双向 Tab 焦点顺序与外点关闭焦点恢复（focusOrder.ts、GlassSelect、GlassDatePicker、InPlaceModal）、MeniscusCup 几何中心双层波浪遮罩（去方框/去上浮下沉，全填充段最低对比度 ≥5.12:1，水面下 6.14–9.62:1，动画零漂移）、侧栏同帧连按键盘导航及 12 组多比例/缩放（16:9/16:10/21:9/4:3/390px/720px/80%/125%/150%）比例自适应与 DPR/字体重测；已通过 npm run build、app-craft-pro audit（91/100，FAIL 0）与 Playwright 实测（0 控制台错误），已合并入 phase1-candidate。
