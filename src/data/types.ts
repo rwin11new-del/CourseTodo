@@ -67,6 +67,8 @@ export interface CourseItem {
   isUnscheduled?: boolean;
   /** Adjustment metadata attached to expanded occurrence instances */
   sourceCourseId?: string;
+  /** All original CourseItem IDs combined when consecutive sessions are merged */
+  mergedSourceIds?: string[];
   overrideId?: string;
   overrideAction?: 'moved' | 'makeup';
   occurrenceDate?: string;
@@ -105,6 +107,8 @@ export interface ReminderSettings {
 export interface SessionOverride {
   id: string;
   courseId: string;
+  /** Additional CourseItem IDs merged into the same visual block */
+  extraCourseIds?: string[];
   /** Original occurrence date (YYYY-MM-DD) for moved/cancelled; target date for makeup */
   date: string;
   action: 'moved' | 'cancelled' | 'makeup';
@@ -124,4 +128,6 @@ export interface Exam {
   date: string;      // "YYYY-MM-DD"
   startTime: string; // "HH:mm"
   location: string;
+  /** Exam category; defaults to "期末考试" when absent in legacy stored data */
+  type?: string;
 }

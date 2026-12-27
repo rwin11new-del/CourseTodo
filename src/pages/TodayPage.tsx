@@ -4,8 +4,11 @@ import { Clock, MapPin, Play, Check, Plus, Sparkles, RotateCcw, CalendarDays } f
 import type { CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
 import {
   COURSE_TYPE_META,
+  WEEKDAY_FULL,
+  addDays,
   formatChineseDateHeader,
   formatPeriodRange,
+  getIsoWeekday,
   getWeekNumber,
   toIsoDate,
   toMinutes,
@@ -18,7 +21,8 @@ import {
   getAnniversariesForDate,
   getExamsForDate,
   getLunarInfo,
-  getStatusDisplay,
+  getSemesterStatusBadge,
+  getVacationDayProgress,
 } from '../data/calendarExtras';
 import { AnniversariesSection } from '../components/today/AnniversariesSection';
 import {
@@ -98,20 +102,51 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   const todayIso = toIsoDate(now);
   const currentWeekRaw = getWeekNumber(now, semester.firstWeekMonday);
   const inSemester = currentWeekRaw >= 1 && currentWeekRaw <= semester.totalWeeks;
-  const statusBadge = getStatusDisplay(
-    todayIso,
-    semester,
-    allSemesters,
-    exams,
-    holidayOverrides,
-    adjustDays
-  );
-  const weekBadgeText = statusBadge.label;
-  const isVacationToday = statusBadge.kind === 'vacation' || statusBadge.kind === 'short-holiday';
+
+  // Leftmost week badge: ONLY "第 N 周" (blue) or gray "未开学"
+  const weekBadgeText = inSemester ? `第 ${currentWeekRaw} 周` : '未开学';
+
   const todayLunar = getLunarInfo(todayIso);
   const todayAdjusts = getAdjustDaysForDate(todayIso, adjustDays);
   const todayAnniversaries = getAnniversariesForDate(todayIso, anniversaries);
   const todayExams = getExamsForDate(todayIso, exams);
+  const semBadge = getSemesterStatusBadge(
+    todayIso,
+    semester,
+    allSemesters,
+    exams,
+    holidayOverrides
+  );
+  const vacationProgress = getVacationDayProgress(
+    todayIso,
+    semester,
+    allSemesters,
+    exams,
+    holidayOverrides
+  );
+
+  // Unified status pill right of date · lunar:
+  // makeup -> "加课" (amber, no dot/name)
+  // rest -> "调休" or custom name (amber/yellow)
+  // legal holiday / vacation -> holiday name (green)
+  // normal teaching week -> "学期中"
+  const hasMakeupToday = todayAdjusts.some((a) => a.kind === 'makeup');
+  const restAdjust = todayAdjusts.find((a) => a.kind === 'rest');
+  let statusPillLabel = '学期中';
+  let statusPillTone: 'amber' | 'holiday' | 'neutral' = 'neutral';
+  if (hasMakeupToday) {
+    statusPillLabel = '加课';
+    statusPillTone = 'amber';
+  } else if (restAdjust) {
+    statusPillLabel = restAdjust.name && restAdjust.name !== '调休' ? restAdjust.name : '调休';
+    statusPillTone = 'amber';
+  } else if (todayLunar.holiday) {
+    statusPillLabel = todayLunar.holiday;
+    statusPillTone = 'holiday';
+  } else if (semBadge.kind === 'vacation') {
+    statusPillLabel = semBadge.label;
+    statusPillTone = 'holiday';
+  }
 
   const todayCourses = getEffectiveCoursesForDate(
     todayIso,
@@ -120,7 +155,35 @@ export const TodayPage: React.FC<TodayPageProps> = ({
     overrides,
     adjustDays
   );
-  const todayOverrides = getOverridesTouchingDates([todayIso], courses, overrides);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const upcomingTodayCourses = todayCourses.filter(
+    (c) => toMinutes(formatPeriodRange(c.startPeriod, c.endPeriod, periods).end) > nowMin
+  );
+
+  // Switch main course showcase to TOMORROW when today has no remaining/scheduled courses
+  const showingTomorrow = upcomingTodayCourses.length === 0;
+  const tomorrowDate = addDays(now, 1);
+  const tomorrowIso = toIsoDate(tomorrowDate);
+  const tomorrowShortLabel = `明天 · ${tomorrowDate.getMonth() + 1} 月 ${tomorrowDate.getDate()} 日 ${WEEKDAY_FULL[getIsoWeekday(tomorrowDate) - 1]}`;
+  const tomorrowCourses = showingTomorrow
+    ? getEffectiveCoursesForDate(tomorrowIso, semester, courses, overrides, adjustDays)
+    : [];
+
+  const displayedCourses = showingTomorrow ? tomorrowCourses : todayCourses;
+  const nextCourse = showingTomorrow
+    ? tomorrowCourses[0] ?? null
+    : upcomingTodayCourses[0] ?? null;
+
+  const nextRange = nextCourse
+    ? formatPeriodRange(nextCourse.startPeriod, nextCourse.endPeriod, periods)
+    : null;
+
+  const relevantOverrides = getOverridesTouchingDates(
+    showingTomorrow ? [todayIso, tomorrowIso] : [todayIso],
+    courses,
+    overrides
+  );
+
   const unscheduled = inSemester
     ? courses.filter(
         (c) =>
@@ -132,16 +195,6 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   const doneCount = todayTodos.filter((t) => t.done).length;
   const remainingCount = Math.max(0, todayTodos.length - doneCount);
   const todoProgress = todayTodos.length > 0 ? Math.round((doneCount / todayTodos.length) * 100) : 0;
-
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const nextCourse =
-    todayCourses.find((c) => toMinutes(formatPeriodRange(c.startPeriod, c.endPeriod, periods).end) > nowMin) ??
-    todayCourses[0] ??
-    null;
-
-  const nextRange = nextCourse
-    ? formatPeriodRange(nextCourse.startPeriod, nextCourse.endPeriod, periods)
-    : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -161,13 +214,17 @@ export const TodayPage: React.FC<TodayPageProps> = ({
           <div className="today-hero-copy">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span
-                className={`tag-pill tabular-nums ${isVacationToday ? 'cal-tag-holiday' : ''}`}
+                className="tag-pill tabular-nums"
                 style={
-                  isVacationToday
-                    ? undefined
-                    : {
+                  inSemester
+                    ? {
                         background: 'var(--accent-soft)',
                         color: 'var(--accent-ink)',
+                      }
+                    : {
+                        background: 'var(--slate-tag-soft)',
+                        color: 'var(--slate-tag)',
+                        border: '1px solid var(--divider)',
                       }
                 }
               >
@@ -176,17 +233,25 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               <span style={{ fontSize: 13.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
                 {formatChineseDateHeader(now)} · 农历{todayLunar.fullLabel}
               </span>
-              {todayLunar.holiday ? (
-                <span className="tag-pill cal-tag-holiday">{todayLunar.holiday}</span>
-              ) : null}
-              {todayAdjusts.map((adj) => (
-                <span
-                  key={adj.id}
-                  className={`tag-pill ${adj.kind === 'rest' ? 'cal-tag-holiday' : 'cal-tag-amber'}`}
-                >
-                  {adj.kind === 'rest' ? `调休 · ${adj.name}` : `加课 · ${adj.name}`}
-                </span>
-              ))}
+              <span
+                className={`tag-pill ${
+                  statusPillTone === 'amber'
+                    ? 'cal-tag-amber'
+                    : statusPillTone === 'holiday'
+                      ? 'cal-tag-holiday'
+                      : ''
+                }`}
+                style={
+                  statusPillTone === 'neutral'
+                    ? {
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent-ink)',
+                      }
+                    : undefined
+                }
+              >
+                {statusPillLabel}
+              </span>
               {todayExams.map((ex) => (
                 <span key={ex.id} className="tag-pill cal-tag-amber">
                   考试 · {ex.name}
@@ -197,6 +262,11 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                   {ann.name}
                 </span>
               ))}
+              {vacationProgress ? (
+                <span className="tag-pill cal-tag-holiday tabular-nums">
+                  {vacationProgress.label}
+                </span>
+              ) : null}
               {dataSource === 'domain-mock' ? (
                 <span className="tag-pill tag-pill-mock-warn">
                   暂时接入 mockCourses · 未导入课表 · 仅供展示
@@ -213,6 +283,11 @@ export const TodayPage: React.FC<TodayPageProps> = ({
 
             {nextCourse && nextRange ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                {showingTomorrow ? (
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--accent-ink)' }}>
+                    {tomorrowShortLabel}
+                  </span>
+                ) : null}
                 <div style={{ fontSize: 'clamp(21px, 2.2vw, 26px)', fontWeight: 700, color: 'var(--ink-primary)', lineHeight: 1.2 }}>
                   {nextCourse.name}
                 </div>
@@ -237,8 +312,13 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                 </div>
               </div>
             ) : (
-              <div style={{ fontSize: 'clamp(20px, 2vw, 24px)', fontWeight: 700, color: 'var(--ink-primary)' }}>
-                今天没有固定课程
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-muted)' }}>
+                  {tomorrowShortLabel}
+                </span>
+                <div style={{ fontSize: 'clamp(20px, 2vw, 24px)', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  {todayCourses.length > 0 ? '今日课程已结束，明天无固定课程' : '明天没有固定课程'}
+                </div>
               </div>
             )}
 
@@ -274,10 +354,10 @@ export const TodayPage: React.FC<TodayPageProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(12px, 1.8vw, 20px)', minWidth: 0, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
               <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', fontWeight: 500 }}>
-                今日课程
+                {showingTomorrow ? '明日课程' : '今日课程'}
               </span>
               <OdometerNumber
-                value={todayCourses.length}
+                value={displayedCourses.length}
                 suffix="门"
                 style={{ fontSize: 'clamp(28px, 2.8vw, 34px)', fontWeight: 700, color: 'var(--ink-primary)' }}
               />
@@ -315,16 +395,23 @@ export const TodayPage: React.FC<TodayPageProps> = ({
 
       {/* Main two-column workspace (80% neutral clear glass) */}
       <div className="today-grid">
-        {/* Left: Today's Schedule */}
+        {/* Left: Today's or Tomorrow's Schedule */}
         <section className="prism-glass-panel">
           <div className="section-head">
-            <span className="section-title">今日课程</span>
-            <span className="section-meta tabular-nums">{todayCourses.length} 个时段</span>
+            <span className="section-title">
+              {showingTomorrow ? `明日课程` : '今日课程'}
+              {showingTomorrow ? (
+                <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--ink-muted)', marginLeft: 8 }}>
+                  {tomorrowShortLabel}
+                </span>
+              ) : null}
+            </span>
+            <span className="section-meta tabular-nums">{displayedCourses.length} 个时段</span>
           </div>
 
-          {todayCourses.length > 0 ? (
+          {displayedCourses.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {todayCourses.map((course) => {
+              {displayedCourses.map((course) => {
                 const rng = formatPeriodRange(course.startPeriod, course.endPeriod, periods);
                 const meta = COURSE_TYPE_META[course.type];
                 return (
@@ -395,18 +482,20 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                 fontSize: 14,
               }}
             >
-              {inSemester
-                ? `第 ${currentWeekRaw} 周今天暂无排课，适合推进待办或复习。`
-                : `当前为${statusBadge.label}（首周周一 ${semester.firstWeekMonday}），暂无今日固定课程。`}
+              {showingTomorrow
+                ? todayCourses.length > 0
+                  ? `今日课程已全部结束；${tomorrowShortLabel}暂无固定课程。`
+                  : `${tomorrowShortLabel}暂无固定课程。`
+                : `第 ${currentWeekRaw} 周今天暂无排课，适合推进待办或复习。`}
             </div>
           )}
 
-          {todayOverrides.length > 0 ? (
+          {relevantOverrides.length > 0 ? (
             <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--divider)', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-secondary)' }}>
-                今日课程调整（{todayOverrides.length}）
+                课程调整记录（{relevantOverrides.length}）
               </span>
-              {todayOverrides.map((ov) => (
+              {relevantOverrides.map((ov) => (
                 <div
                   key={ov.id}
                   style={{
@@ -422,9 +511,9 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                   }}
                 >
                   <span className="tabular-nums" style={{ color: 'var(--ink-secondary)', minWidth: 0 }}>
-                    <strong>{formatOverrideActionLabel(ov.action)}</strong> · {ov.courseName}
+                    <strong>{formatOverrideActionLabel(ov.action)}</strong> · {ov.courseName} · {ov.date}
                     {ov.action === 'moved' && ov.newDate && ov.newDate !== ov.date
-                      ? ` (${ov.date} → ${ov.newDate})`
+                      ? ` → ${ov.newDate}`
                       : ''}
                     {ov.note ? ` · ${ov.note}` : ''}
                   </span>
@@ -538,7 +627,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             </div>
           </section>
 
-          <RhythmDial todayCourses={todayCourses} periods={periods} />
+          <RhythmDial todayCourses={displayedCourses} periods={periods} />
         </div>
       </div>
     </div>

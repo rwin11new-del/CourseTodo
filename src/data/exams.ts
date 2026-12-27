@@ -1,6 +1,54 @@
 import type { Exam } from './types';
 
 export const EXAMS_STORAGE_KEY = 'course-todo.exams.v1';
+export const EXAM_TYPES_STORAGE_KEY = 'course-todo.exam-types.v1';
+export const DEFAULT_EXAM_TYPE = '期末考试';
+export const BUILT_IN_EXAM_TYPES = ['半期考试', '期末考试'] as const;
+
+export function normalizeExamType(raw?: unknown): string {
+  if (typeof raw === 'string' && raw.trim().length > 0) return raw.trim();
+  return DEFAULT_EXAM_TYPE;
+}
+
+export function loadStoredExamTypes(): string[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(EXAM_TYPES_STORAGE_KEY);
+    if (raw === null) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>(BUILT_IN_EXAM_TYPES);
+    const out: string[] = [];
+    for (const item of parsed) {
+      if (typeof item !== 'string') continue;
+      const t = item.trim();
+      if (!t || seen.has(t)) continue;
+      seen.add(t);
+      out.push(t);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function saveStoredExamTypes(customTypes: string[]): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const seen = new Set<string>(BUILT_IN_EXAM_TYPES);
+    const clean: string[] = [];
+    for (const item of customTypes) {
+      const t = item.trim();
+      if (!t || seen.has(t)) continue;
+      seen.add(t);
+      clean.push(t);
+    }
+    window.localStorage.setItem(EXAM_TYPES_STORAGE_KEY, JSON.stringify(clean));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -181,6 +229,7 @@ export function loadStoredExams(fallback: Exam[]): LoadedStoredExamsResult {
         date: item.date.trim(),
         startTime: item.startTime.trim(),
         location: item.location.trim(),
+        type: normalizeExamType((item as { type?: unknown }).type),
       });
     }
     return {

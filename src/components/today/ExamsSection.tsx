@@ -4,6 +4,7 @@ import type { Exam } from '../../data/types';
 import {
   formatExamCountdown,
   formatExamDateLabel,
+  normalizeExamType,
   parseExamTimestamp,
   partitionAndSortExams,
 } from '../../data/exams';
@@ -130,7 +131,10 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
               data-exam-state="next"
             >
               <div className="exam-hero-top">
-                <span className="tag-pill exam-next-tag">最近一场</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span className="tag-pill exam-next-tag">最近一场</span>
+                  <span className="tag-pill cal-tag-amber">{normalizeExamType(nextExam.type)}</span>
+                </div>
                 <div className="exam-row-actions">
                   <button
                     type="button"
@@ -186,6 +190,9 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                     <div className="exam-row-main">
                       <div className="exam-row-title-line">
                         <span className="exam-row-name">{exam.name}</span>
+                        <span className="tag-pill cal-tag-amber" style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}>
+                          {normalizeExamType(exam.type)}
+                        </span>
                         <span className="tag-pill exam-countdown-pill tabular-nums">{cd}</span>
                       </div>
                       <div className="exam-row-meta tabular-nums">
@@ -228,6 +235,9 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                   <div className="exam-row-main">
                     <div className="exam-row-title-line">
                       <span className="exam-row-name">{exam.name}</span>
+                      <span className="tag-pill" style={{ background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)', height: 22, padding: '0 8px', fontSize: 11.5 }}>
+                        {normalizeExamType(exam.type)}
+                      </span>
                       <span className="tag-pill exam-ended-pill">已结束</span>
                     </div>
                     <div className="exam-row-meta tabular-nums">

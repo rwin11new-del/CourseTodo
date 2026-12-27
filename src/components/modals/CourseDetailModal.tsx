@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Clock, MapPin, User, BookOpen, RotateCcw } from '../icons';
 import type { CourseItem, PeriodTime, SessionOverride } from '../../data/types';
 import { COURSE_TYPE_META, WEEKDAY_FULL, formatPeriodRange, toIsoDate } from '../../data/schedule';
-import { formatOverrideActionLabel, getCourseBaseId } from '../../data/adjustments';
+import { formatOverrideActionLabel, getCourseAllBaseIds, getCourseBaseId } from '../../data/adjustments';
 import { InPlaceModal } from '../motion/InPlaceModal';
 import { GlassDatePicker } from '../ui/GlassDatePicker';
 import { GlassSelect } from '../ui/GlassSelect';
@@ -123,9 +123,12 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
           ? activeOverride.id
           : undefined;
 
+    const extraCourseIds = getCourseAllBaseIds(course).filter((id) => id !== baseCourseId);
+
     onSaveOverride(
       {
         courseId: baseCourseId,
+        ...(action !== 'makeup' && extraCourseIds.length > 0 ? { extraCourseIds } : {}),
         date: sourceDate,
         action,
         ...(action === 'moved' ? { newDate: targetDate } : {}),
