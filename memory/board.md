@@ -16,7 +16,7 @@
 
 ## 现在在做什么
 
-- 前端：已完成键盘无障碍修复（侧栏 tablist/roving tabindex、分段焦点同步、开关可访问名、日期 PageUp/PageDown 截断跨年及 grid/row/gridcell、下拉 aria-activedescendant、模态框焦点约束与返回）及 60/30/10 钴蓝 #3765F6/薄荷绿 #70FC8E 色板与圆角层级统一，待合并（工作树 phase1-ui）。
+- 前端：已完成弹窗内弹层双向 Tab 焦点顺序与外点关闭焦点恢复（focusOrder.ts、GlassSelect、GlassDatePicker、InPlaceModal）、MeniscusCup 对比度与无边框磨砂衬底（36/36 组 >= 5.31:1）、侧栏同帧连按键盘导航及响应式/DPR/字体重测合入，已通过 build 与 Orca 浏览器实测（0 控制台错误），待双盲复验与合并（工作树 phase1-ui）。
 - 后端：阶段 1 SQLite、类型与预览数据，工作树 phase1-data。
 - 总控：等待两项自测结果，再将同一候选版本分别交给 A、B。
 

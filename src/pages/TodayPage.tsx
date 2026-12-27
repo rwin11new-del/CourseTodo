@@ -105,14 +105,14 @@ export const TodayPage: React.FC<TodayPageProps> = ({
 
             {nextCourse && nextRange ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                <div style={{ fontSize: 26, fontWeight: 700, color: 'var(--ink-primary)', lineHeight: 1.2 }}>
+                <div style={{ fontSize: 'clamp(21px, 2.2vw, 26px)', fontWeight: 700, color: 'var(--ink-primary)', lineHeight: 1.2 }}>
                   {nextCourse.name}
                 </div>
                 <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 14,
+                    gap: '6px 14px',
                     flexWrap: 'wrap',
                     fontSize: 14,
                     color: 'var(--ink-secondary)',
@@ -129,12 +129,12 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                 </div>
               </div>
             ) : (
-              <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--ink-primary)' }}>
+              <div style={{ fontSize: 'clamp(20px, 2vw, 24px)', fontWeight: 700, color: 'var(--ink-primary)' }}>
                 今天没有固定课程
               </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn-primary pressable"
@@ -155,7 +155,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(12px, 1.8vw, 20px)', minWidth: 0, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
               <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', fontWeight: 500 }}>
                 今日课程
@@ -163,7 +163,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               <OdometerNumber
                 value={todayCourses.length}
                 suffix="门"
-                style={{ fontSize: 34, fontWeight: 700, color: 'var(--ink-primary)' }}
+                style={{ fontSize: 'clamp(28px, 2.8vw, 34px)', fontWeight: 700, color: 'var(--ink-primary)' }}
               />
             </div>
             <MeniscusCup

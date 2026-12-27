@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from '../icons';
+import { focusRelativeToTrigger } from './focusOrder';
 
 export interface GlassSelectOption {
   value: string;
@@ -41,13 +42,18 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
     const el = triggerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const menuEstHeight = Math.min(280, options.length * 40 + 16);
+    const maxAvailH = Math.max(120, window.innerHeight - 24);
+    const menuEstHeight = Math.min(280, maxAvailH, options.length * 40 + 16);
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const flipUp = spaceBelow < menuEstHeight && rect.top > menuEstHeight;
-    const width = Math.max(rect.width, variant === 'pill' ? 172 : rect.width);
+    const width = Math.min(
+      window.innerWidth - 24,
+      Math.max(rect.width, variant === 'pill' ? 172 : rect.width)
+    );
     const maxLeft = Math.max(12, window.innerWidth - width - 12);
     const left = Math.max(12, Math.min(rect.left, maxLeft));
-    const top = flipUp ? Math.max(12, rect.top - menuEstHeight - 6) : Math.min(window.innerHeight - 12, rect.bottom + 6);
+    const rawTop = flipUp ? rect.top - menuEstHeight - 6 : rect.bottom + 6;
+    const top = Math.max(12, Math.min(rawTop, window.innerHeight - menuEstHeight - 12));
     setCoords({ top, left, width, flipUp });
   };
 
@@ -63,7 +69,23 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      const wasFocusedInside = Boolean(menuRef.current?.contains(document.activeElement));
       setOpen(false);
+      if (
+        wasFocusedInside &&
+        target instanceof HTMLElement &&
+        !target.classList.contains('modal-backdrop')
+      ) {
+        requestAnimationFrame(() => {
+          if (
+            document.activeElement === document.body &&
+            triggerRef.current &&
+            document.contains(triggerRef.current)
+          ) {
+            triggerRef.current.focus();
+          }
+        });
+      }
     };
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -146,7 +168,11 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
       return;
     }
     if (e.key === 'Tab') {
+      e.preventDefault();
+      e.stopPropagation();
+      const direction: 1 | -1 = e.shiftKey ? -1 : 1;
       setOpen(false);
+      focusRelativeToTrigger(triggerRef.current, direction);
     }
   };
 

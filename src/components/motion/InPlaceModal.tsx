@@ -47,8 +47,9 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const active = document.activeElement as HTMLElement | null;
+      const target = e.target as HTMLElement | null;
       // Let open portaled popovers (GlassSelect / GlassDatePicker) own their Escape / Tab
-      if (active?.closest('.glass-popover')) return;
+      if (e.defaultPrevented || active?.closest('.glass-popover') || target?.closest('.glass-popover')) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();

@@ -87,10 +87,15 @@
   display: inline-flex;
   align-items: center;
   max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 4px;
   border-radius: var(--r-pill);
   background: var(--surface-segment);
   border: 1px solid var(--border-subtle);
+}
+.segmented-droplet::-webkit-scrollbar {
+  display: none;
 }
 
 .segmented-droplet-track {
@@ -167,22 +172,31 @@
   transform: translateY(-2px);
 }
 
-/* Rule 9.2: Meniscus glass cup wave animation */
+/* Rule 9.2: Meniscus glass cup wave animation (exact 100-unit SVG loop + inverse text lock) */
 @keyframes meniscusWaveBack {
   from {
-    transform: translateX(0);
+    transform: translateX(0px);
   }
   to {
-    transform: translateX(-50%);
+    transform: translateX(-100px);
   }
 }
 
 @keyframes meniscusWaveFront {
   from {
-    transform: translateX(-50%);
+    transform: translateX(-100px);
   }
   to {
-    transform: translateX(0);
+    transform: translateX(0px);
+  }
+}
+
+@keyframes meniscusWaveFrontInv {
+  from {
+    transform: translateX(100px);
+  }
+  to {
+    transform: translateX(0px);
   }
 }
 
@@ -192,6 +206,10 @@
 
 .meniscus-wave-front {
   animation: meniscusWaveFront 5.4s linear infinite;
+}
+
+.meniscus-wave-front-inv {
+  animation: meniscusWaveFrontInv 5.4s linear infinite;
 }
 
 /* Rule 9.3: 4-4-6 Breathing orb */
@@ -273,6 +291,7 @@
   }
   .meniscus-wave-back,
   .meniscus-wave-front,
+  .meniscus-wave-front-inv,
   .btn-primary::before,
   .btn-glass::before,
   .btn-icon::before,

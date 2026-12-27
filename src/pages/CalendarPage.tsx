@@ -70,8 +70,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const dayCourses = mergedCourses.filter((c) => c.dayOfWeek === dayWeekday);
   const dayTodos = todos.filter((t) => t.date === dayIso);
 
-  const rowHeight = 46;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Calendar toolbar */}
@@ -145,12 +143,12 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             transition={PAGE_SWITCH_TRANSITION}
             style={{ overflowX: 'auto', padding: 12 }}
           >
-            <div style={{ minWidth: 700 }}>
+            <div style={{ minWidth: 'min(100%, 660px)' }}>
               {/* Day headers */}
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '62px repeat(7, minmax(0, 1fr))',
+                  gridTemplateColumns: 'minmax(48px, 62px) repeat(7, minmax(0, 1fr))',
                   gap: 6,
                   marginBottom: 8,
                 }}
@@ -186,7 +184,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 style={{
                   position: 'relative',
                   display: 'grid',
-                  gridTemplateColumns: '62px repeat(7, minmax(0, 1fr))',
+                  gridTemplateColumns: 'minmax(48px, 62px) repeat(7, minmax(0, 1fr))',
                   gap: 6,
                 }}
               >
@@ -197,7 +195,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       key={p.period}
                       className="tabular-nums"
                       style={{
-                        height: rowHeight,
+                        height: 'var(--cal-row-h)',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'center',
@@ -224,7 +222,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       key={iso}
                       style={{
                         position: 'relative',
-                        height: rowHeight * periods.length,
+                        height: `calc(var(--cal-row-h) * ${periods.length})`,
                         borderRadius: 'var(--r-panel-inner)',
                         background: 'var(--glass-subtle-bg)',
                       }}
@@ -236,15 +234,15 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                             position: 'absolute',
                             left: 0,
                             right: 0,
-                            top: (p.period - 1) * rowHeight,
-                            height: rowHeight,
+                            top: `calc((${p.period - 1}) * var(--cal-row-h))`,
+                            height: 'var(--cal-row-h)',
                             borderTop: '1px solid var(--divider)',
                           }}
                         />
                       ))}
                       {colCourses.map((c) => {
-                        const top = (c.startPeriod - 1) * rowHeight + 2;
-                        const height = (c.endPeriod - c.startPeriod + 1) * rowHeight - 4;
+                        const top = `calc((${c.startPeriod - 1}) * var(--cal-row-h) + 2px)`;
+                        const height = `calc((${c.endPeriod - c.startPeriod + 1}) * var(--cal-row-h) - 4px)`;
                         const meta = COURSE_TYPE_META[c.type];
                         return (
                           <button

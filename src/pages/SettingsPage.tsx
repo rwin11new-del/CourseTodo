@@ -113,7 +113,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
             <GlassDatePicker
               ariaLabel="当前学期首周周一"
-              style={{ width: 180, height: 38 }}
+              style={{ width: 'min(180px, 100%)', height: 38 }}
               value={activeSemester.firstWeekMonday}
               onChange={(iso) => onUpdateSemesterStart(activeSemester.id, iso)}
             />
@@ -239,7 +239,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))',
             gap: 8,
             padding: '2px 4px 6px',
           }}
@@ -255,11 +255,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 padding: '8px 10px',
                 background: 'var(--glass-subtle-bg)',
                 border: '1px solid var(--divider)',
+                minWidth: 0,
               }}
             >
               <span
                 className="tabular-nums"
-                style={{ width: 28, fontSize: 13, fontWeight: 700, color: 'var(--ink-secondary)' }}
+                style={{ width: 28, flexShrink: 0, fontSize: 13, fontWeight: 700, color: 'var(--ink-secondary)' }}
               >
                 {String(p.period).padStart(2, '0')}
               </span>
@@ -267,16 +268,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 type="time"
                 aria-label={`第 ${p.period} 节开始时间`}
                 className="form-input tabular-nums"
-                style={{ height: 34, padding: '0 6px', fontSize: 13, flex: 1 }}
+                style={{ height: 34, padding: '0 6px', fontSize: 13, flex: 1, minWidth: 0 }}
                 value={p.start}
                 onChange={(e) => onUpdatePeriod(p.period, 'start', e.target.value)}
               />
-              <span style={{ color: 'var(--ink-muted)' }}>–</span>
+              <span style={{ color: 'var(--ink-muted)', flexShrink: 0 }}>–</span>
               <input
                 type="time"
                 aria-label={`第 ${p.period} 节结束时间`}
                 className="form-input tabular-nums"
-                style={{ height: 34, padding: '0 6px', fontSize: 13, flex: 1 }}
+                style={{ height: 34, padding: '0 6px', fontSize: 13, flex: 1, minWidth: 0 }}
                 value={p.end}
                 onChange={(e) => onUpdatePeriod(p.period, 'end', e.target.value)}
               />

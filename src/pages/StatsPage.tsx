@@ -51,7 +51,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 36, alignItems: 'flex-end' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'clamp(18px, 3vw, 40px)', alignItems: 'flex-end', minWidth: 0 }}>
             <div>
               <div style={{ fontSize: 13, color: 'var(--ink-secondary)', fontWeight: 500, marginBottom: 4 }}>
                 本周课程
@@ -59,7 +59,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
               <OdometerNumber
                 value={summary.weekClasses}
                 suffix="门"
-                style={{ fontSize: 38, fontWeight: 700, color: 'var(--ink-primary)' }}
+                style={{ fontSize: 'clamp(28px, 3vw, 40px)', fontWeight: 700, color: 'var(--ink-primary)' }}
               />
             </div>
 
@@ -71,7 +71,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
                 value={summary.totalCredits}
                 decimals={1}
                 suffix="分"
-                style={{ fontSize: 38, fontWeight: 700, color: 'var(--ink-primary)' }}
+                style={{ fontSize: 'clamp(28px, 3vw, 40px)', fontWeight: 700, color: 'var(--ink-primary)' }}
               />
             </div>
 
@@ -82,7 +82,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
               <OdometerNumber
                 value={summary.totalHours}
                 suffix="h"
-                style={{ fontSize: 38, fontWeight: 700, color: 'var(--ink-primary)' }}
+                style={{ fontSize: 'clamp(28px, 3vw, 40px)', fontWeight: 700, color: 'var(--ink-primary)' }}
               />
             </div>
           </div>

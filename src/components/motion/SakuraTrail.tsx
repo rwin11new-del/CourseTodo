@@ -187,6 +187,18 @@ export const SakuraTrail: React.FC = () => {
     resize();
     syncDataset();
 
+    let dprMq: MediaQueryList | null = null;
+    const bindDprListener = () => {
+      dprMq?.removeEventListener('change', onDprChange);
+      dprMq = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      dprMq.addEventListener('change', onDprChange);
+    };
+    const onDprChange = () => {
+      resize();
+      bindDprListener();
+    };
+    bindDprListener();
+
     window.addEventListener('resize', resize);
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -196,6 +208,7 @@ export const SakuraTrail: React.FC = () => {
       disposed = true;
       cancelPending();
       clearCanvas();
+      dprMq?.removeEventListener('change', onDprChange);
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('visibilitychange', onVisibilityChange);

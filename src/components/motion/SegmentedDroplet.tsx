@@ -52,10 +52,21 @@ export function SegmentedDroplet<T extends string>({
 
   useEffect(() => {
     const track = trackRef.current;
-    if (!track || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(track);
-    return () => ro.disconnect();
+    if (!track) return;
+    let active = true;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => measure()) : null;
+    ro?.observe(track);
+    window.addEventListener('resize', measure);
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (active) measure();
+      });
+    }
+    return () => {
+      active = false;
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, [measure]);
 
   const handleSelect = (next: T) => {

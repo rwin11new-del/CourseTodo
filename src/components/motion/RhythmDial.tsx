@@ -100,8 +100,12 @@ export const RhythmDial: React.FC<RhythmDialProps> = ({ todayCourses, periods })
         }}
       >
         {mode === 'dial' ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-            <svg width="168" height="168" viewBox="0 0 168 168" aria-label="24小时课程分布表镜">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
+            <svg
+              viewBox="0 0 168 168"
+              style={{ width: 'clamp(138px, 14vw, 176px)', aspectRatio: '1 / 1', height: 'auto', display: 'block' }}
+              aria-label="24小时课程分布表镜"
+            >
               <circle
                 cx={cx}
                 cy={cy}
