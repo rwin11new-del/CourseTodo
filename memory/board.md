@@ -20,7 +20,7 @@
 - 阶段一工作树（phase1-ui、phase1-data、phase1-test-a、phase1-test-b、phase1-review）已按主人确认清理完毕，主仓库与 memory 报告证据（review 报告在 memory/evidence/phase1/）保留。
 - GitHub 私有仓库已创建并推送 main：`https://github.com/rwin11new-del/CourseTodo`（仅 main 分支，未推送阶段工作树分支）。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话的历史报告与结论全部作废、不计入验收，不得引用。**
-- 阶段 6 打包：本机已有 Inno Setup 6（`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`）；主人正在安装 Rust 工具链，完成后将告知总控；实际打包待 Rust/MSVC 就绪并经主人确认后实施。
+- 阶段 6 打包：主人已安装 Rust 工具链（rustc/cargo 1.101.0，`C:\Users\Qwaoyin\.cargo\bin\`，stable-x86_64-pc-windows-msvc），本机已有 MSVC（E:\VS\Community）、WebView2 Runtime 159 与 Inno Setup 6（`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`）；打包工具已就绪，待阶段二/后续阶段完成后进入原生构建与打包。
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 ## 刚干完什么
 

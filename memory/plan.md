@@ -102,11 +102,11 @@ flowchart LR
 - **Inno Setup 脚本**：`installer/course-todo.iss`，Inno Setup 6（`ISCC.exe`）；`DisallowChangeDir=no` 允许更改目录，默认 `{autopf}\课迹`；开始菜单/桌面快捷方式可选；`[Code]` 段做依赖检测、安装与日志，失败时给出明确提示与手动安装说明；卸载保留用户数据（SQLite 数据库/设置）。
 - **兜底说明**：依赖安装失败或不支持的系统版本时，安装程序明确提示缺失项和官方安装链接，不静默继续导致应用打不开。
 
-### 本机工具缺口（2026-12-27 检查）
+### 本机工具状态（2026-12-27 更新）
 
-- 未检测到 `rustc` / `cargo`（需安装 Rust 稳定工具链与 MSVC Build Tools）。
-- 主人已确认安装 Inno Setup：`ISCC.exe` 路径为 `C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`（2026-12-27 核实存在），打包阶段使用该路径。
-- Tauri CLI 可经 npm 安装；**待主人审核通过后再执行实际打包**；当前先完成可预览产品、阶段一复验/合并与累计预览。
+- 主人已安装 Rust 工具链：`rustc 1.101.0` / `cargo 1.101.0`，`stable-x86_64-pc-windows-msvc`，可执行文件位于 `C:\Users\Qwaoyin\.cargo\bin\`（终端 PATH 未刷新时可用完整路径）。
+- 本机已有 MSVC（`E:\VS\Community`）与 WebView2 Runtime 159；Inno Setup 6 路径 `C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`。
+- 打包阶段工具已就绪，可执行原生构建与 Inno Setup 打包；当前先进行阶段二开发与验收。
 
 ### 阶段 6 验收项
 
