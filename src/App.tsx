@@ -55,8 +55,10 @@ import {
   type AdjustDayItem,
   type AnniversaryItem,
   type CalendarExtrasState,
+  type HiddenHolidayNotice,
   type HolidayOverride,
   type HolidayResolution,
+  type UpcomingHolidayItem,
   loadStoredCalendarExtras,
   resolveVacationForSemester,
   saveStoredCalendarExtras,
@@ -84,9 +86,9 @@ import {
   type DeleteTimetableTarget,
 } from './components/modals/ConfirmDeleteTimetableModal';
 import {
-  ConfirmClearDataModal,
-  type ClearDataTarget,
-} from './components/modals/ConfirmClearDataModal';
+  ClearAllDataModal,
+  type ClearAllSection,
+} from './components/modals/ClearAllDataModal';
 import { ImportPreviewModal } from './components/modals/ImportPreviewModal';
 import { AdjustDaysModal } from './components/modals/AdjustDaysModal';
 import { TodayPage } from './pages/TodayPage';
@@ -201,9 +203,9 @@ export const App: React.FC = () => {
   const [deleteTimetableAnchorRect, setDeleteTimetableAnchorRect] = useState<DOMRect | null>(null);
   const [deleteTimetableSourceEl, setDeleteTimetableSourceEl] = useState<HTMLElement | null>(null);
 
-  const [clearDataTarget, setClearDataTarget] = useState<ClearDataTarget | null>(null);
-  const [clearDataAnchorRect, setClearDataAnchorRect] = useState<DOMRect | null>(null);
-  const [clearDataSourceEl, setClearDataSourceEl] = useState<HTMLElement | null>(null);
+  const [clearAllOpen, setClearAllOpen] = useState(false);
+  const [clearAllAnchorRect, setClearAllAnchorRect] = useState<DOMRect | null>(null);
+  const [clearAllSourceEl, setClearAllSourceEl] = useState<HTMLElement | null>(null);
 
   // PDF import preview state
   const [importPreviewOpen, setImportPreviewOpen] = useState(false);
@@ -370,36 +372,8 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleRequestDeleteAllTimetables = (el: HTMLElement) => {
-    setDeleteTimetableAnchorRect(el.getBoundingClientRect());
-    setDeleteTimetableSourceEl(el);
-    setDeleteTimetableTarget({
-      mode: 'all',
-      semesterCount: semesters.length,
-      courseCount: courses.length,
-      overrideCount: overrides.length,
-    });
-  };
-
   const handleConfirmDeleteTimetable = (target: DeleteTimetableTarget) => {
     setDeleteTimetableTarget(null);
-
-    if (target.mode === 'all') {
-      setSemesters([]);
-      setCourses([]);
-      setActiveSemesterId('');
-      setOverrides([]);
-      setSelectedCourse(null);
-      setHolidayResModalSemId(null);
-      const timetableOk = persistTimetable([], [], '');
-      const adjRes = saveStoredAdjustments([]);
-      if (!timetableOk || !adjRes.ok) {
-        showToast('已删除全部课表，但未能写入本地存储');
-      } else {
-        showToast('已删除全部课表');
-      }
-      return;
-    }
 
     const delSemId = target.semester.id;
     const deletedCourseIds = new Set(
@@ -695,6 +669,85 @@ export const App: React.FC = () => {
     showToast('已删除调休/加课记录');
   };
 
+  const hiddenHolidayIds = useMemo(
+    () => calendarExtras.hiddenHolidayNotices.map((h) => h.id),
+    [calendarExtras.hiddenHolidayNotices]
+  );
+
+  const handleHideHolidayNotice = useCallback(
+    (holiday: UpcomingHolidayItem) => {
+      const notice: HiddenHolidayNotice = {
+        id: holiday.id,
+        name: holiday.name,
+        source: holiday.source,
+        startDate: holiday.startDate,
+        endDate: holiday.endDate,
+        ...(holiday.startTime ? { startTime: holiday.startTime } : {}),
+        ...(holiday.estimated ? { estimated: holiday.estimated } : {}),
+        hiddenAt: new Date().toISOString(),
+      };
+      setCalendarExtras((prev) => {
+        if (prev.hiddenHolidayNotices.some((h) => h.id === notice.id)) return prev;
+        const next: CalendarExtrasState = {
+          ...prev,
+          hiddenHolidayNotices: [notice, ...prev.hiddenHolidayNotices],
+        };
+        const res = saveStoredCalendarExtras(next);
+        if (!res.ok) {
+          showToast('假期通知已隐藏，但未能写入本地存储');
+        }
+        return next;
+      });
+      showToast(`已隐藏「${holiday.name}」假期通知`, '撤销', () => {
+        setCalendarExtras((prev) => {
+          const next: CalendarExtrasState = {
+            ...prev,
+            hiddenHolidayNotices: prev.hiddenHolidayNotices.filter((h) => h.id !== notice.id),
+          };
+          saveStoredCalendarExtras(next);
+          return next;
+        });
+      });
+    },
+    [showToast]
+  );
+
+  const handleRestoreHolidayNotice = useCallback(
+    (id: string) => {
+      const target = calendarExtras.hiddenHolidayNotices.find((h) => h.id === id);
+      setCalendarExtras((prev) => {
+        const next: CalendarExtrasState = {
+          ...prev,
+          hiddenHolidayNotices: prev.hiddenHolidayNotices.filter((h) => h.id !== id),
+        };
+        const res = saveStoredCalendarExtras(next);
+        if (!res.ok) {
+          showToast('已恢复假期通知，但未能写入本地存储');
+        }
+        return next;
+      });
+      showToast(target ? `已恢复「${target.name}」假期通知` : '已恢复假期通知');
+    },
+    [calendarExtras.hiddenHolidayNotices, showToast]
+  );
+
+  const handleRestoreAllHolidayNotices = useCallback(() => {
+    const count = calendarExtras.hiddenHolidayNotices.length;
+    if (count === 0) return;
+    setCalendarExtras((prev) => {
+      const next: CalendarExtrasState = {
+        ...prev,
+        hiddenHolidayNotices: [],
+      };
+      const res = saveStoredCalendarExtras(next);
+      if (!res.ok) {
+        showToast('已恢复全部假期通知，但未能写入本地存储');
+      }
+      return next;
+    });
+    showToast(`已恢复全部 ${count} 条假期通知`);
+  }, [calendarExtras.hiddenHolidayNotices.length, showToast]);
+
   const checkReminders = useCallback(
     (manual = false) => {
       if (!reminders.enabled) {
@@ -786,12 +839,12 @@ export const App: React.FC = () => {
     setNewTodoOpen(true);
   };
 
-  const handleOpenEditTodo = (todo: TodoItem, el: HTMLElement) => {
+  const handleOpenEditTodo = (todo: TodoItem, el: HTMLElement | null) => {
     setEditingTodo(todo);
     setTodoInitialDraft(null);
     setTodoInitialBatchDraft(null);
     setTodoDefaultGroup(undefined);
-    setTodoAnchorRect(el.getBoundingClientRect());
+    setTodoAnchorRect(el ? el.getBoundingClientRect() : null);
     setTodoSourceEl(el);
     setNewTodoOpen(true);
   };
@@ -908,23 +961,34 @@ export const App: React.FC = () => {
     persistExams(nextList, `已删除「${exam.name}」`);
   };
 
-  const handleRequestClearTodos = (el: HTMLElement) => {
-    if (todos.length === 0) return;
-    setClearDataAnchorRect(el.getBoundingClientRect());
-    setClearDataSourceEl(el);
-    setClearDataTarget({ kind: 'todos', count: todos.length });
+  const handleRequestClearAllData = (el: HTMLElement) => {
+    setClearAllAnchorRect(el.getBoundingClientRect());
+    setClearAllSourceEl(el);
+    setClearAllOpen(true);
   };
 
-  const handleRequestClearExams = (el: HTMLElement) => {
-    if (examsRef.current.length === 0) return;
-    setClearDataAnchorRect(el.getBoundingClientRect());
-    setClearDataSourceEl(el);
-    setClearDataTarget({ kind: 'exams', count: examsRef.current.length });
-  };
+  const handleConfirmClearAll = (section: ClearAllSection) => {
+    setClearAllOpen(false);
+    if (section === 'timetable') {
+      if (semesters.length === 0 && courses.length === 0 && overrides.length === 0) return;
+      setSemesters([]);
+      setCourses([]);
+      setActiveSemesterId('');
+      setOverrides([]);
+      setSelectedCourse(null);
+      setHolidayResModalSemId(null);
+      const timetableOk = persistTimetable([], [], '');
+      const adjRes = saveStoredAdjustments([]);
+      showToast(
+        timetableOk && adjRes.ok
+          ? '已清空全部课表'
+          : '已清空全部课表，但未能完全写入本地存储'
+      );
+      return;
+    }
 
-  const handleConfirmClearData = (target: ClearDataTarget) => {
-    setClearDataTarget(null);
-    if (target.kind === 'todos') {
+    if (section === 'todos') {
+      if (todos.length === 0) return;
       setTodos([]);
       setNewTodoOpen(false);
       setEditingTodo(null);
@@ -947,12 +1011,13 @@ export const App: React.FC = () => {
       const saved = persistTodos(todoGroups, []);
       showToast(
         saved && remRes.ok
-          ? '已删除所有待办'
-          : '已删除所有待办，但未能完全写入本地存储'
+          ? '已清空全部待办'
+          : '已清空全部待办，但未能完全写入本地存储'
       );
       return;
     }
 
+    if (examsRef.current.length === 0) return;
     examsRef.current = [];
     setExams([]);
     setExamModalOpen(false);
@@ -962,10 +1027,10 @@ export const App: React.FC = () => {
     const res = saveStoredExams([]);
     if (res.ok) {
       setExamSaveFailed(false);
-      showToast('已删除所有考试');
+      showToast('已清空全部考试');
     } else {
       setExamSaveFailed(true);
-      showToast('已删除所有考试，但未能写入本地存储', '重试保存', retrySaveExams);
+      showToast('已清空全部考试，但未能写入本地存储', '重试保存', retrySaveExams);
     }
   };
 
@@ -1270,6 +1335,8 @@ export const App: React.FC = () => {
                 overrides={overrides}
                 adjustDays={calendarExtras.adjustDays}
                 holidayOverrides={calendarExtras.holidayOverrides}
+                hiddenHolidayIds={hiddenHolidayIds}
+                onHideHolidayNotice={handleHideHolidayNotice}
                 anniversaries={calendarExtras.anniversaries}
                 onOpenAdjustDays={(el) => {
                   setAdjustDaysAnchorRect(el.getBoundingClientRect());
@@ -1288,6 +1355,8 @@ export const App: React.FC = () => {
                 dataSource={dataSource}
                 onOpenCourse={handleOpenCourse}
                 onToggleTodo={handleToggleTodo}
+                onEditTodo={handleOpenEditTodo}
+                onDeleteTodo={handleDeleteTodo}
                 onStartFocus={handleStartFocus}
                 onOpenNewTodo={handleOpenNewTodo}
                 onNavigateTodos={() => setActiveTab('todos')}
@@ -1312,6 +1381,8 @@ export const App: React.FC = () => {
                 todos={todos}
                 periods={periods}
                 onOpenCourse={handleOpenCourse}
+                onEditTodo={handleOpenEditTodo}
+                onDeleteTodo={handleDeleteTodo}
                 onPdfParsed={handlePdfParsed}
                 onNavigateSettings={() => setActiveTab('settings')}
               />
@@ -1349,7 +1420,7 @@ export const App: React.FC = () => {
                 onUpdateSemesterStart={handleUpdateSemesterStart}
                 onUpdateSemesterInfo={handleUpdateSemesterInfo}
                 onRequestDeleteSemester={handleRequestDeleteSemester}
-                onRequestDeleteAllTimetables={handleRequestDeleteAllTimetables}
+                onRequestClearAllData={handleRequestClearAllData}
                 onPdfParsed={handlePdfParsed}
                 periods={periods}
                 onUpdatePeriod={handleUpdatePeriod}
@@ -1359,14 +1430,16 @@ export const App: React.FC = () => {
                 }}
                 exams={exams}
                 todoCount={todos.length}
+                overrideCount={overrides.length}
                 customExamTypes={customExamTypes}
                 onAddExamType={handleAddExamType}
                 onDeleteExamType={handleDeleteExamType}
-                onRequestClearTodos={handleRequestClearTodos}
-                onRequestClearExams={handleRequestClearExams}
                 holidayOverrides={calendarExtras.holidayOverrides}
                 onSaveHolidayOverride={handleSaveHolidayOverride}
                 onClearHolidayOverride={handleClearHolidayOverride}
+                hiddenHolidayNotices={calendarExtras.hiddenHolidayNotices}
+                onRestoreHolidayNotice={handleRestoreHolidayNotice}
+                onRestoreAllHolidayNotices={handleRestoreAllHolidayNotices}
                 anniversaries={calendarExtras.anniversaries}
                 onAddAnniversary={handleAddAnniversary}
                 onDeleteAnniversary={handleDeleteAnniversary}
@@ -1469,12 +1542,19 @@ export const App: React.FC = () => {
         onConfirm={handleConfirmDeleteTimetable}
       />
 
-      <ConfirmClearDataModal
-        target={clearDataTarget}
-        anchorRect={clearDataAnchorRect}
-        sourceEl={clearDataSourceEl}
-        onCancel={() => setClearDataTarget(null)}
-        onConfirm={handleConfirmClearData}
+      <ClearAllDataModal
+        open={clearAllOpen}
+        counts={{
+          semesterCount: semesters.length,
+          courseCount: courses.length,
+          overrideCount: overrides.length,
+          todoCount: todos.length,
+          examCount: exams.length,
+        }}
+        anchorRect={clearAllAnchorRect}
+        sourceEl={clearAllSourceEl}
+        onClose={() => setClearAllOpen(false)}
+        onConfirmClear={handleConfirmClearAll}
       />
 
       <ImportPreviewModal

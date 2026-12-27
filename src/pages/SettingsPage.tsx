@@ -10,6 +10,7 @@ import type {
 } from '../data/types';
 import {
   type AnniversaryItem,
+  type HiddenHolidayNotice,
   type HolidayOverride,
   createAnniversaryId,
   isValidAnniversaryDate,
@@ -35,21 +36,23 @@ interface SettingsPageProps {
   onUpdateSemesterStart: (id: string, firstWeekMonday: string) => void;
   onUpdateSemesterInfo: (id: string, patch: { label: string; firstWeekMonday: string; totalWeeks: number }) => void;
   onRequestDeleteSemester: (semester: SemesterOption, triggerEl: HTMLElement) => void;
-  onRequestDeleteAllTimetables: (triggerEl: HTMLElement) => void;
+  onRequestClearAllData: (triggerEl: HTMLElement) => void;
   onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
   periods: PeriodTime[];
   onUpdatePeriod: (period: number, field: 'start' | 'end', value: string) => void;
   onResetPeriods: () => void;
   exams: Exam[];
   todoCount: number;
+  overrideCount: number;
   customExamTypes: string[];
   onAddExamType: (typeName: string) => { ok: boolean; error?: string };
   onDeleteExamType: (typeName: string) => void;
-  onRequestClearTodos: (triggerEl: HTMLElement) => void;
-  onRequestClearExams: (triggerEl: HTMLElement) => void;
   holidayOverrides: Record<string, HolidayOverride>;
   onSaveHolidayOverride: (semesterId: string, override: HolidayOverride) => void;
   onClearHolidayOverride: (semesterId: string) => void;
+  hiddenHolidayNotices: HiddenHolidayNotice[];
+  onRestoreHolidayNotice: (id: string) => void;
+  onRestoreAllHolidayNotices: () => void;
   anniversaries: AnniversaryItem[];
   onAddAnniversary: (item: AnniversaryItem) => void;
   onDeleteAnniversary: (id: string) => void;
@@ -94,21 +97,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onUpdateSemesterStart,
   onUpdateSemesterInfo,
   onRequestDeleteSemester,
-  onRequestDeleteAllTimetables,
+  onRequestClearAllData,
   onPdfParsed,
   periods,
   onUpdatePeriod,
   onResetPeriods,
   exams,
   todoCount,
+  overrideCount,
   customExamTypes,
   onAddExamType,
   onDeleteExamType,
-  onRequestClearTodos,
-  onRequestClearExams,
   holidayOverrides,
   onSaveHolidayOverride,
   onClearHolidayOverride,
+  hiddenHolidayNotices,
+  onRestoreHolidayNotice,
+  onRestoreAllHolidayNotices,
   anniversaries,
   onAddAnniversary,
   onDeleteAnniversary,
@@ -244,15 +249,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-secondary)' }}>
                 已导入学期（{semesters.length}）
               </span>
-              <button
-                type="button"
-                className="btn-danger"
-                style={{ height: 30, padding: '0 11px', fontSize: 12.5 }}
-                onClick={(e) => onRequestDeleteAllTimetables(e.currentTarget)}
-              >
-                <Trash2 size={13} aria-hidden="true" />
-                <span>删除全部课表</span>
-              </button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -684,11 +680,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </section>
 
-      {/* Todo data management */}
-      <section className="prism-glass-panel" aria-label="待办管理">
+      {/* Unified data cleanup entry */}
+      <section className="prism-glass-panel" aria-label="数据清理">
         <div className="section-head">
-          <span className="section-title">待办管理</span>
-          <span className="section-meta tabular-nums">共 {todoCount} 条待办</span>
+          <span className="section-title">数据清理</span>
+          <span className="section-meta tabular-nums">
+            课表 {semesters.length} 学期（{courses.length} 课） · 待办 {todoCount} 条 · 考试 {exams.length} 场
+          </span>
         </div>
 
         <div
@@ -701,51 +699,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.5, flex: '1 1 220px' }}>
-            清空所有分组及批量生成的待办事项；保留分组名称与课表、考试、纪念日等其他数据。
+          <div style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.55, flex: '1 1 240px' }}>
+            统一在此清空全部课表（含 {overrideCount} 条调课记录）、待办或考试数据；弹窗内切换版块并经二次确认后执行。单个学期课表仍可在上方按学期删除。
           </div>
           <button
             type="button"
             className="btn-danger"
-            style={{ height: 34, padding: '0 13px', fontSize: 13, flexShrink: 0 }}
-            disabled={todoCount === 0}
-            onClick={(e) => onRequestClearTodos(e.currentTarget)}
+            style={{ height: 36, padding: '0 14px', fontSize: 13, flexShrink: 0 }}
+            onClick={(e) => onRequestClearAllData(e.currentTarget)}
           >
-            <Trash2 size={13} aria-hidden="true" />
-            <span>删除所有待办</span>
-          </button>
-        </div>
-      </section>
-
-      {/* Exam types & exam data management */}
-      <section className="prism-glass-panel" aria-label="考试信息管理">
-        <div className="section-head">
-          <span className="section-title">考试信息管理</span>
-          <span className="section-meta tabular-nums">共 {exams.length} 场考试</span>
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 14,
-            padding: '4px 8px 8px',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.5, flex: '1 1 220px' }}>
-            清空全部已添加的考试记录；保留内置与自定义考试类型以及课表、待办、纪念日等其他数据。
-          </div>
-          <button
-            type="button"
-            className="btn-danger"
-            style={{ height: 34, padding: '0 13px', fontSize: 13, flexShrink: 0 }}
-            disabled={exams.length === 0}
-            onClick={(e) => onRequestClearExams(e.currentTarget)}
-          >
-            <Trash2 size={13} aria-hidden="true" />
-            <span>删除所有考试</span>
+            <Trash2 size={14} aria-hidden="true" />
+            <span>清空 / 删除全部数据</span>
           </button>
         </div>
       </section>
@@ -994,6 +958,94 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             导入课表后可设置寒暑假。
           </div>
         )}
+      </section>
+
+      {/* Hidden holiday notices management */}
+      <section className="prism-glass-panel" aria-label="已隐藏的假期通知">
+        <div className="section-head">
+          <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <CalendarDays size={16} aria-hidden="true" />
+            已隐藏的假期通知
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span className="section-meta tabular-nums">{hiddenHolidayNotices.length} 条</span>
+            {hiddenHolidayNotices.length > 0 ? (
+              <button
+                type="button"
+                className="btn-glass"
+                style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                onClick={onRestoreAllHolidayNotices}
+              >
+                <RotateCcw size={12} aria-hidden="true" />
+                <span>恢复全部</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 8px 8px' }}>
+          {hiddenHolidayNotices.length > 0 ? (
+            hiddenHolidayNotices.map((item) => {
+              const rangeText = !item.endDate
+                ? `${item.startDate.replace(/-/g, '/')} 起（结束日期待定）`
+                : item.startDate === item.endDate
+                  ? item.startDate.replace(/-/g, '/')
+                  : `${item.startDate.replace(/-/g, '/')} – ${item.endDate.replace(/-/g, '/')}`;
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '8px 11px',
+                    borderRadius: 'var(--r-control)',
+                    background: 'var(--glass-subtle-bg)',
+                    border: '1px solid var(--divider)',
+                    fontSize: 13,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
+                    <span
+                      className="tag-pill cal-tag-holiday"
+                      style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}
+                    >
+                      {item.source === 'vacation' ? '寒暑假' : '法定节假日'}
+                    </span>
+                    {item.estimated ? (
+                      <span
+                        className="tag-pill cal-tag-amber"
+                        style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}
+                      >
+                        预计
+                      </span>
+                    ) : null}
+                    <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{item.name}</span>
+                    <span className="tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
+                      {rangeText}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-glass"
+                    style={{ height: 30, padding: '0 10px', fontSize: 12, flexShrink: 0 }}
+                    aria-label={`恢复假期通知 ${item.name}`}
+                    onClick={() => onRestoreHolidayNotice(item.id)}
+                  >
+                    <RotateCcw size={12} aria-hidden="true" />
+                    <span>恢复</span>
+                  </button>
+                </div>
+              );
+            })
+          ) : (
+            <div style={{ padding: '10px 4px', fontSize: 13, color: 'var(--ink-muted)' }}>
+              暂无已隐藏的假期通知。点击主页「假期倒计时」中的假期条目即可查看详情或隐藏该通知。
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Anniversary management */}
