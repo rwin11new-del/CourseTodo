@@ -24,6 +24,8 @@
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 ## 刚干完什么
 
+- 2026-12-27 前端 `a314c74`（phase2-ui）：完成阶段二前端（`pdfjs-dist@4.10.38` + legacy worker、`src/data/pdfImport.ts` 动态 `import.meta.glob` 接入与示例回退、`src/data/timetable.ts` localStorage 持久化与内存降级、`PdfImportControl`、`ImportPreviewModal` 宽版预览确认/行内单课编辑/实时周次预览/剔除撤销/警告展示、日历页与设置页导入入口、今天/日历周月日/统计/待办冲突检测全面接入当前学期与周次过滤及连续节次合并、无固定时段课程独立分区、`previewAdapter` 读取 `mockSemesters`、390px 移动端周视图内滚与课程块衬底防穿透优化）。已通过 `npm run build`、`git diff --check`、Playwright 端到端实测（16 项断言通过，0 控制台/页面错误，12 张截图覆盖深浅主题与 390/720/1024/1280/1720px）；`app-craft-pro audit.mjs` 90/100（17/18 PASS、0 WARN，仅 A13 正则误报 `ariaLabel` 属性名，实际闭源字体命中 0）；未改 `src/domain` 与 `src-tauri`。真实 PDF 端到端待后端 `bcd1c3e` 合并后由总控/审查员复测。
+
 - 2026-12-27 阶段一收尾与阶段二启动：保留盲审报告证据（`2b7279b`）；创建 GitHub 私有仓库 `rwin11new-del/CourseTodo` 并推送 main；清理 phase1 五个工作树与工作树分支；更新 plan.md 写入阶段二契约与验收；派发 phase2-ui / phase2-data。
 
 
