@@ -10,12 +10,12 @@ import {
   Sun,
   Moon,
   Monitor,
-  ChevronDown,
   Pause,
   Play,
   X,
   PrismMark,
 } from '../icons';
+import { GlassSelect } from '../ui/GlassSelect';
 import type { NavTab, SemesterOption, ThemePreference } from '../../data/types';
 import { SPRING_SNAPPY } from '../motion/springs';
 
@@ -136,21 +136,13 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="toolbar-left">
             <h1 className="page-title">{activeTitle}</h1>
 
-            <div className="semester-select-wrap">
-              <select
-                className="semester-select"
-                aria-label="切换学期"
-                value={activeSemesterId}
-                onChange={(e) => onChangeSemester(e.target.value)}
-              >
-                {semesters.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.termCode}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={14} className="semester-chevron" />
-            </div>
+            <GlassSelect
+              ariaLabel="切换学期"
+              variant="pill"
+              value={activeSemesterId}
+              onChange={onChangeSemester}
+              options={semesters.map((s) => ({ value: s.id, label: s.termCode }))}
+            />
           </div>
 
           <div className="toolbar-right">

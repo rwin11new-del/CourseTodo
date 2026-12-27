@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { SPRING_DROPLET } from './springs';
 
@@ -16,7 +16,9 @@ interface SegmentedDropletProps<T extends string> {
 
 /**
  * Rule 5: Water droplet surface-tension segmented control.
- * Volume-conserving horizontal stretch / vertical squash during spring travel.
+ * Measures exact button offsetLeft / offsetWidth inside a zero-padding inner
+ * track so the thumb center aligns to the button text center with 0px offset
+ * at every stop (including first and last endpoints).
  */
 export function SegmentedDroplet<T extends string>({
   options,
@@ -24,14 +26,37 @@ export function SegmentedDroplet<T extends string>({
   onChange,
   ariaLabel,
 }: SegmentedDropletProps<T>): React.ReactElement {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null);
+  const [stretching, setStretching] = useState(false);
+
   const activeIndex = Math.max(
     0,
     options.findIndex((o) => o.value === value)
   );
-  const [stretching, setStretching] = useState(false);
-
   const count = Math.max(1, options.length);
-  const thumbWidthPct = 100 / count;
+
+  const measure = useCallback(() => {
+    const btn = btnRefs.current[activeIndex];
+    if (!btn) return;
+    setThumb({
+      x: btn.offsetLeft,
+      w: btn.offsetWidth,
+    });
+  }, [activeIndex]);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, options.length]);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, [measure]);
 
   const handleSelect = (next: T) => {
     if (next === value) return;
@@ -40,40 +65,68 @@ export function SegmentedDroplet<T extends string>({
     window.setTimeout(() => setStretching(false), 180);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      handleSelect(options[(activeIndex + 1) % count].value);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      handleSelect(options[(activeIndex - 1 + count) % count].value);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      handleSelect(options[0].value);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      handleSelect(options[count - 1].value);
+    }
+  };
+
   return (
     <div
       className="segmented-droplet"
       role="tablist"
       aria-label={ariaLabel}
-      style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+      onKeyDown={handleKeyDown}
     >
-      <motion.div
-        className="segmented-droplet-thumb"
-        aria-hidden="true"
-        initial={false}
-        animate={{
-          left: `calc(${activeIndex * thumbWidthPct}% + 4px)`,
-          width: `calc(${thumbWidthPct}% - 8px)`,
-          scaleX: stretching ? 1.09 : 1,
-          scaleY: stretching ? 0.94 : 1,
-        }}
-        transition={SPRING_DROPLET}
-      />
-      {options.map((opt) => {
-        const active = opt.value === value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            className={`segmented-droplet-btn ${active ? 'is-active' : ''}`}
-            onClick={() => handleSelect(opt.value)}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
+      <div
+        ref={trackRef}
+        className="segmented-droplet-track"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+      >
+        {thumb ? (
+          <motion.div
+            className="segmented-droplet-thumb"
+            aria-hidden="true"
+            initial={false}
+            animate={{
+              x: thumb.x,
+              width: thumb.w,
+              scaleX: stretching ? 1.08 : 1,
+              scaleY: stretching ? 0.94 : 1,
+            }}
+            transition={SPRING_DROPLET}
+          />
+        ) : null}
+        {options.map((opt, idx) => {
+          const active = opt.value === value;
+          return (
+            <button
+              key={opt.value}
+              ref={(el) => {
+                btnRefs.current[idx] = el;
+              }}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              className={`segmented-droplet-btn ${active ? 'is-active' : ''}`}
+              onClick={() => handleSelect(opt.value)}
+            >
+              <span className="segmented-droplet-label">{opt.label}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

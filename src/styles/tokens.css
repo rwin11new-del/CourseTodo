@@ -3,7 +3,9 @@
    100% Open-Source Source Han / Noto Sans SC font stack · Dual Theme
    ========================================================================== */
 
-:root {
+:root,
+[data-theme="light"] {
+  color-scheme: light;
   --font-sans: "Noto Sans SC", "Source Han Sans SC", sans-serif;
 
   /* Safe-area / layout geometry */
@@ -67,7 +69,7 @@
   /* Semantic statuses */
   --emerald: #059669;
   --emerald-soft: rgba(16, 185, 129, 0.14);
-  --emerald-ink: #047857;
+  --emerald-ink: #035f46;
   --amber: #c26d0e;
   --amber-soft: rgba(245, 158, 11, 0.16);
   --amber-ink: #9a5108;
@@ -161,9 +163,30 @@
   /* Transition easing */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.32, 0, 0.22, 1);
+
+  /* Marquee hover beam & specular highlight tokens (Daylight - gentle start) */
+  --beam-primary-a: rgba(255, 255, 255, 0.78);
+  --beam-primary-b: rgba(125, 211, 252, 0.56);
+  --beam-glass-a: rgba(11, 111, 214, 0.48);
+  --beam-glass-b: rgba(16, 185, 129, 0.40);
+  --hover-specular: rgba(255, 255, 255, 0.34);
+
+  /* Time/date picker indicator filter */
+  --picker-indicator-filter: brightness(0) saturate(100%) opacity(0.76);
+  --picker-indicator-filter-hover: brightness(0) saturate(100%) opacity(0.96);
+
+  /* Dropdown / popover tokens */
+  --popover-bg: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(241, 247, 255, 0.92) 100%
+  );
+  --popover-item-hover: rgba(11, 111, 214, 0.09);
+  --popover-item-active: rgba(11, 111, 214, 0.14);
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   /* === Dark Obsidian Mica (no neon green haze, no dot grid) === */
   --ambient-light-field:
     radial-gradient(54% 60% at 16% 18%, rgba(14, 165, 233, 0.15) 0%, transparent 64%),
@@ -269,6 +292,24 @@
   --course-online-bg: rgba(148, 163, 184, 0.16);
   --course-online-border: rgba(148, 163, 184, 0.32);
   --course-online-ink: #cbd5e1;
+
+  /* Marquee hover beam & specular highlight tokens (Dark - gentle start) */
+  --beam-primary-a: rgba(224, 242, 254, 0.80);
+  --beam-primary-b: rgba(56, 189, 248, 0.54);
+  --beam-glass-a: rgba(108, 184, 255, 0.58);
+  --beam-glass-b: rgba(52, 211, 153, 0.48);
+  --hover-specular: rgba(255, 255, 255, 0.14);
+
+  --picker-indicator-filter: brightness(0) invert(1) opacity(0.84);
+  --picker-indicator-filter-hover: brightness(0) invert(1) opacity(1);
+
+  --popover-bg: linear-gradient(
+    160deg,
+    rgba(28, 36, 52, 0.95) 0%,
+    rgba(18, 24, 36, 0.95) 100%
+  );
+  --popover-item-hover: rgba(108, 184, 255, 0.14);
+  --popover-item-active: rgba(108, 184, 255, 0.22);
 }
 
 @media (prefers-contrast: more) {
