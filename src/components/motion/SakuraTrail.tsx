@@ -21,11 +21,13 @@ const PETAL_COLORS = ['#ffc0cb', '#ffd6de', '#ffebee'] as const;
 const MAX_PETALS = 80;
 
 /**
- * Global non-interactive Canvas sakura mouse trail (input-driven single-rAF mode).
- * - Coalesces mousemove events within one frame into at most ONE pending rAF.
- * - Never self-loops: callback finishes after drawing the latest input and stops.
- * - Visible petals freeze cleanly while idle; resuming after idle clamps dt so
- *   idle duration never causes a giant jump.
+ * Global non-interactive Canvas sakura mouse trail.
+ * - Coalesces mousemove events within one frame into at most 1–2 spawned petals
+ *   (capped at MAX_PETALS = 80).
+ * - After the mouse stops, existing petals continue swaying, falling, and
+ *   fading out at their natural velocity until all are gone.
+ * - Self-continues rAF ONLY while petals.length > 0; once empty, clears the
+ *   canvas and stops requesting frames until the mouse moves again.
  * - Honors document.hidden, prefers-reduced-motion, DPR, and full unmount cleanup.
  */
 export const SakuraTrail: React.FC = () => {
@@ -41,6 +43,7 @@ export const SakuraTrail: React.FC = () => {
     let rafId = 0;
     let lastTs = 0;
     let drawCount = 0;
+    let spawnedThisFrame = false;
     let width = 0;
     let height = 0;
     let disposed = false;
@@ -94,14 +97,21 @@ export const SakuraTrail: React.FC = () => {
       ctx.restore();
     };
 
-    const drawOnce = (now: number) => {
+    const scheduleDraw = () => {
+      if (disposed || rafId || document.hidden || reducedMotion) return;
+      rafId = requestAnimationFrame(tick);
+      syncDataset();
+    };
+
+    const tick = (now: number) => {
       rafId = 0;
+      spawnedThisFrame = false;
       if (disposed || document.hidden || reducedMotion) {
         syncDataset();
         return;
       }
 
-      // If resuming after idle (>120ms), advance by a single nominal 60Hz frame
+      // Clamp dt after idle/tab resume so petals never jump abruptly
       const rawDt = lastTs ? (now - lastTs) / 1000 : 1 / 60;
       const dt = rawDt > 0.12 ? 1 / 60 : Math.min(0.05, Math.max(0.004, rawDt));
       lastTs = now;
@@ -124,41 +134,44 @@ export const SakuraTrail: React.FC = () => {
       }
 
       drawCount += 1;
-      syncDataset();
-      // Deliberately NO requestAnimationFrame here: mouse stop immediately stops drawing.
-    };
 
-    const scheduleDraw = () => {
-      if (disposed || rafId || document.hidden || reducedMotion) return;
-      rafId = requestAnimationFrame(drawOnce);
-      syncDataset();
+      if (petals.length > 0) {
+        scheduleDraw();
+      } else {
+        lastTs = 0;
+        clearCanvas();
+        syncDataset();
+      }
     };
 
     const spawnAt = (clientX: number, clientY: number) => {
       if (disposed || document.hidden || reducedMotion) return;
-      const count = Math.random() < 0.5 ? 1 : 2;
-      for (let i = 0; i < count; i++) {
-        if (petals.length >= MAX_PETALS) {
-          petals.shift();
+      if (!spawnedThisFrame) {
+        spawnedThisFrame = true;
+        const count = Math.random() < 0.5 ? 1 : 2;
+        for (let i = 0; i < count; i++) {
+          if (petals.length >= MAX_PETALS) {
+            petals.shift();
+          }
+          const s = 3.5 + Math.random() * 3.5; // 3.5 - 7 px
+          const maxLife = 1.2 + Math.random() * 0.9;
+          petals.push({
+            x: clientX + (Math.random() * 8 - 4), // ±4px
+            y: clientY + (Math.random() * 8 - 4), // ±4px
+            s,
+            color: PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)],
+            alpha: 0.35 + Math.random() * 0.3, // 0.35 - 0.65
+            life: 0,
+            maxLife,
+            vx: (Math.random() - 0.5) * 14,
+            vy: 20 + Math.random() * 24,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 2.2,
+            swayAmp: 6 + Math.random() * 8,
+            swayFreq: 2.4 + Math.random() * 2.0,
+            swayPhase: Math.random() * Math.PI * 2,
+          });
         }
-        const s = 3.5 + Math.random() * 3.5; // 3.5 - 7 px
-        const maxLife = 1.2 + Math.random() * 0.9;
-        petals.push({
-          x: clientX + (Math.random() * 8 - 4), // ±4px
-          y: clientY + (Math.random() * 8 - 4), // ±4px
-          s,
-          color: PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)],
-          alpha: 0.35 + Math.random() * 0.3, // 0.35 - 0.65
-          life: 0,
-          maxLife,
-          vx: (Math.random() - 0.5) * 14,
-          vy: 20 + Math.random() * 24,
-          rot: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 2.2,
-          swayAmp: 6 + Math.random() * 8,
-          swayFreq: 2.4 + Math.random() * 2.0,
-          swayPhase: Math.random() * Math.PI * 2,
-        });
       }
       scheduleDraw();
     };
@@ -170,6 +183,9 @@ export const SakuraTrail: React.FC = () => {
     const onVisibilityChange = () => {
       if (document.hidden) {
         cancelPending();
+      } else if (petals.length > 0 && !reducedMotion) {
+        lastTs = 0;
+        scheduleDraw();
       }
     };
 
@@ -177,6 +193,7 @@ export const SakuraTrail: React.FC = () => {
       reducedMotion = e.matches;
       if (reducedMotion) {
         petals.length = 0;
+        lastTs = 0;
         clearCanvas();
         cancelPending();
       } else {

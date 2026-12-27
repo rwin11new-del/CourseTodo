@@ -16,11 +16,10 @@
 
 ## 现在在做什么
 
-- 产品候选版本为 2327faf（phase1-candidate；含前端 38c087b/3d03bd8 与后端 0968f69）：弹窗内 GlassSelect/GlassDatePicker 双向 Tab 焦点与外点关闭焦点恢复、MeniscusCup 双层波浪遮罩（最低合成对比度 5.12:1）、侧栏同帧连续方向键、比例自适应与 DPR/字体重测。总控自测 `npm run build` 与 `node tests/domain.mjs` 通过。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
+- 候选分支 phase1-candidate 已合并前端 632b15e：樱花拖尾鼠标停下后已生成花瓣继续摆动下落淡出至清空再停帧（覆盖此前停手立即停帧）、InPlaceModal 关闭零重影（源元素保持隐藏至 205ms 定时结束/卸载，关闭内容 0ms 延迟快速淡出，展开保留 95ms 隔离）、桌面侧栏/分段控件选中态钴蓝强调（浅色 5.99:1，深色 6.20:1）；含此前弹窗双向 Tab/焦点恢复、MeniscusCup 双层波浪遮罩（最低 5.12:1）、侧栏连按方向键及 12 组多比例/缩放适配。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
 - 正在只读复验：测试 A（task_868299de3a5e / ctx_defce6c14cb7）、测试 B（task_dfc97841272c / ctx_5385953776c9）；独立盲审已完成并补交报告（审查工作树 rwin11new-del/phase1-review）。
 - 盲审复核结论：4 项 app-craft audit FAIL 为脚本单文件目标误报（总控用候选全套源码组装后本地审计 100/100、0 FAIL/0 WARN），浏览器 9 组视口矩阵五页与弹窗通过；其唯一阻断项“前端未接入可调用的 Tauri SQL 权限/持久化”属阶段二范围（计划阶段一用 mock 数据），记入阶段二待办；原生 Tauri 构建因本机缺 Rust 未测。
-- 主人最新反馈与合并前修复已交前端（task_6ea66a1491a7 / ctx_7da3907fc167）：①樱花拖尾鼠标停下后已生成花瓣继续摆动下落淡出，清空后才停帧（覆盖此前立即停帧安排）；②关闭弹窗零重影（源元素保持隐藏到关闭结束、关闭时内容不延迟淡出）；③桌面侧栏导航选中态用钴蓝强调。
-- 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、前端 SQLite 持久化与 capability。前端修订完成后更新候选、复验，通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
+- 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、前端 SQLite 持久化与 capability。总控将自测合并后候选并请 A/B 增量复验，通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
 ## 刚干完什么
 
 - 前端 38c087b/3d03bd8：弹窗内弹层双向 Tab 焦点顺序与外点关闭焦点恢复（focusOrder.ts、GlassSelect、GlassDatePicker、InPlaceModal）、MeniscusCup 几何中心双层波浪遮罩（去方框/去上浮下沉，全填充段最低对比度 ≥5.12:1，水面下 6.14–9.62:1，动画零漂移）、侧栏同帧连按键盘导航及 12 组多比例/缩放（16:9/16:10/21:9/4:3/390px/720px/80%/125%/150%）比例自适应与 DPR/字体重测；已通过 npm run build、app-craft-pro audit（91/100，FAIL 0）与 Playwright 实测（0 控制台错误），已合并入 phase1-candidate。

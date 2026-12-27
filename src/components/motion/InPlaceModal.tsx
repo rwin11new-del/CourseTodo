@@ -31,7 +31,13 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
   const shellRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
+  const hiddenSourceElRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
+
+  const revealHiddenSource = () => {
+    hiddenSourceElRef.current?.classList.remove('source-row-ghost-out');
+    hiddenSourceElRef.current = null;
+  };
 
   const getFocusable = (): HTMLElement[] => {
     const shell = shellRef.current;
@@ -126,7 +132,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       }
 
       closeTimerRef.current = window.setTimeout(() => {
-        sourceEl?.classList.remove('source-row-ghost-out');
+        revealHiddenSource();
         setRendered(false);
         const restoreEl = lastFocusedRef.current;
         if (restoreEl && document.contains(restoreEl)) {
@@ -165,7 +171,11 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
     const originRect = anchorRect ?? sourceEl?.getBoundingClientRect() ?? null;
 
     if (sourceEl && !reduced) {
+      if (hiddenSourceElRef.current && hiddenSourceElRef.current !== sourceEl) {
+        revealHiddenSource();
+      }
       sourceEl.classList.add('source-row-ghost-out');
+      hiddenSourceElRef.current = sourceEl;
     }
 
     if (originRect && !reduced) {
@@ -199,9 +209,15 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
     const raf = requestAnimationFrame(() => setIsOpenVisual(true));
     return () => {
       cancelAnimationFrame(raf);
-      sourceEl?.classList.remove('source-row-ghost-out');
+      // Keep source-row-ghost-out active throughout closing transition until closeTimerRef fires
     };
   }, [open, rendered, anchorRect, sourceEl]);
+
+  useEffect(() => {
+    return () => {
+      revealHiddenSource();
+    };
+  }, []);
 
   if (!rendered) return null;
 
@@ -222,7 +238,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       <div
         ref={shellRef}
         className={`modal-sheet detail-morph-shell scroll-contain ${wide ? 'modal-sheet-wide' : ''} ${
-          isOpenVisual ? 'is-open' : ''
+          open && isOpenVisual ? 'is-open' : ''
         }`}
       >
         <div className="detail-inner-content">
