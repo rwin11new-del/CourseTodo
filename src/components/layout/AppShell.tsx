@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import {
   Calendar,
-  CalendarDays,
+  Clock,
   CheckSquare,
   BarChart3,
   Settings,
@@ -22,7 +22,7 @@ import { SPRING_SNAPPY } from '../motion/springs';
 import type { LucideIcon } from 'lucide-react';
 
 export const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: LucideIcon }> = [
-  { id: 'today', label: '今天', icon: CalendarDays },
+  { id: 'today', label: '今天', icon: Clock },
   { id: 'calendar', label: '日历', icon: Calendar },
   { id: 'todos', label: '待办', icon: CheckSquare },
   { id: 'stats', label: '统计', icon: BarChart3 },
@@ -95,6 +95,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={active}
+                aria-label={item.label}
+                title={item.label}
                 className={`nav-item pressable ${active ? 'is-active' : ''}`}
                 onClick={() => onSelectTab(item.id)}
               >
@@ -179,7 +181,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             <button
               type="button"
-              className="btn-primary pressable"
+              className="btn-primary pressable toolbar-new-btn"
               onClick={(e) => onOpenNewTodo(e.currentTarget)}
             >
               <Plus size={16} strokeWidth={2.2} />

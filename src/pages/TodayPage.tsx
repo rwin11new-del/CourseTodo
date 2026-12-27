@@ -82,7 +82,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 220, flex: 1 }}>
+          <div className="today-hero-copy">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span
                 className="tag-pill tabular-nums"
@@ -198,18 +198,8 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                     whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.99 }}
                     transition={SPRING_SNAPPY}
-                    className={`prism-glass-panel-inner ${meta.className}`}
+                    className={`prism-glass-panel-inner today-course-row ${meta.className}`}
                     onClick={(e) => onOpenCourse(course, e.currentTarget)}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '76px minmax(0, 1fr) auto',
-                      alignItems: 'center',
-                      gap: 14,
-                      padding: '13px 14px',
-                      border: '1px solid',
-                      textAlign: 'left',
-                      width: '100%',
-                    }}
                   >
                     <div className="tabular-nums" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                       <span style={{ fontSize: 14.5, fontWeight: 700 }}>{rng.start}</span>

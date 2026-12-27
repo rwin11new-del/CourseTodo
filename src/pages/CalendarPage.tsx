@@ -313,7 +313,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             transition={PAGE_SWITCH_TRANSITION}
             style={{ padding: 12 }}
           >
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, marginBottom: 6 }}>
+            <div className="calendar-month-grid" style={{ marginBottom: 6 }}>
               {WEEKDAY_SHORT.map((w) => (
                 <div
                   key={w}
@@ -329,7 +329,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 </div>
               ))}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
+            <div className="calendar-month-grid">
               {monthCells.map((d) => {
                 const iso = toIsoDate(d);
                 const inMonth = d.getMonth() === anchorDate.getMonth();
@@ -340,22 +340,15 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                   <button
                     key={iso}
                     type="button"
+                    className="calendar-month-cell"
                     onClick={() => {
                       setAnchorDate(d);
                       setMode('day');
                     }}
                     style={{
-                      minHeight: 86,
-                      padding: 8,
-                      borderRadius: 'var(--r-panel-inner)',
                       background: isToday ? 'var(--accent-soft)' : 'var(--glass-subtle-bg)',
                       border: `1px solid ${isToday ? 'var(--accent)' : 'var(--divider)'}`,
                       opacity: inMonth ? 1 : 0.42,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'flex-start',
-                      gap: 4,
-                      textAlign: 'left',
                     }}
                   >
                     <span
@@ -371,7 +364,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     {cellCourses.slice(0, 2).map((c) => (
                       <span
                         key={c.id}
-                        className={COURSE_TYPE_META[c.type].className}
+                        className={`calendar-month-tag ${COURSE_TYPE_META[c.type].className}`}
                         style={{
                           width: '100%',
                           padding: '2px 5px',

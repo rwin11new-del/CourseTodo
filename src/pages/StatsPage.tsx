@@ -178,16 +178,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
             return (
               <div
                 key={c.id}
-                className="prism-glass-panel-inner"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1fr) 120px 88px',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: '11px 12px',
-                  background: 'var(--glass-subtle-bg)',
-                  border: '1px solid var(--divider)',
-                }}
+                className="prism-glass-panel-inner stats-course-row"
               >
                 <div style={{ minWidth: 0 }}>
                   <div
@@ -208,6 +199,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
                 </div>
 
                 <div
+                  className="stats-course-bar"
                   style={{
                     height: 8,
                     borderRadius: 999,
