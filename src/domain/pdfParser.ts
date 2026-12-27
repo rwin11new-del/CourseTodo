@@ -2,7 +2,7 @@ import type { ParsedCourse, ParsedTimetable } from './types'
 
 function readWeeks(text: string, warn: () => void) {
   const weeks = new Set<number>()
-  for (const part of text.normalize('NFKC').replace(/\s/g, '').split(/[,、]/)) {
+  for (const part of text.normalize('NFKC').replace(/\s/g, '').split(/[,、;]/)) {
     const m = /^第?(\d{1,3})(?:[-–—~]第?(\d{1,3}))?周(?:\(([单双])周?\)|([单双])周?)?$/.exec(part)
     const first = Number(m?.[1])
     const last = Number(m?.[2] ?? first)
@@ -151,7 +151,8 @@ export async function parseTimetablePdf(data: ArrayBuffer | Uint8Array,
 
 export function expandSessions(courses: ParsedCourse[], firstWeekMonday: string, totalWeeks?: number) {
   const base = Date.parse(firstWeekMonday + 'T00:00:00Z')
-  if (!Number.isFinite(base) || new Date(base).toISOString().slice(0, 10) !== firstWeekMonday) return []
+  const monday = new Date(base)
+  if (monday.getUTCDay() !== 1 || monday.toISOString().slice(0, 10) !== firstWeekMonday) return []
   return courses.flatMap(({ dayOfWeek, startPeriod, endPeriod, weeks, isUnscheduled }, courseIndex) => {
     if (isUnscheduled || ![dayOfWeek, startPeriod, endPeriod].every(Number.isInteger)
       || dayOfWeek < 1 || dayOfWeek > 7 || startPeriod < 1 || endPeriod > 12 || startPeriod > endPeriod) return []
