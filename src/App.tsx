@@ -5,6 +5,8 @@ import type {
   CourseItem,
   Exam,
   NavTab,
+  ParsedCourse,
+  ParsedTimetable,
   PeriodTime,
   ReminderSettings,
   SemesterOption,
@@ -17,11 +19,18 @@ import {
   detectTodoConflicts,
   formatShortTimeNow,
   getIsoWeekday,
+  getWeekNumber,
   parseIsoDate,
 } from './data/schedule';
-import { DEFAULT_SEMESTERS, DEFAULT_TODOS, TODO_GROUPS } from './data/fallbackPreview';
-import { loadPreviewCourses, loadPreviewExams } from './data/previewAdapter';
+import { DEFAULT_TODOS, TODO_GROUPS } from './data/fallbackPreview';
+import { loadPreviewCourses, loadPreviewExams, loadPreviewSemesters } from './data/previewAdapter';
 import { createExamId, loadStoredExams, saveStoredExams } from './data/exams';
+import type { ParseTimetableResult } from './data/pdfImport';
+import {
+  buildImportedSemesterAndCourses,
+  loadStoredTimetable,
+  saveStoredTimetable,
+} from './data/timetable';
 import { AppShell } from './components/layout/AppShell';
 import { ToastSnackbar, type ToastMessage } from './components/layout/ToastSnackbar';
 import { PrismSplash } from './components/motion/PrismSplash';
@@ -32,6 +41,7 @@ import { CourseDetailModal } from './components/modals/CourseDetailModal';
 import { CreateTodoModal, type TodoDraft } from './components/modals/CreateTodoModal';
 import { ConflictDialog } from './components/modals/ConflictDialog';
 import { ConfirmDeleteExamModal, ExamModal, type ExamDraft } from './components/modals/ExamModal';
+import { ImportPreviewModal } from './components/modals/ImportPreviewModal';
 import { TodayPage } from './pages/TodayPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { TodosPage } from './pages/TodosPage';
@@ -47,19 +57,53 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
 }
 
 export const App: React.FC = () => {
+  const loadedSemesters = useMemo(() => loadPreviewSemesters(), []);
   const loaded = useMemo(() => loadPreviewCourses(), []);
   const loadedExams = useMemo(() => loadPreviewExams(), []);
+  const defaultSemesters = useMemo(() => {
+    const base = loadedSemesters.semesters;
+    if (loaded.source !== 'domain-mock') return base;
+    const known = new Set(base.map((s) => s.id));
+    const extras: SemesterOption[] = [];
+    for (const c of loaded.courses) {
+      if (!known.has(c.semesterId)) {
+        known.add(c.semesterId);
+        extras.push({
+          id: c.semesterId,
+          label: c.semesterId,
+          termCode: c.semesterId,
+          firstWeekMonday: base[0]?.firstWeekMonday ?? '2026-09-07',
+          totalWeeks: 18,
+        });
+      }
+    }
+    return extras.length > 0 ? [...base, ...extras] : base;
+  }, [loadedSemesters, loaded]);
+
+  const [initialTimetable] = useState(() =>
+    loadStoredTimetable(defaultSemesters, loaded.courses)
+  );
 
   const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [showSplash, setShowSplash] = useState(true);
 
   const [themePref, setThemePref] = useState<ThemePreference>(() => {
-    const saved = localStorage.getItem('coursetodo.theme');
-    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+    try {
+      const saved = localStorage.getItem('coursetodo.theme');
+      return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+    } catch {
+      return 'system';
+    }
   });
 
-  const [semesters, setSemesters] = useState<SemesterOption[]>(DEFAULT_SEMESTERS);
-  const [activeSemesterId, setActiveSemesterId] = useState<string>(DEFAULT_SEMESTERS[0].id);
+  const [semesters, setSemesters] = useState<SemesterOption[]>(initialTimetable.semesters);
+  const [courses, setCourses] = useState<CourseItem[]>(initialTimetable.courses);
+  const [activeSemesterId, setActiveSemesterId] = useState<string>(
+    initialTimetable.activeSemesterId
+  );
+  const [timetableNotice, setTimetableNotice] = useState<string | null>(
+    initialTimetable.notice ?? null
+  );
   const [periods, setPeriods] = useState<PeriodTime[]>(DEFAULT_PERIOD_SCHEDULE);
   const [todos, setTodos] = useState<TodoItem[]>(DEFAULT_TODOS);
   const [initialExamLoad] = useState(() => loadStoredExams(loadedExams.exams));
@@ -104,6 +148,15 @@ export const App: React.FC = () => {
   const [deleteExamAnchorRect, setDeleteExamAnchorRect] = useState<DOMRect | null>(null);
   const [deleteExamSourceEl, setDeleteExamSourceEl] = useState<HTMLElement | null>(null);
 
+  // PDF import preview state
+  const [importPreviewOpen, setImportPreviewOpen] = useState(false);
+  const [importParsed, setImportParsed] = useState<ParsedTimetable | null>(null);
+  const [importParserSource, setImportParserSource] = useState<'domain-pdf' | 'fallback-sample'>(
+    'fallback-sample'
+  );
+  const [importAnchorRect, setImportAnchorRect] = useState<DOMRect | null>(null);
+  const [importSourceEl, setImportSourceEl] = useState<HTMLElement | null>(null);
+
   // Conflict confirmation state
   const [pendingDraft, setPendingDraft] = useState<TodoDraft | null>(null);
   const [pendingConflicts, setPendingConflicts] = useState<ConflictItem[]>([]);
@@ -130,7 +183,11 @@ export const App: React.FC = () => {
       if (csMeta) csMeta.setAttribute('content', resolved);
     };
     apply();
-    localStorage.setItem('coursetodo.theme', themePref);
+    try {
+      localStorage.setItem('coursetodo.theme', themePref);
+    } catch {
+      // ignore storage failure for theme preference
+    }
 
     if (themePref === 'system') {
       const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -160,11 +217,77 @@ export const App: React.FC = () => {
     [semesters, activeSemesterId]
   );
 
-  const semesterCourses = useMemo(() => {
-    const matched = loaded.courses.filter((c) => c.semesterId === activeSemesterId);
-    // If domain mockCourses doesn't tag semesterId matching the active tab, show all for preview
-    return matched.length > 0 ? matched : loaded.courses;
-  }, [loaded.courses, activeSemesterId]);
+  const semesterCourses = useMemo(
+    () => courses.filter((c) => c.semesterId === activeSemester.id),
+    [courses, activeSemester.id]
+  );
+
+  const dataSource: 'domain-mock' | 'local-fallback' | 'imported' = activeSemester.id.startsWith(
+    'imp-'
+  )
+    ? 'imported'
+    : loaded.source;
+
+  const persistTimetable = useCallback(
+    (nextSemesters: SemesterOption[], nextCourses: CourseItem[], nextActiveId: string) => {
+      const res = saveStoredTimetable({
+        semesters: nextSemesters,
+        courses: nextCourses,
+        activeSemesterId: nextActiveId,
+      });
+      if (!res.ok) {
+        setTimetableNotice(
+          res.error === 'quota'
+            ? '本地存储空间已满，当前更改仅保存在本次会话'
+            : '浏览器本地存储不可用，已降级为内存态运行（刷新后导入数据会丢失）'
+        );
+      } else {
+        setTimetableNotice(null);
+      }
+      return res.ok;
+    },
+    []
+  );
+
+  const handleChangeSemester = (nextId: string) => {
+    setActiveSemesterId(nextId);
+    if (semesters.some((s) => s.id.startsWith('imp-'))) {
+      persistTimetable(semesters, courses, nextId);
+    }
+  };
+
+  const handlePdfParsed = (result: ParseTimetableResult, triggerEl: HTMLElement | null) => {
+    setImportParsed(result.parsed);
+    setImportParserSource(result.parserSource);
+    setImportAnchorRect(triggerEl ? triggerEl.getBoundingClientRect() : null);
+    setImportSourceEl(triggerEl);
+    setImportPreviewOpen(true);
+  };
+
+  const handleConfirmImport = (payload: {
+    semesterName: string;
+    firstWeekMonday: string;
+    totalWeeks: number;
+    courses: ParsedCourse[];
+  }) => {
+    const built = buildImportedSemesterAndCourses(semesters, payload);
+    const nextSemesters = [...semesters, built.semester];
+    const nextCourses = [...courses, ...built.courses];
+    const nextActiveId = built.semester.id;
+
+    setSemesters(nextSemesters);
+    setCourses(nextCourses);
+    setActiveSemesterId(nextActiveId);
+    setImportPreviewOpen(false);
+    setImportParsed(null);
+
+    const saved = persistTimetable(nextSemesters, nextCourses, nextActiveId);
+    showToast(
+      saved
+        ? `已导入 ${built.courses.length} 门课程`
+        : `已导入 ${built.courses.length} 门课程（当前为内存态，刷新可能丢失）`
+    );
+  };
 
   const handleOpenCourse = (course: CourseItem, el: HTMLElement) => {
     setCourseAnchorRect(el.getBoundingClientRect());
@@ -288,8 +411,15 @@ export const App: React.FC = () => {
   };
 
   const handleSubmitTodoDraft = (draft: TodoDraft) => {
-    const wd = getIsoWeekday(parseIsoDate(draft.date));
-    const coursesForDay = semesterCourses.filter((c) => !c.isUnscheduled && c.dayOfWeek === wd);
+    const draftDate = parseIsoDate(draft.date);
+    const wd = getIsoWeekday(draftDate);
+    const draftWeek = getWeekNumber(draftDate, activeSemester.firstWeekMonday);
+    const inTerm = draftWeek >= 1 && draftWeek <= activeSemester.totalWeeks;
+    const coursesForDay = inTerm
+      ? semesterCourses.filter(
+          (c) => !c.isUnscheduled && c.dayOfWeek === wd && c.weeks.includes(draftWeek)
+        )
+      : [];
     const todosForDay = todos.filter((t) => t.date === draft.date);
     const conflicts = detectTodoConflicts(draft, coursesForDay, todosForDay, periods);
 
@@ -347,7 +477,11 @@ export const App: React.FC = () => {
   };
 
   const handleUpdateSemesterStart = (id: string, firstWeekMonday: string) => {
-    setSemesters((prev) => prev.map((s) => (s.id === id ? { ...s, firstWeekMonday } : s)));
+    const nextSemesters = semesters.map((s) => (s.id === id ? { ...s, firstWeekMonday } : s));
+    setSemesters(nextSemesters);
+    if (nextSemesters.some((s) => s.id.startsWith('imp-'))) {
+      persistTimetable(nextSemesters, courses, activeSemesterId);
+    }
   };
 
   return (
@@ -359,8 +493,8 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         semesters={semesters}
-        activeSemesterId={activeSemesterId}
-        onChangeSemester={setActiveSemesterId}
+        activeSemesterId={activeSemester.id}
+        onChangeSemester={handleChangeSemester}
         themePreference={themePref}
         onCycleTheme={handleCycleTheme}
         focusSecondsLeft={focusSecondsLeft}
@@ -393,7 +527,7 @@ export const App: React.FC = () => {
                 examSaveFailed={examSaveFailed}
                 onRetrySaveExams={retrySaveExams}
                 periods={periods}
-                dataSource={loaded.source}
+                dataSource={dataSource}
                 onOpenCourse={handleOpenCourse}
                 onToggleTodo={handleToggleTodo}
                 onStartFocus={handleStartFocus}
@@ -411,6 +545,7 @@ export const App: React.FC = () => {
                 todos={todos}
                 periods={periods}
                 onOpenCourse={handleOpenCourse}
+                onPdfParsed={handlePdfParsed}
               />
             ) : activeTab === 'todos' ? (
               <TodosPage
@@ -427,8 +562,11 @@ export const App: React.FC = () => {
                 themePreference={themePref}
                 onChangeTheme={setThemePref}
                 semesters={semesters}
-                activeSemesterId={activeSemesterId}
+                activeSemesterId={activeSemester.id}
+                activeCourseCount={semesterCourses.length}
+                storageNotice={timetableNotice}
                 onUpdateSemesterStart={handleUpdateSemesterStart}
+                onPdfParsed={handlePdfParsed}
                 periods={periods}
                 onUpdatePeriod={handleUpdatePeriod}
                 onResetPeriods={() => {
@@ -438,7 +576,7 @@ export const App: React.FC = () => {
                 reminders={reminders}
                 onChangeReminders={setReminders}
                 onReplaySplash={() => setShowSplash(true)}
-                dataSource={loaded.source}
+                dataSource={dataSource}
               />
             )}
           </motion.div>
@@ -496,6 +634,19 @@ export const App: React.FC = () => {
         fallbackFocusRef={addExamBtnRef}
         onCancel={() => setDeletingExam(null)}
         onConfirm={handleConfirmDeleteExam}
+      />
+
+      <ImportPreviewModal
+        open={importPreviewOpen}
+        parsed={importParsed}
+        parserSource={importParserSource}
+        anchorRect={importAnchorRect}
+        sourceEl={importSourceEl}
+        onCancel={() => {
+          setImportPreviewOpen(false);
+          setImportParsed(null);
+        }}
+        onConfirm={handleConfirmImport}
       />
 
       <ToastSnackbar toast={toast} onDismiss={() => setToast(null)} />

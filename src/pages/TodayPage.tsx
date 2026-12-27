@@ -30,7 +30,7 @@ interface TodayPageProps {
   examSaveFailed: boolean;
   onRetrySaveExams: () => void;
   periods: PeriodTime[];
-  dataSource: 'domain-mock' | 'local-fallback';
+  dataSource: 'domain-mock' | 'local-fallback' | 'imported';
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
   onToggleTodo: (id: string) => void;
   onStartFocus: (triggerEl: HTMLElement) => void;
@@ -68,11 +68,24 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   const todayIso = toIsoDate(now);
   const weekday = getIsoWeekday(now);
   const currentWeekRaw = getWeekNumber(now, semester.firstWeekMonday);
-  const displayWeek = Math.max(1, Math.min(semester.totalWeeks, currentWeekRaw));
+  const inSemester = currentWeekRaw >= 1 && currentWeekRaw <= semester.totalWeeks;
+  const weekBadgeText =
+    currentWeekRaw < 1
+      ? '未开学'
+      : currentWeekRaw > semester.totalWeeks
+        ? '已结课'
+        : `第 ${currentWeekRaw} 周`;
 
-  const todayCourses = mergeConsecutiveCourses(
-    courses.filter((c) => !c.isUnscheduled && c.dayOfWeek === weekday)
-  );
+  const todayCourses = inSemester
+    ? mergeConsecutiveCourses(
+        courses.filter(
+          (c) =>
+            !c.isUnscheduled &&
+            c.dayOfWeek === weekday &&
+            c.weeks.includes(currentWeekRaw)
+        )
+      )
+    : [];
   const unscheduled = courses.filter((c) => c.isUnscheduled);
   const todayTodos = todos.filter((t) => t.date === todayIso);
   const doneCount = todayTodos.filter((t) => t.done).length;
@@ -107,9 +120,12 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span
                 className="tag-pill tabular-nums"
-                style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+                style={{
+                  background: inSemester ? 'var(--accent-soft)' : 'var(--slate-tag-soft)',
+                  color: inSemester ? 'var(--accent-ink)' : 'var(--slate-tag)',
+                }}
               >
-                第 {displayWeek} 周
+                {weekBadgeText}
               </span>
               <span style={{ fontSize: 13.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
                 {formatChineseDateHeader(now)}
@@ -120,6 +136,13 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                   style={{ background: 'var(--emerald-soft)', color: 'var(--emerald-ink)' }}
                 >
                   已接入 mockCourses
+                </span>
+              ) : dataSource === 'imported' ? (
+                <span
+                  className="tag-pill"
+                  style={{ background: 'var(--emerald-soft)', color: 'var(--emerald-ink)' }}
+                >
+                  已导入课表
                 </span>
               ) : null}
             </div>
@@ -245,8 +268,12 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                       <div style={{ fontSize: 15.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {course.name}
                       </div>
-                      <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>
-                        {course.location} · {course.teacher}
+                      <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span>{course.location}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{course.teacher}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{meta.label}</span>
                       </div>
                     </div>
 
@@ -274,7 +301,11 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                 fontSize: 14,
               }}
             >
-              今天暂无排课，适合推进待办或复习。
+              {inSemester
+                ? `第 ${currentWeekRaw} 周今天暂无排课，适合推进待办或复习。`
+                : currentWeekRaw < 1
+                  ? `当前尚未开学（首周周一 ${semester.firstWeekMonday}），暂无今日课程。`
+                  : `当前学期已结课（共 ${semester.totalWeeks} 周），暂无今日课程。`}
             </div>
           )}
 

@@ -1,11 +1,13 @@
 import React from 'react';
-import { Bell, RotateCcw } from '../components/icons';
+import { AlertTriangle, Bell, FileText, RotateCcw } from '../components/icons';
 import type {
   PeriodTime,
   ReminderSettings,
   SemesterOption,
   ThemePreference,
 } from '../data/types';
+import type { ParseTimetableResult } from '../data/pdfImport';
+import { PdfImportButton } from '../components/import/PdfImportControl';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { GlassDatePicker } from '../components/ui/GlassDatePicker';
 
@@ -14,14 +16,17 @@ interface SettingsPageProps {
   onChangeTheme: (next: ThemePreference) => void;
   semesters: SemesterOption[];
   activeSemesterId: string;
+  activeCourseCount: number;
+  storageNotice: string | null;
   onUpdateSemesterStart: (id: string, firstWeekMonday: string) => void;
+  onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
   periods: PeriodTime[];
   onUpdatePeriod: (period: number, field: 'start' | 'end', value: string) => void;
   onResetPeriods: () => void;
   reminders: ReminderSettings;
   onChangeReminders: (next: ReminderSettings) => void;
   onReplaySplash: () => void;
-  dataSource: 'domain-mock' | 'local-fallback';
+  dataSource: 'domain-mock' | 'local-fallback' | 'imported';
 }
 
 const GlassSwitch: React.FC<{ checked: boolean; label: string; onToggle: () => void }> = ({
@@ -52,7 +57,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onChangeTheme,
   semesters,
   activeSemesterId,
+  activeCourseCount,
+  storageNotice,
   onUpdateSemesterStart,
+  onPdfParsed,
   periods,
   onUpdatePeriod,
   onResetPeriods,
@@ -62,16 +70,52 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   dataSource,
 }) => {
   const activeSemester = semesters.find((s) => s.id === activeSemesterId) ?? semesters[0];
+  const sourceLabel =
+    dataSource === 'imported'
+      ? '已导入课表（本地存储）'
+      : dataSource === 'domain-mock'
+        ? 'src/domain/mock.ts'
+        : '本地预览回退';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* Timetable PDF import */}
+      <section className="prism-glass-panel" aria-label="课表导入">
+        <div className="section-head">
+          <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <FileText size={16} aria-hidden="true" />
+            课表导入
+          </span>
+          <span className="section-meta tabular-nums">
+            共 {semesters.length} 个学期 · 当前 {activeCourseCount} 门课程
+          </span>
+        </div>
+
+        <div className="settings-import-box">
+          <div className="settings-import-info">
+            <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+              从教务系统 PDF 导入新学期课表
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+              导入后先进入预览确认页，可编辑单门课程、核对周次与首周周一日期，确认后再写入本地存储。
+            </div>
+          </div>
+          <PdfImportButton onParsed={onPdfParsed} />
+        </div>
+
+        {storageNotice ? (
+          <div className="exams-notice-banner" role="status" style={{ marginTop: 10 }}>
+            <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span className="exams-notice-text">{storageNotice}</span>
+          </div>
+        ) : null}
+      </section>
+
       {/* Appearance & term */}
       <section className="prism-glass-panel">
         <div className="section-head">
           <span className="section-title">外观与学期</span>
-          <span className="section-meta">
-            数据源：{dataSource === 'domain-mock' ? 'src/domain/mock.ts' : '本地预览回退'}
-          </span>
+          <span className="section-meta">数据源：{sourceLabel}</span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 8px 8px' }}>

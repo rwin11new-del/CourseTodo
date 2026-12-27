@@ -168,6 +168,10 @@
   --course-online-border: rgba(96, 110, 128, 0.28);
   --course-online-ink: #384454;
 
+  --course-other-bg: rgba(100, 116, 139, 0.11);
+  --course-other-border: rgba(100, 116, 139, 0.28);
+  --course-other-ink: #334155;
+
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.32, 0, 0.22, 1);
 
@@ -305,6 +309,10 @@
   --course-online-bg: rgba(195, 206, 215, 0.14);
   --course-online-border: rgba(195, 206, 215, 0.28);
   --course-online-ink: #d7e0ea;
+
+  --course-other-bg: rgba(148, 163, 184, 0.15);
+  --course-other-border: rgba(148, 163, 184, 0.30);
+  --course-other-ink: #e2e8f0;
 
   --beam-primary-a: rgba(224, 236, 255, 0.80);
   --beam-primary-b: rgba(112, 146, 255, 0.56);

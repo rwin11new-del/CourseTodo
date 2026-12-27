@@ -9,17 +9,31 @@ interface StatsPageProps {
   courses: CourseItem[];
 }
 
-const ORDERED_TYPES: CourseType[] = ['theory', 'lab', 'computer', 'practice', 'online'];
+const ORDERED_TYPES: CourseType[] = ['theory', 'lab', 'computer', 'practice', 'online', 'other'];
 
 export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
   const rawWeek = getWeekNumber(new Date(), semester.firstWeekMonday);
-  const currentWeek = Math.max(1, Math.min(semester.totalWeeks, rawWeek));
-  const termPct = Math.round((currentWeek / Math.max(1, semester.totalWeeks)) * 100);
+  const inSemester = rawWeek >= 1 && rawWeek <= semester.totalWeeks;
+  const totalWeeksSafe = Math.max(1, semester.totalWeeks);
+  const termPct =
+    rawWeek < 1
+      ? 0
+      : rawWeek > semester.totalWeeks
+        ? 100
+        : Math.round((rawWeek / totalWeeksSafe) * 100);
+  const termLabel =
+    rawWeek < 1
+      ? '未开学'
+      : rawWeek > semester.totalWeeks
+        ? '已结课'
+        : `第 ${rawWeek}/${semester.totalWeeks} 周`;
 
   const summary = useMemo(() => {
     const totalCredits = courses.reduce((sum, c) => sum + c.credits, 0);
     const totalHours = courses.reduce((sum, c) => sum + c.hours, 0);
-    const weekClasses = courses.filter((c) => !c.isUnscheduled && c.weeks.includes(currentWeek)).length;
+    const weekClasses = inSemester
+      ? courses.filter((c) => !c.isUnscheduled && c.weeks.includes(rawWeek)).length
+      : 0;
 
     const byType = ORDERED_TYPES.map((t) => {
       const subset = courses.filter((c) => c.type === t);
@@ -34,7 +48,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
     const maxHours = Math.max(1, ...byType.map((r) => r.hours));
 
     return { totalCredits, totalHours, weekClasses, byType, maxHours };
-  }, [courses, currentWeek]);
+  }, [courses, rawWeek, inSemester]);
 
   return (
     <div className="stats-grid">
@@ -89,7 +103,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
 
           <MeniscusCup
             progress={termPct}
-            label={`第 ${currentWeek}/${semester.totalWeeks} 周`}
+            label={termLabel}
             valueText={`${termPct}%`}
             tone="emerald"
             size={112}
@@ -104,62 +118,71 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
           <span className="section-meta">{semester.termCode}</span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 8px 10px' }}>
-          {summary.byType.map((row) => {
-            const meta = COURSE_TYPE_META[row.type];
-            const barWidth = Math.max(8, Math.round((row.hours / summary.maxHours) * 100));
-            const barColor =
-              row.type === 'lab'
-                ? 'var(--emerald)'
-                : row.type === 'computer'
-                  ? 'var(--indigo)'
-                  : row.type === 'practice'
-                    ? 'var(--amber)'
-                    : row.type === 'online'
-                      ? 'var(--slate-tag)'
-                      : 'var(--accent)';
-            return (
-              <div key={row.type} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-primary)', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: '50%',
-                        background: barColor,
-                        display: 'inline-block',
-                      }}
-                    />
-                    {meta.label}
-                  </span>
-                  <span className="tabular-nums" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
-                    {row.credits.toFixed(1)} 学分 · {row.hours} 学时
-                  </span>
-                </div>
-                <div
-                  style={{
-                    height: 9,
-                    borderRadius: 999,
-                    background: 'var(--surface-segment)',
-                    overflow: 'hidden',
-                  }}
-                >
+        {summary.byType.length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 8px 10px' }}>
+            {summary.byType.map((row) => {
+              const meta = COURSE_TYPE_META[row.type];
+              const barWidth = Math.max(8, Math.round((row.hours / summary.maxHours) * 100));
+              const barColor =
+                row.type === 'lab'
+                  ? 'var(--emerald)'
+                  : row.type === 'computer'
+                    ? 'var(--indigo)'
+                    : row.type === 'practice'
+                      ? 'var(--amber)'
+                      : row.type === 'online' || row.type === 'other'
+                        ? 'var(--slate-tag)'
+                        : 'var(--accent)';
+              return (
+                <div key={row.type} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-primary)', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          background: barColor,
+                          display: 'inline-block',
+                        }}
+                      />
+                      {meta.label}
+                      <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 500 }}>
+                        ({row.count})
+                      </span>
+                    </span>
+                    <span className="tabular-nums" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
+                      {row.credits.toFixed(1)} 学分 · {row.hours} 学时
+                    </span>
+                  </div>
                   <div
                     style={{
-                      width: `${barWidth}%`,
-                      height: '100%',
+                      height: 9,
                       borderRadius: 999,
-                      background: barColor,
-                      transition: 'width 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      background: 'var(--surface-segment)',
+                      overflow: 'hidden',
                     }}
-                  />
+                  >
+                    <div
+                      style={{
+                        width: `${barWidth}%`,
+                        height: '100%',
+                        borderRadius: 999,
+                        background: barColor,
+                        transition: 'width 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div style={{ padding: '28px 12px', textAlign: 'center', color: 'var(--ink-muted)', fontSize: 13.5 }}>
+            当前学期暂无课程统计数据
+          </div>
+        )}
       </section>
 
       {/* Per-course progress */}
@@ -169,61 +192,73 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
           <span className="section-meta tabular-nums">{courses.length} 门</span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {courses.map((c) => {
-            const total = Math.max(1, c.weeks.length);
-            const attended = c.weeks.filter((w) => w < currentWeek).length;
-            const remaining = Math.max(0, total - attended);
-            const pct = Math.round((attended / total) * 100);
-            return (
-              <div
-                key={c.id}
-                className="prism-glass-panel-inner stats-course-row"
-              >
-                <div style={{ minWidth: 0 }}>
+        {courses.length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {courses.map((c) => {
+              const total = c.weeks.length;
+              const attended =
+                rawWeek < 1
+                  ? 0
+                  : rawWeek > semester.totalWeeks
+                    ? total
+                    : c.weeks.filter((w) => w < rawWeek).length;
+              const remaining = Math.max(0, total - attended);
+              const pct = total > 0 ? Math.round((attended / total) * 100) : 0;
+              const meta = COURSE_TYPE_META[c.type];
+              return (
+                <div
+                  key={c.id}
+                  className="prism-glass-panel-inner stats-course-row"
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 14.5,
+                        fontWeight: 600,
+                        color: 'var(--ink-primary)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {c.name}
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
+                      {meta.label} · {c.credits.toFixed(1)} 学分 · {c.hours} 学时
+                    </div>
+                  </div>
+
                   <div
+                    className="stats-course-bar"
                     style={{
-                      fontSize: 14.5,
-                      fontWeight: 600,
-                      color: 'var(--ink-primary)',
-                      whiteSpace: 'nowrap',
+                      height: 8,
+                      borderRadius: 999,
+                      background: 'var(--surface-segment)',
                       overflow: 'hidden',
-                      textOverflow: 'ellipsis',
                     }}
                   >
-                    {c.name}
+                    <div
+                      style={{
+                        width: `${pct}%`,
+                        height: '100%',
+                        borderRadius: 999,
+                        background: c.type === 'lab' ? 'var(--emerald)' : 'var(--accent)',
+                      }}
+                    />
                   </div>
-                  <div className="tabular-nums" style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
-                    {c.credits.toFixed(1)} 学分 · {c.hours} 学时
+
+                  <div className="tabular-nums" style={{ textAlign: 'right', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                    {total > 0 ? `${attended} / 剩 ${remaining} 周` : '无周次'}
                   </div>
                 </div>
-
-                <div
-                  className="stats-course-bar"
-                  style={{
-                    height: 8,
-                    borderRadius: 999,
-                    background: 'var(--surface-segment)',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${pct}%`,
-                      height: '100%',
-                      borderRadius: 999,
-                      background: c.type === 'lab' ? 'var(--emerald)' : 'var(--accent)',
-                    }}
-                  />
-                </div>
-
-                <div className="tabular-nums" style={{ textAlign: 'right', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                  {attended} / 剩 {remaining}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--ink-muted)', fontSize: 14 }}>
+            当前学期暂无课程，前往日历页或设置页导入课表 PDF 后即可查看统计。
+          </div>
+        )}
       </section>
     </div>
   );

@@ -1,5 +1,5 @@
-import type { CourseItem, CourseType, Exam } from './types';
-import { FALLBACK_COURSES, FALLBACK_EXAMS } from './fallbackPreview';
+import type { CourseItem, CourseType, Exam, SemesterOption } from './types';
+import { FALLBACK_COURSES, FALLBACK_EXAMS, DEFAULT_SEMESTERS } from './fallbackPreview';
 import { isValidExamTime, isValidIsoDate } from './exams';
 
 /**
@@ -24,7 +24,20 @@ type RawMockExam = {
   [key: string]: unknown;
 };
 
+type RawMockSemester = {
+  id?: unknown;
+  name?: unknown;
+  label?: unknown;
+  termCode?: unknown;
+  firstMonday?: unknown;
+  firstWeekMonday?: unknown;
+  weeks?: unknown;
+  totalWeeks?: unknown;
+  [key: string]: unknown;
+};
+
 type DomainMockModule = {
+  mockSemesters?: RawMockSemester[];
   mockCourses?: RawMockCourse[];
   mockExams?: RawMockExam[];
 };
@@ -38,7 +51,8 @@ function inferCourseType(raw: RawMockCourse): CourseType {
   if (hint.includes('lab') || hint.includes('实验') || hint.includes('\u2606')) return 'lab';
   if (hint.includes('computer') || hint.includes('上机') || hint.includes('\u25c6')) return 'computer';
   if (hint.includes('practice') || hint.includes('实践') || hint.includes('\u25a0')) return 'practice';
-  if (hint.includes('online') || hint.includes('网课') || hint.includes('其他')) return 'online';
+  if (hint.includes('online') || hint.includes('网课')) return 'online';
+  if (hint.includes('other') || hint.includes('其他')) return 'other';
   return 'theory';
 }
 
@@ -120,6 +134,53 @@ function normalizeCourse(raw: RawMockCourse, index: number): CourseItem {
     note: typeof raw.note === 'string' ? raw.note : undefined,
     isUnscheduled,
   };
+}
+
+export interface LoadedSemestersResult {
+  semesters: SemesterOption[];
+  source: 'domain-mock' | 'local-fallback';
+}
+
+export function loadPreviewSemesters(): LoadedSemestersResult {
+  const mod = domainModules['../domain/mock.ts'];
+  if (mod && Array.isArray(mod.mockSemesters) && mod.mockSemesters.length > 0) {
+    const normalized: SemesterOption[] = [];
+    mod.mockSemesters.forEach((raw, idx) => {
+      if (!raw || typeof raw !== 'object') return;
+      const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `domain-sem-${idx}`;
+      const label =
+        typeof raw.label === 'string' && raw.label.trim()
+          ? raw.label.trim()
+          : typeof raw.name === 'string' && raw.name.trim()
+            ? raw.name.trim()
+            : id;
+      const termCode =
+        typeof raw.termCode === 'string' && raw.termCode.trim()
+          ? raw.termCode.trim()
+          : typeof raw.name === 'string' && raw.name.trim()
+            ? raw.name.trim()
+            : id;
+      const rawStart =
+        typeof raw.firstWeekMonday === 'string' && isValidIsoDate(raw.firstWeekMonday)
+          ? raw.firstWeekMonday.trim()
+          : typeof raw.firstMonday === 'string' && isValidIsoDate(raw.firstMonday)
+            ? raw.firstMonday.trim()
+            : '2026-09-07';
+      const rawWeeks = Number(raw.totalWeeks ?? raw.weeks ?? 18);
+      const totalWeeks = Number.isFinite(rawWeeks) ? Math.max(1, Math.min(30, Math.round(rawWeeks))) : 18;
+      normalized.push({
+        id,
+        label,
+        termCode,
+        firstWeekMonday: rawStart,
+        totalWeeks,
+      });
+    });
+    if (normalized.length > 0) {
+      return { semesters: normalized, source: 'domain-mock' };
+    }
+  }
+  return { semesters: DEFAULT_SEMESTERS, source: 'local-fallback' };
 }
 
 export interface LoadedCoursesResult {
