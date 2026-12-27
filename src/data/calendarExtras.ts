@@ -469,3 +469,167 @@ export function isDateInVacation(
   const badge = getSemesterStatusBadge(dateIso, semester, allSemesters, exams, holidayOverrides);
   return { inVacation: badge.kind === 'vacation', name: badge.label };
 }
+
+export interface StatusDisplayInfo {
+  kind: 'week' | 'short-holiday' | 'vacation';
+  label: string;
+  weekNumber: number;
+  holidayName: string | null;
+  inSemester: boolean;
+}
+
+/**
+ * Shared status pill formatter for TodayPage & CalendarPage:
+ * - Normal teaching week -> "第 N 周"
+ * - Teaching week + legal holiday or rest adjustDay -> "第 N 周 · 国庆节" / "第 N 周 · 调休"
+ * - Winter/summer/custom vacation -> concrete vacation name (e.g. "寒假" / "暑假")
+ */
+export function getStatusDisplay(
+  dateIso: string,
+  semester: SemesterOption,
+  allSemesters: SemesterOption[],
+  exams: Exam[],
+  holidayOverrides: Record<string, HolidayOverride>,
+  adjustDays: AdjustDayItem[] = []
+): StatusDisplayInfo {
+  const base = getSemesterStatusBadge(
+    dateIso,
+    semester,
+    allSemesters,
+    exams,
+    holidayOverrides
+  );
+  if (base.kind === 'vacation') {
+    return {
+      kind: 'vacation',
+      label: base.label,
+      weekNumber: base.weekNumber,
+      holidayName: base.label,
+      inSemester: base.inSemester,
+    };
+  }
+
+  const lunarHoliday = getLunarInfo(dateIso).holiday;
+  const restAdjust = adjustDays.find((a) => a.date === dateIso && a.kind === 'rest');
+  const shortHoliday = lunarHoliday ?? (restAdjust ? restAdjust.name || '调休' : null);
+
+  if (shortHoliday) {
+    return {
+      kind: 'short-holiday',
+      label: `第 ${base.weekNumber} 周 · ${shortHoliday}`,
+      weekNumber: base.weekNumber,
+      holidayName: shortHoliday,
+      inSemester: base.inSemester,
+    };
+  }
+
+  return {
+    kind: 'week',
+    label: base.label,
+    weekNumber: base.weekNumber,
+    holidayName: null,
+    inSemester: base.inSemester,
+  };
+}
+
+function daysBetweenCivil(from: Date, to: Date): number {
+  const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((b - a) / 86_400_000);
+}
+
+function buildClampedDate(year: number, month1: number, day1: number): Date {
+  const lastDayOfMonth = new Date(year, month1, 0).getDate();
+  return new Date(year, month1 - 1, Math.min(day1, lastDayOfMonth));
+}
+
+export function formatFriendlyDays(days: number): string {
+  const abs = Math.abs(days);
+  if (abs === 0) return '今天';
+  if (abs < 365) return `${abs} 天`;
+  const years = Math.floor(abs / 365);
+  const rem = abs % 365;
+  if (rem === 0) return `${years} 年`;
+  if (rem >= 30) {
+    const months = Math.floor(rem / 30);
+    return `${years} 年 ${months} 个月`;
+  }
+  return `${years} 年 ${rem} 天`;
+}
+
+export interface AnniversaryTiming {
+  isToday: boolean;
+  prevLabel: string;
+  nextLabel: string;
+  displayDate: string;
+  repeatLabel: string;
+}
+
+export function getAnniversaryTiming(
+  item: AnniversaryItem,
+  now: Date
+): AnniversaryTiming {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const isMmDd = item.date.length === 5;
+
+  if (item.repeatYearly) {
+    const parts = (isMmDd ? item.date : item.date.slice(5, 10)).split('-').map((n) => parseInt(n, 10));
+    const m = parts[0] || 1;
+    const d = parts[1] || 1;
+    const thisYear = buildClampedDate(today.getFullYear(), m, d);
+    const diff = daysBetweenCivil(today, thisYear);
+
+    if (diff === 0) {
+      const prevYear = buildClampedDate(today.getFullYear() - 1, m, d);
+      const passed = Math.abs(daysBetweenCivil(prevYear, today));
+      return {
+        isToday: true,
+        prevLabel: `距上次已过 ${formatFriendlyDays(passed)}`,
+        nextLabel: '就是今天',
+        displayDate: `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+        repeatLabel: '每年重复',
+      };
+    }
+
+    const prevDate = diff < 0 ? thisYear : buildClampedDate(today.getFullYear() - 1, m, d);
+    const nextDate = diff > 0 ? thisYear : buildClampedDate(today.getFullYear() + 1, m, d);
+    const passedDays = Math.abs(daysBetweenCivil(prevDate, today));
+    const leftDays = Math.abs(daysBetweenCivil(today, nextDate));
+
+    return {
+      isToday: false,
+      prevLabel: `已过 ${formatFriendlyDays(passedDays)}`,
+      nextLabel: `还剩 ${formatFriendlyDays(leftDays)}`,
+      displayDate: `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+      repeatLabel: '每年重复',
+    };
+  }
+
+  const target = parseIsoDate(item.date);
+  const diff = daysBetweenCivil(today, target);
+  if (diff === 0) {
+    return {
+      isToday: true,
+      prevLabel: '已到达',
+      nextLabel: '就是今天',
+      displayDate: item.date,
+      repeatLabel: '一次性',
+    };
+  }
+  if (diff < 0) {
+    return {
+      isToday: false,
+      prevLabel: `已过 ${formatFriendlyDays(diff)}`,
+      nextLabel: '已过日期',
+      displayDate: item.date,
+      repeatLabel: '一次性',
+    };
+  }
+  return {
+    isToday: false,
+    prevLabel: '尚未到来',
+    nextLabel: `还剩 ${formatFriendlyDays(diff)}`,
+    displayDate: item.date,
+    repeatLabel: '一次性',
+  };
+}

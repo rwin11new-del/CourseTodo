@@ -68,7 +68,7 @@ import { SakuraTrail } from './components/motion/SakuraTrail';
 import { launchDropletFlight } from './components/motion/DropletFlight';
 import { PAGE_SWITCH_TRANSITION } from './components/motion/springs';
 import { CourseDetailModal } from './components/modals/CourseDetailModal';
-import { CreateTodoModal, type TodoDraft } from './components/modals/CreateTodoModal';
+import { CreateTodoModal, type TodoBatchDraft, type TodoDraft } from './components/modals/CreateTodoModal';
 import { ConflictDialog } from './components/modals/ConflictDialog';
 import { ConfirmDeleteExamModal, ExamModal, type ExamDraft } from './components/modals/ExamModal';
 import { ImportPreviewModal } from './components/modals/ImportPreviewModal';
@@ -183,6 +183,7 @@ export const App: React.FC = () => {
   const [newTodoOpen, setNewTodoOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
   const [todoInitialDraft, setTodoInitialDraft] = useState<TodoDraft | null>(null);
+  const [todoInitialBatchDraft, setTodoInitialBatchDraft] = useState<TodoBatchDraft | null>(null);
   const [todoDefaultGroup, setTodoDefaultGroup] = useState<string | undefined>(undefined);
   const [todoAnchorRect, setTodoAnchorRect] = useState<DOMRect | null>(null);
   const [todoSourceEl, setTodoSourceEl] = useState<HTMLElement | null>(null);
@@ -207,6 +208,7 @@ export const App: React.FC = () => {
 
   // Conflict confirmation state
   const [pendingDraft, setPendingDraft] = useState<TodoDraft | null>(null);
+  const [pendingBatchDraft, setPendingBatchDraft] = useState<TodoBatchDraft | null>(null);
   const [pendingConflicts, setPendingConflicts] = useState<ConflictItem[]>([]);
 
   // Snackbar toast
@@ -310,9 +312,8 @@ export const App: React.FC = () => {
 
   const handleChangeSemester = (nextId: string) => {
     setActiveSemesterId(nextId);
-    if (semesters.some((s) => isImportedSemester(s))) {
-      persistTimetable(semesters, courses, nextId);
-    }
+    const ok = persistTimetable(semesters, courses, nextId);
+    showToast(ok ? '已切换当前学期' : '已切换当前学期（未能写入本地存储）');
   };
 
   const handlePdfParsed = (result: ParseTimetableResult, triggerEl: HTMLElement | null) => {
@@ -595,6 +596,7 @@ export const App: React.FC = () => {
   const handleOpenNewTodo = (el: HTMLElement, defaultGroup?: string) => {
     setEditingTodo(null);
     setTodoInitialDraft(null);
+    setTodoInitialBatchDraft(null);
     setTodoDefaultGroup(defaultGroup);
     setTodoAnchorRect(el.getBoundingClientRect());
     setTodoSourceEl(el);
@@ -604,6 +606,7 @@ export const App: React.FC = () => {
   const handleOpenEditTodo = (todo: TodoItem, el: HTMLElement) => {
     setEditingTodo(todo);
     setTodoInitialDraft(null);
+    setTodoInitialBatchDraft(null);
     setTodoDefaultGroup(undefined);
     setTodoAnchorRect(el.getBoundingClientRect());
     setTodoSourceEl(el);
@@ -770,8 +773,80 @@ export const App: React.FC = () => {
     setNewTodoOpen(false);
     setEditingTodo(null);
     setTodoInitialDraft(null);
+    setTodoInitialBatchDraft(null);
     setPendingDraft(null);
+    setPendingBatchDraft(null);
     setPendingConflicts([]);
+  };
+
+  const commitBatchTodos = (batch: TodoBatchDraft) => {
+    let nextGroups = todoGroups;
+    if (batch.group && !todoGroups.includes(batch.group)) {
+      nextGroups = [...todoGroups, batch.group];
+      setTodoGroups(nextGroups);
+    }
+    const created: TodoItem[] = batch.dates.map((date) => ({
+      id: createTodoId(),
+      title: batch.title,
+      group: batch.group,
+      date,
+      allDay: batch.allDay,
+      startTime: batch.allDay ? undefined : batch.startTime,
+      endTime: batch.allDay ? undefined : batch.endTime,
+      note: batch.note,
+      done: false,
+    }));
+    const nextTodos = [...created, ...todos];
+    setTodos(nextTodos);
+    persistTodos(nextGroups, nextTodos);
+    setNewTodoOpen(false);
+    setEditingTodo(null);
+    setTodoInitialDraft(null);
+    setTodoInitialBatchDraft(null);
+    setPendingDraft(null);
+    setPendingBatchDraft(null);
+    setPendingConflicts([]);
+    showToast(`已批量创建 ${created.length} 条待办`);
+  };
+
+  const handleSubmitBatchTodo = (batch: TodoBatchDraft) => {
+    const allConflicts: ConflictItem[] = [];
+    for (const date of batch.dates) {
+      const coursesForDay = getEffectiveCoursesForDate(
+        date,
+        activeSemester,
+        semesterCourses,
+        overrides,
+        calendarExtras.adjustDays
+      );
+      const todosForDay = todos.filter((t) => t.date === date);
+      const dayConflicts = detectTodoConflicts(
+        {
+          date,
+          allDay: batch.allDay,
+          startTime: batch.startTime,
+          endTime: batch.endTime,
+        },
+        coursesForDay,
+        todosForDay,
+        periods
+      );
+      for (const c of dayConflicts) {
+        allConflicts.push({
+          ...c,
+          id: `${date}-${c.id}`,
+          detail: `${date} · ${c.detail}`,
+        });
+      }
+    }
+    if (allConflicts.length > 0) {
+      setNewTodoOpen(false);
+      setPendingDraft(null);
+      setPendingBatchDraft(batch);
+      setPendingConflicts(allConflicts);
+      return;
+    }
+    commitBatchTodos(batch);
   };
 
   const handleSubmitTodoDraft = (draft: TodoDraft) => {
@@ -885,9 +960,31 @@ export const App: React.FC = () => {
     }
     const nextSemesters = semesters.map((s) => (s.id === id ? { ...s, firstWeekMonday } : s));
     setSemesters(nextSemesters);
-    if (nextSemesters.some((s) => isImportedSemester(s))) {
-      persistTimetable(nextSemesters, courses, activeSemesterId);
+    const ok = persistTimetable(nextSemesters, courses, activeSemesterId);
+    showToast(ok ? '已更新首周周一并保存' : '首周周一已更新，但未能写入本地存储');
+  };
+
+  const handleUpdateSemesterInfo = (
+    id: string,
+    patch: { label: string; firstWeekMonday: string; totalWeeks: number }
+  ) => {
+    if (!isMondayIso(patch.firstWeekMonday)) {
+      showToast('首周周一必须是星期一，未能保存');
+      return;
     }
+    const nextSemesters = semesters.map((s) =>
+      s.id === id
+        ? {
+            ...s,
+            label: patch.label,
+            firstWeekMonday: patch.firstWeekMonday,
+            totalWeeks: patch.totalWeeks,
+          }
+        : s
+    );
+    setSemesters(nextSemesters);
+    const ok = persistTimetable(nextSemesters, courses, activeSemesterId);
+    showToast(ok ? '学期信息已保存' : '学期信息已更新，但未能写入本地存储');
   };
 
   return (
@@ -898,9 +995,6 @@ export const App: React.FC = () => {
       <AppShell
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        semesters={semesters}
-        activeSemesterId={activeSemester.id}
-        onChangeSemester={handleChangeSemester}
         themePreference={themePref}
         onCycleTheme={handleCycleTheme}
         focusSecondsLeft={focusSecondsLeft}
@@ -952,6 +1046,7 @@ export const App: React.FC = () => {
                 onStartFocus={handleStartFocus}
                 onOpenNewTodo={handleOpenNewTodo}
                 onNavigateTodos={() => setActiveTab('todos')}
+                onNavigateSettings={() => setActiveTab('settings')}
                 onAddExam={handleAddExam}
                 onEditExam={handleEditExam}
                 onRequestDeleteExam={handleRequestDeleteExam}
@@ -972,7 +1067,6 @@ export const App: React.FC = () => {
                 todos={todos}
                 periods={periods}
                 onOpenCourse={handleOpenCourse}
-                onPdfParsed={handlePdfParsed}
               />
             ) : activeTab === 'todos' ? (
               <TodosPage
@@ -997,7 +1091,9 @@ export const App: React.FC = () => {
                 semesters={semesters}
                 activeSemesterId={activeSemester.id}
                 activeCourseCount={semesterCourses.length}
+                onChangeSemester={handleChangeSemester}
                 onUpdateSemesterStart={handleUpdateSemesterStart}
+                onUpdateSemesterInfo={handleUpdateSemesterInfo}
                 onPdfParsed={handlePdfParsed}
                 periods={periods}
                 onUpdatePeriod={handleUpdatePeriod}
@@ -1042,28 +1138,42 @@ export const App: React.FC = () => {
         defaultGroup={todoDefaultGroup}
         editingTodo={editingTodo}
         initialDraft={todoInitialDraft}
+        initialBatchDraft={todoInitialBatchDraft}
         onClose={() => {
           setNewTodoOpen(false);
           setEditingTodo(null);
           setTodoInitialDraft(null);
+          setTodoInitialBatchDraft(null);
         }}
         onSubmit={handleSubmitTodoDraft}
+        onSubmitBatch={handleSubmitBatchTodo}
       />
 
       <ConflictDialog
-        open={pendingDraft !== null && pendingConflicts.length > 0}
+        open={(pendingDraft !== null || pendingBatchDraft !== null) && pendingConflicts.length > 0}
         conflicts={pendingConflicts}
-        pendingTitle={pendingDraft?.title ?? ''}
+        pendingTitle={pendingBatchDraft?.title ?? pendingDraft?.title ?? ''}
         mode={pendingDraft?.id ? 'edit' : 'create'}
+        batchCount={pendingBatchDraft?.dates.length}
         onCancel={() => {
           const draft = pendingDraft;
+          const batch = pendingBatchDraft;
           setPendingConflicts([]);
           setPendingDraft(null);
-          if (draft) setTodoInitialDraft(draft);
+          setPendingBatchDraft(null);
+          if (batch) {
+            setTodoInitialBatchDraft(batch);
+          } else if (draft) {
+            setTodoInitialDraft(draft);
+          }
           setNewTodoOpen(true);
         }}
         onConfirm={() => {
-          if (pendingDraft) commitTodo(pendingDraft);
+          if (pendingBatchDraft) {
+            commitBatchTodos(pendingBatchDraft);
+          } else if (pendingDraft) {
+            commitTodo(pendingDraft);
+          }
         }}
       />
 

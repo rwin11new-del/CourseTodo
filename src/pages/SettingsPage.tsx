@@ -20,6 +20,7 @@ import type { ParseTimetableResult } from '../data/pdfImport';
 import { PdfImportButton } from '../components/import/PdfImportControl';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { GlassDatePicker } from '../components/ui/GlassDatePicker';
+import { GlassSelect } from '../components/ui/GlassSelect';
 
 interface SettingsPageProps {
   themePreference: ThemePreference;
@@ -27,7 +28,9 @@ interface SettingsPageProps {
   semesters: SemesterOption[];
   activeSemesterId: string;
   activeCourseCount: number;
+  onChangeSemester: (id: string) => void;
   onUpdateSemesterStart: (id: string, firstWeekMonday: string) => void;
+  onUpdateSemesterInfo: (id: string, patch: { label: string; firstWeekMonday: string; totalWeeks: number }) => void;
   onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
   periods: PeriodTime[];
   onUpdatePeriod: (period: number, field: 'start' | 'end', value: string) => void;
@@ -75,7 +78,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   semesters,
   activeSemesterId,
   activeCourseCount,
+  onChangeSemester,
   onUpdateSemesterStart,
+  onUpdateSemesterInfo,
   onPdfParsed,
   periods,
   onUpdatePeriod,
@@ -125,6 +130,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [annDate, setAnnDate] = useState('01-01');
   const [annRepeat, setAnnRepeat] = useState(true);
   const [annError, setAnnError] = useState('');
+
+  const [semLabelDraft, setSemLabelDraft] = useState(activeSemester.label);
+  const [semWeeksDraft, setSemWeeksDraft] = useState(String(activeSemester.totalWeeks));
+  const [semMondayDraft, setSemMondayDraft] = useState(activeSemester.firstWeekMonday);
+  const [semInfoError, setSemInfoError] = useState('');
+
+  useEffect(() => {
+    setSemLabelDraft(activeSemester.label);
+    setSemWeeksDraft(String(activeSemester.totalWeeks));
+    setSemMondayDraft(activeSemester.firstWeekMonday);
+    setSemInfoError('');
+  }, [activeSemester.id, activeSemester.label, activeSemester.totalWeeks, activeSemester.firstWeekMonday]);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     return Notification.permission;
@@ -219,11 +236,63 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: 8,
+              gap: 10,
               paddingTop: 12,
               borderTop: '1px solid var(--divider)',
             }}
           >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                  切换当前学期
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  全部学期切换与课表编辑已统一收口至此处
+                </div>
+              </div>
+              <div style={{ width: 'min(260px, 100%)' }}>
+                <GlassSelect
+                  ariaLabel="切换当前学期"
+                  value={activeSemester.id}
+                  onChange={onChangeSemester}
+                  options={semesters.map((s) => ({
+                    value: s.id,
+                    label: s.label || s.termCode,
+                  }))}
+                />
+              </div>
+            </div>
+
+            <div className="form-row-2" style={{ paddingTop: 4 }}>
+              <label className="form-field">
+                <span className="form-label">学期名称</span>
+                <input
+                  className="form-input"
+                  style={{ height: 38 }}
+                  value={semLabelDraft}
+                  onChange={(e) => {
+                    setSemLabelDraft(e.target.value);
+                    if (semInfoError) setSemInfoError('');
+                  }}
+                />
+              </label>
+              <label className="form-field">
+                <span className="form-label">总周数</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  className="form-input tabular-nums"
+                  style={{ height: 38 }}
+                  value={semWeeksDraft}
+                  onChange={(e) => {
+                    setSemWeeksDraft(e.target.value);
+                    if (semInfoError) setSemInfoError('');
+                  }}
+                />
+              </label>
+            </div>
+
             <div
               style={{
                 display: 'flex',
@@ -244,9 +313,50 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <GlassDatePicker
                 ariaLabel="当前学期首周周一"
                 style={{ width: 'min(180px, 100%)', height: 38 }}
-                value={activeSemester.firstWeekMonday}
-                onChange={handleSemesterStartChange}
+                value={semMondayDraft}
+                onChange={(iso) => {
+                  setSemMondayDraft(iso);
+                  handleSemesterStartChange(iso);
+                }}
               />
+            </div>
+
+            {semInfoError ? (
+              <p role="alert" style={{ fontSize: 12.5, color: 'var(--rose)', fontWeight: 500 }}>
+                {semInfoError}
+              </p>
+            ) : null}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ height: 34, padding: '0 14px', fontSize: 13 }}
+                onClick={() => {
+                  const trimmedLabel = semLabelDraft.trim();
+                  const parsedWeeks = Math.round(Number(semWeeksDraft));
+                  if (!trimmedLabel) {
+                    setSemInfoError('学期名称不能为空');
+                    return;
+                  }
+                  if (!Number.isFinite(parsedWeeks) || parsedWeeks < 1 || parsedWeeks > 30) {
+                    setSemInfoError('总周数须在 1 到 30 之间');
+                    return;
+                  }
+                  if (!isMondayIso(semMondayDraft)) {
+                    setSemInfoError('首周周一必须是星期一');
+                    return;
+                  }
+                  setSemInfoError('');
+                  onUpdateSemesterInfo(activeSemester.id, {
+                    label: trimmedLabel,
+                    firstWeekMonday: semMondayDraft,
+                    totalWeeks: parsedWeeks,
+                  });
+                }}
+              >
+                <span>保存学期信息</span>
+              </button>
             </div>
 
             {startDateError ? (
@@ -257,7 +367,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <button
                     type="button"
                     className="btn-glass exams-retry-btn"
-                    onClick={() => handleSemesterStartChange(startDateError.suggestedMonday!)}
+                    onClick={() => {
+                      const snapped = startDateError.suggestedMonday!;
+                      setSemMondayDraft(snapped);
+                      handleSemesterStartChange(snapped);
+                    }}
                   >
                     <span>设为该周周一（{startDateError.suggestedMonday}）</span>
                   </button>

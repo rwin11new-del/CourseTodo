@@ -1,6 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertTriangle, ChevronLeft, ChevronRight, CalendarDays, RotateCcw } from '../components/icons';
+import { ChevronLeft, ChevronRight, CalendarDays, RotateCcw } from '../components/icons';
 import type { CalendarViewMode, CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
 import {
   COURSE_TYPE_META,
@@ -25,9 +25,8 @@ import {
   getExamsForDate,
   getLunarInfo,
   getSemesterStatusBadge,
+  getStatusDisplay,
 } from '../data/calendarExtras';
-import type { ParseTimetableResult } from '../data/pdfImport';
-import { PdfImportButton, type PdfImportButtonHandle } from '../components/import/PdfImportControl';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { PAGE_SWITCH_TRANSITION } from '../components/motion/springs';
 
@@ -45,7 +44,6 @@ interface CalendarPageProps {
   todos: TodoItem[];
   periods: PeriodTime[];
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
-  onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
 }
 
 export const CalendarPage: React.FC<CalendarPageProps> = ({
@@ -62,12 +60,9 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   todos,
   periods,
   onOpenCourse,
-  onPdfParsed,
 }) => {
   const [mode, setMode] = useState<CalendarViewMode>('week');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
-  const [importError, setImportError] = useState<string | null>(null);
-  const pdfImportRef = useRef<PdfImportButtonHandle>(null);
 
   const allUnscheduled = useMemo(() => courses.filter((c) => c.isUnscheduled), [courses]);
 
@@ -76,12 +71,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const weekDateIsos = useMemo(() => weekDays.map((d) => toIsoDate(d)), [weekStart.getTime()]);
   const weekNumberRaw = getWeekNumber(weekStart, semester.firstWeekMonday);
   const weekInSemester = weekNumberRaw >= 1 && weekNumberRaw <= semester.totalWeeks;
-  const weekStatusBadge = getSemesterStatusBadge(
+  const weekStatusBadge = getStatusDisplay(
     toIsoDate(weekStart),
     semester,
     allSemesters,
     exams,
-    holidayOverrides
+    holidayOverrides,
+    adjustDays
   );
 
   const weekCoursesByDate = useMemo(() => {
@@ -102,12 +98,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const dayWeekRaw = getWeekNumber(anchorDate, semester.firstWeekMonday);
   const dayInSemester = dayWeekRaw >= 1 && dayWeekRaw <= semester.totalWeeks;
   const dayIso = toIsoDate(anchorDate);
-  const dayStatusBadge = getSemesterStatusBadge(
+  const dayStatusBadge = getStatusDisplay(
     dayIso,
     semester,
     allSemesters,
     exams,
-    holidayOverrides
+    holidayOverrides,
+    adjustDays
   );
   const dayLunar = getLunarInfo(dayIso);
   const dayExams = getExamsForDate(dayIso, exams);
@@ -211,13 +208,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           </div>
 
           <div className="calendar-toolbar-actions">
-            <PdfImportButton
-              ref={pdfImportRef}
-              compact
-              showInlineError={false}
-              onParsed={onPdfParsed}
-              onErrorChange={setImportError}
-            />
             <SegmentedDroplet<CalendarViewMode>
               ariaLabel="切换日历视图"
               value={mode}
@@ -236,27 +226,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             <span className="tag-pill tag-pill-mock-warn">
               暂时接入 mockCourses · 未导入课表 · 仅供展示
             </span>
-          </div>
-        ) : null}
-
-        {importError ? (
-          <div className="form-error-banner calendar-import-error" role="alert">
-            <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
-            <span className="pdf-import-error-text">{importError}</span>
-            <button
-              type="button"
-              className="btn-glass exams-retry-btn"
-              onClick={() => pdfImportRef.current?.openPicker()}
-            >
-              <span>重试</span>
-            </button>
-            <button
-              type="button"
-              className="btn-glass exams-retry-btn"
-              onClick={() => setImportError(null)}
-            >
-              <span>关闭</span>
-            </button>
           </div>
         ) : null}
       </div>
