@@ -16,11 +16,11 @@
 
 ## 现在在做什么
 
-- 候选分支 phase1-candidate 已合入后端 f2afa63：原生窗口 minWidth/minHeight 由 920×620 调至 390×450（JSON 校验通过，其余配置不变）；含前端 632b15e（樱花自然下落停帧、关闭零重影、导航钴蓝选中）、弹窗双向 Tab/焦点恢复、MeniscusCup 双层波浪遮罩、侧栏连按方向键及 12 组多比例/缩放适配。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
-- 正在只读复验与修复：测试 A 首轮 2327faf 通过（无阻断，2 项 Low）；增量 2327faf..93a61c2 发现 1 项阻断——深色分段控件选中态文字 #8eaeff 对合成背景对比度约 3.39:1（<4.5:1），增量其余项通过。Copilot 测试 B（ctx_f49d62f90b50）对 93a61c2 独立只读复验通过项见记录；提出 P1 MeniscusCup 夹在 4–98%、P1 原生窗口最小尺寸 920×620（已由后端 f2afa63 修复）；P2 提醒全局设置缺独立持久化表、previewAdapter 仅消费 mockCourses 忽略 mockComponents/mockSessions；Low 非模态 GlassSelect 文档边界 Tab 被吞。前端正修复分段控件对比度、MeniscusCup 端点与非模态 Tab 边界（task_8111bcb73875），完成后更新候选并再交 A/B 增量复验、独立盲审。P2 两项记入阶段二待办。
+- 候选分支 phase1-candidate 已合入前端 1b3991e 与后端 f2afa63：深色分段控件选中态改为深钴蓝玻璃 thumb（实测 6.69–6.71:1；浅色 7.44:1；侧栏浅 5.80:1 / 深 4.91:1，带 2px 钴蓝焦点环）、MeniscusCup 真实 0%–100% 端点（0% 无残留、100% 全满，几何中心双层遮罩与对比度保持）、非模态 GlassSelect/GlassDatePicker 文档边界 Tab 放行（模态框仍循环约束）；原生窗口 minWidth/minHeight 由 920×620 调至 390×450；含前端 632b15e（樱花自然下落停帧、关闭零重影、导航钴蓝选中）、弹窗双向 Tab/焦点恢复、侧栏连按方向键及 12 组多比例/缩放适配。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
+- 下一步：总控在合并后候选上自测构建/领域测试/审计，并交测试 A、Copilot 测试 B 做最终增量只读复验与独立审查员增量盲审；通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话（ctx_5385953776c9 / task_dfc97841272c）的 2327faf 及 93a61c2 任何报告与结论全部作废、不计入验收，不得引用；Opus 会话已停止并禁用。**
-- 独立盲审已完成 2327faf 与增量 93a61c2 两轮，增量通过；唯一保留意见为阶段二范围的前端 SQL 接线/capability。4 项 app-craft audit FAIL 为脚本单文件目标误报（总控将候选全套源码组装后本地审计 100/100、0 FAIL/0 WARN），浏览器 9 组视口矩阵五页与弹窗通过；原生 Tauri 构建因本机缺 Rust 未测。
-- 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、提醒全局设置（提前量/托盘/自启）持久化、前端 SQLite 持久化与 capability。最终修复通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
+- 独立盲审已完成 2327faf、增量 93a61c2 两轮（增量通过）；唯一保留意见为阶段二范围的前端 SQL 接线/capability。4 项 app-craft audit FAIL 经复核为脚本单文件目标误报（总控将候选全套源码组装后本地审计 100/100、0 FAIL/0 WARN），浏览器 9 组视口矩阵五页与弹窗通过；原生 Tauri 构建因本机缺 Rust 未测。
+- 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、提醒全局设置（提前量/托盘/自启）持久化、前端 SQLite 持久化与 capability。
 ## 刚干完什么
 
 - 前端 38c087b/3d03bd8：弹窗内弹层双向 Tab 焦点顺序与外点关闭焦点恢复（focusOrder.ts、GlassSelect、GlassDatePicker、InPlaceModal）、MeniscusCup 几何中心双层波浪遮罩（去方框/去上浮下沉，全填充段最低对比度 ≥5.12:1，水面下 6.14–9.62:1，动画零漂移）、侧栏同帧连按键盘导航及 12 组多比例/缩放（16:9/16:10/21:9/4:3/390px/720px/80%/125%/150%）比例自适应与 DPR/字体重测；已通过 npm run build、app-craft-pro audit（91/100，FAIL 0）与 Playwright 实测（0 控制台错误），已合并入 phase1-candidate。

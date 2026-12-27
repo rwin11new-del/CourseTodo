@@ -24,10 +24,12 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
   tone = 'emerald',
   size = 108,
 }) => {
-  const clamped = Math.max(4, Math.min(98, Math.round(progress)));
+  const clamped = Math.max(0, Math.min(100, Math.round(progress)));
   const uid = React.useId().replace(/:/g, '');
   const waterTop = 100 - clamped;
   const cornerRadius = 26;
+  const isEmpty = clamped === 0;
+  const isFull = clamped === 100;
 
   const frontColor = tone === 'emerald' ? '#70fc8e' : '#2849c8';
   const backColor = tone === 'emerald' ? '#4be86d' : '#3765f6';
@@ -112,35 +114,50 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
           </linearGradient>
         </defs>
 
-        {/* Unified translucent interior + clipped animated waves + dual-clipped centered text */}
+        {/* Unified translucent interior + true 0%/100% endpoints + clipped animated waves */}
         <g clipPath={`url(#cup-clip-${uid})`}>
           <rect x="0" y="0" width="100" height="100" fill={`url(#cup-tint-${uid})`} />
 
-          {/* Back gentle wave (soft so dry text above front crest keeps >= 5.0:1 contrast) */}
-          <g className="meniscus-wave-back" style={{ willChange: 'transform' }}>
-            <path d={backWaveD} fill={backColor} fillOpacity="0.10" />
-          </g>
-
-          {/* Dry-zone centered text (visible above the front liquid wave) */}
-          <g style={{ pointerEvents: 'none' }}>
-            {renderTextPair('var(--ink-primary)', 'var(--ink-secondary)')}
-          </g>
-
-          {/* Front meniscus wave + submerged high-contrast text clipped seamlessly to the wave */}
-          <g className="meniscus-wave-front" style={{ willChange: 'transform' }}>
-            <path d={frontWaveD} fill={`url(#cup-grad-${uid})`} />
-            <path
-              d={frontCrestD}
-              fill="none"
-              stroke="rgba(255,255,255,0.62)"
-              strokeWidth="1.2"
-            />
-            <g clipPath={`url(#cup-wave-clip-${uid})`}>
-              <g className="meniscus-wave-front-inv" style={{ willChange: 'transform', pointerEvents: 'none' }}>
+          {isFull ? (
+            <>
+              <rect x="0" y="0" width="100" height="100" fill={`url(#cup-grad-${uid})`} />
+              <g style={{ pointerEvents: 'none' }}>
                 {renderTextPair(textOnFill, textOnFill)}
               </g>
-            </g>
-          </g>
+            </>
+          ) : (
+            <>
+              {!isEmpty ? (
+                /* Back gentle wave (soft so dry text above front crest keeps >= 5.0:1 contrast) */
+                <g className="meniscus-wave-back" style={{ willChange: 'transform' }}>
+                  <path d={backWaveD} fill={backColor} fillOpacity="0.10" />
+                </g>
+              ) : null}
+
+              {/* Dry-zone centered text (visible above the front liquid wave) */}
+              <g style={{ pointerEvents: 'none' }}>
+                {renderTextPair('var(--ink-primary)', 'var(--ink-secondary)')}
+              </g>
+
+              {!isEmpty ? (
+                /* Front meniscus wave + submerged high-contrast text clipped seamlessly to the wave */
+                <g className="meniscus-wave-front" style={{ willChange: 'transform' }}>
+                  <path d={frontWaveD} fill={`url(#cup-grad-${uid})`} />
+                  <path
+                    d={frontCrestD}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.62)"
+                    strokeWidth="1.2"
+                  />
+                  <g clipPath={`url(#cup-wave-clip-${uid})`}>
+                    <g className="meniscus-wave-front-inv" style={{ willChange: 'transform', pointerEvents: 'none' }}>
+                      {renderTextPair(textOnFill, textOnFill)}
+                    </g>
+                  </g>
+                </g>
+              ) : null}
+            </>
+          )}
         </g>
 
         {/* Single unified crisp rim matching clipPath exactly */}

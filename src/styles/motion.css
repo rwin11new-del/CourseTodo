@@ -156,11 +156,16 @@
   height: 32px;
   border-radius: var(--r-pill);
   background: var(--surface-segment-thumb);
-  border: 1px solid var(--glass-rim);
-  box-shadow: inset 0 1.2px 0 rgba(255, 255, 255, 0.72), 0 4px 12px -4px rgba(11, 28, 60, 0.16);
+  border: 1px solid rgba(55, 101, 246, 0.24);
+  box-shadow: inset 0 1.2px 0 rgba(255, 255, 255, 0.72), 0 4px 12px -4px rgba(55, 101, 246, 0.20);
   z-index: 1;
   pointer-events: none;
   will-change: transform;
+}
+
+[data-theme="dark"] .segmented-droplet-thumb {
+  border-color: rgba(142, 174, 255, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 14px -6px rgba(10, 13, 18, 0.45);
 }
 
 /* Rule 9.1: Tabular odometer numeric roll */
