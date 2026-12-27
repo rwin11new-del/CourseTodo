@@ -8,7 +8,7 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成主人验收 UI 修订：iOS 27 透明液态玻璃滑块/开关、浮动玻璃底栏与 `layoutId` 滑动透镜指示器（桌面侧栏 + 移动底栏 + 图标弹性放大 1.08 + `prefers-reduced-motion` 兼容）、去粗蓝描边改柔和焦点环，保留 `mockCourses` 等原样文案。`npm run build`、`git diff --check`、Playwright 6 张截图与真实 PNG 像素对比度均 ≥5.07:1（0 控制台/页面错误）。 |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成首页 `domain-mock` 警示标签修改：`暂时接入 mockCourses · 未导入课表 · 仅供展示`（专用液态玻璃红系 `.tag-pill-mock-warn`，浅色实测 5.14:1、深色 6.22:1），`imported` 保持「已导入课表」。`npm run build`、`git diff --check`、Playwright 浅/深核对通过（0 控制台/页面错误）。 |
 | 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
@@ -28,6 +28,8 @@
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 - **主人界面修订已完成并合并本地 main（`64ab41f`，尚未推送，待主人再次验收）**：透明液态玻璃分段滑块/开关、桌面侧栏与 390px 移动底栏浮动玻璃导航胶囊 + 滑动透镜指示器动画（拉伸/回弹、可打断、减少动态效果降级）、柔和焦点环；首页 mockCourses 标签按主人撤销保持原样。预览 `http://127.0.0.1:4310/` 与截图 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\` 已更新，快速冒烟通过（真实 PDF 导入 20 门、深浅/移动/滑块/开关正常，0 控制台错误）；验收通过后再最终打包与推送。
 ## 刚干完什么
+
+- 2026-12-27 前端（phase34-ui，首页 mock 标签修订）：`src/pages/TodayPage.tsx` 中 `dataSource === 'domain-mock'` 标签改为「暂时接入 mockCourses · 未导入课表 · 仅供展示」，`src/styles/base.css` 新增专用半透明红玻璃样式 `.tag-pill-mock-warn`（含深色变体，浅色实测对比度 5.14:1、深色 6.22:1）；`imported`「已导入课表」与其他页面保持不变。已通过 `npm run build`、`git diff --check`、Playwright 浅/深截图核对（0 控制台/页面错误）。
 
 - 2026-12-27 前端（phase34-ui，主人验收 UI 修订）：① 分段滑块（`SegmentedDroplet`）与开关（`.glass-switch`）升级为 iOS 27 透明液态玻璃胶囊风格，去除硬蓝描边；② 桌面侧栏（`.nav-active-pill`）与 390px 移动浮动液态玻璃底栏（新增 `layoutId="mobile-active-pill"` 共享布局滑动透镜）统一液态玻璃指示器，增加弹簧拉伸/回弹与选中图标 `scale(1.08)` 反馈，接入 `useReducedMotion()` 兼容减少动态效果；③ 全局 `:focus-visible` 改为柔和细光晕环，键盘焦点清晰且消除选中态粗蓝外框；④ 按主人最新撤销指令，首页与设置页 `dataSource` 标签（`已接入 mockCourses` / `src/domain/mock.ts`）保持原样。已通过 `npm run build`、`git diff --check`、Playwright 实测（0 控制台/页面错误）与 6 张浅/深/390px 截图核对；实测 PNG 像素对比度：浅色侧栏 7.44:1、浅色主题滑块 7.36:1、浅色底栏 7.44:1、深色侧栏 6.77:1、深色主题滑块 5.07:1、深色底栏 6.41:1。
 
