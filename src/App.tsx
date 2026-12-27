@@ -21,7 +21,7 @@ import {
 } from './data/schedule';
 import { DEFAULT_SEMESTERS, DEFAULT_TODOS, TODO_GROUPS } from './data/fallbackPreview';
 import { loadPreviewCourses, loadPreviewExams } from './data/previewAdapter';
-import { loadStoredExams, saveStoredExams } from './data/exams';
+import { createExamId, loadStoredExams, saveStoredExams } from './data/exams';
 import { AppShell } from './components/layout/AppShell';
 import { ToastSnackbar, type ToastMessage } from './components/layout/ToastSnackbar';
 import { PrismSplash } from './components/motion/PrismSplash';
@@ -62,7 +62,16 @@ export const App: React.FC = () => {
   const [activeSemesterId, setActiveSemesterId] = useState<string>(DEFAULT_SEMESTERS[0].id);
   const [periods, setPeriods] = useState<PeriodTime[]>(DEFAULT_PERIOD_SCHEDULE);
   const [todos, setTodos] = useState<TodoItem[]>(DEFAULT_TODOS);
-  const [exams, setExams] = useState<Exam[]>(() => loadStoredExams(loadedExams.exams));
+  const [initialExamLoad] = useState(() => loadStoredExams(loadedExams.exams));
+  const [exams, setExams] = useState<Exam[]>(initialExamLoad.exams);
+  const [examStorageNotice, setExamStorageNotice] = useState<string | null>(() =>
+    initialExamLoad.repaired
+      ? '本地考试数据已修复，部分无效或重复记录已忽略'
+      : null
+  );
+  const [examSaveFailed, setExamSaveFailed] = useState(false);
+  const examsRef = useRef<Exam[]>(initialExamLoad.exams);
+  const addExamBtnRef = useRef<HTMLButtonElement>(null);
   const [overrides, setOverrides] = useState<SessionOverride[]>([]);
   const [reminders, setReminders] = useState<ReminderSettings>({
     enabled: true,
@@ -163,10 +172,36 @@ export const App: React.FC = () => {
     setSelectedCourse(course);
   };
 
-  // Persist exams cleanly to localStorage (gracefully ignored if unavailable)
   useEffect(() => {
-    saveStoredExams(exams);
+    examsRef.current = exams;
   }, [exams]);
+
+  const retrySaveExams = useCallback(() => {
+    const res = saveStoredExams(examsRef.current);
+    if (res.ok) {
+      setExamSaveFailed(false);
+      showToast('考试数据已保存到本地');
+    } else {
+      setExamSaveFailed(true);
+      showToast('已加入本次会话，但未能保存到本地，刷新后可能丢失', '重试保存', retrySaveExams);
+    }
+  }, [showToast]);
+
+  const persistExams = useCallback(
+    (next: Exam[], successText: string) => {
+      examsRef.current = next;
+      setExams(next);
+      const res = saveStoredExams(next);
+      if (res.ok) {
+        setExamSaveFailed(false);
+        showToast(successText);
+      } else {
+        setExamSaveFailed(true);
+        showToast('已加入本次会话，但未能保存到本地，刷新后可能丢失', '重试保存', retrySaveExams);
+      }
+    },
+    [retrySaveExams, showToast]
+  );
 
   const handleOpenNewTodo = (el: HTMLElement) => {
     setTodoAnchorRect(el.getBoundingClientRect());
@@ -190,30 +225,27 @@ export const App: React.FC = () => {
 
   const handleSubmitExam = (draft: ExamDraft) => {
     if (draft.id) {
-      setExams((prev) =>
-        prev.map((item) =>
-          item.id === draft.id
-            ? {
-                ...item,
-                name: draft.name,
-                date: draft.date,
-                startTime: draft.startTime,
-                location: draft.location,
-              }
-            : item
-        )
+      const nextList = examsRef.current.map((item) =>
+        item.id === draft.id
+          ? {
+              ...item,
+              name: draft.name,
+              date: draft.date,
+              startTime: draft.startTime,
+              location: draft.location,
+            }
+          : item
       );
-      showToast(`已更新「${draft.name}」`);
+      persistExams(nextList, `已更新「${draft.name}」`);
     } else {
       const next: Exam = {
-        id: `exam-${Date.now()}`,
+        id: createExamId(),
         name: draft.name,
         date: draft.date,
         startTime: draft.startTime,
         location: draft.location,
       };
-      setExams((prev) => [...prev, next]);
-      showToast(`已添加「${draft.name}」`);
+      persistExams([...examsRef.current, next], `已添加「${draft.name}」`);
     }
     setExamModalOpen(false);
     setEditingExam(null);
@@ -226,14 +258,14 @@ export const App: React.FC = () => {
   };
 
   const handleConfirmDeleteExam = (exam: Exam) => {
-    setExams((prev) => prev.filter((item) => item.id !== exam.id));
+    const nextList = examsRef.current.filter((item) => item.id !== exam.id);
     setDeletingExam(null);
-    showToast(`已删除「${exam.name}」`);
+    persistExams(nextList, `已删除「${exam.name}」`);
   };
 
   const handleResetSampleExams = () => {
-    setExams(loadedExams.exams);
-    showToast('已恢复示例考试');
+    setExamStorageNotice(null);
+    persistExams(loadedExams.exams, '已恢复示例考试');
   };
 
   const commitTodo = (draft: TodoDraft) => {
@@ -355,6 +387,11 @@ export const App: React.FC = () => {
                 courses={semesterCourses}
                 todos={todos}
                 exams={exams}
+                addExamBtnRef={addExamBtnRef}
+                examStorageNotice={examStorageNotice}
+                onDismissExamNotice={() => setExamStorageNotice(null)}
+                examSaveFailed={examSaveFailed}
+                onRetrySaveExams={retrySaveExams}
                 periods={periods}
                 dataSource={loaded.source}
                 onOpenCourse={handleOpenCourse}
@@ -456,6 +493,7 @@ export const App: React.FC = () => {
         exam={deletingExam}
         anchorRect={deleteExamAnchorRect}
         sourceEl={deleteExamSourceEl}
+        fallbackFocusRef={addExamBtnRef}
         onCancel={() => setDeletingExam(null)}
         onConfirm={handleConfirmDeleteExam}
       />

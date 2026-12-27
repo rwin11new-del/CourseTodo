@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Clock, Edit3, MapPin, Plus, RotateCcw, Trash2 } from '../icons';
+import { AlertTriangle, BookOpen, Clock, Edit3, MapPin, Plus, RotateCcw, Trash2, X } from '../icons';
 import type { Exam } from '../../data/types';
 import {
   formatExamCountdown,
@@ -10,6 +10,11 @@ import {
 
 interface ExamsSectionProps {
   exams: Exam[];
+  addExamBtnRef?: React.RefObject<HTMLButtonElement>;
+  storageNotice: string | null;
+  onDismissNotice: () => void;
+  saveFailed: boolean;
+  onRetrySave: () => void;
   onAddExam: (triggerEl: HTMLElement) => void;
   onEditExam: (exam: Exam, triggerEl: HTMLElement) => void;
   onRequestDeleteExam: (exam: Exam, triggerEl: HTMLElement) => void;
@@ -18,6 +23,11 @@ interface ExamsSectionProps {
 
 export const ExamsSection: React.FC<ExamsSectionProps> = ({
   exams,
+  addExamBtnRef,
+  storageNotice,
+  onDismissNotice,
+  saveFailed,
+  onRetrySave,
   onAddExam,
   onEditExam,
   onRequestDeleteExam,
@@ -66,6 +76,7 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
             <span>恢复示例</span>
           </button>
           <button
+            ref={addExamBtnRef}
             type="button"
             className="btn-glass exams-add-btn pressable"
             onClick={(e) => onAddExam(e.currentTarget)}
@@ -76,6 +87,35 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
         </div>
       </div>
 
+      {storageNotice ? (
+        <div className="exams-notice-banner" role="status">
+          <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span className="exams-notice-text">{storageNotice}</span>
+          <button
+            type="button"
+            className="btn-icon exams-notice-close"
+            aria-label="关闭数据修复提示"
+            onClick={onDismissNotice}
+          >
+            <X size={13} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
+      {saveFailed ? (
+        <div className="form-error-banner exams-save-warning" role="alert">
+          <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span className="exams-notice-text">已加入本次会话，但未能保存到本地，刷新后可能丢失</span>
+          <button
+            type="button"
+            className="btn-glass exams-retry-btn"
+            onClick={onRetrySave}
+          >
+            <span>重试保存</span>
+          </button>
+        </div>
+      ) : null}
+
       {exams.length === 0 ? (
         <div className="prism-glass-panel-inner exams-empty">
           <p>暂无考试安排，点击右上角「添加考试」开始倒计时。</p>
@@ -83,7 +123,12 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
       ) : (
         <div className="exams-layout">
           {nextExam ? (
-            <article className="prism-glass-panel-inner exam-hero-card" data-exam-id={nextExam.id} data-exam-state="next">
+            <article
+              key={nextExam.id}
+              className="prism-glass-panel-inner exam-hero-card"
+              data-exam-id={nextExam.id}
+              data-exam-state="next"
+            >
               <div className="exam-hero-top">
                 <span className="tag-pill exam-next-tag">最近一场</span>
                 <div className="exam-row-actions">

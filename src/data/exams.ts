@@ -5,6 +5,17 @@ export const EXAMS_STORAGE_KEY = 'course-todo.exams.v1';
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+let examIdSeq = 0;
+
+/** Collision-safe unique exam ID generator (prefers crypto.randomUUID). */
+export function createExamId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `exam-${crypto.randomUUID()}`;
+  }
+  examIdSeq += 1;
+  return `exam-${Date.now()}-${examIdSeq}`;
+}
+
 export function isValidIsoDate(value: string): boolean {
   const m = ISO_DATE_RE.exec(value.trim());
   if (!m) return false;
@@ -20,11 +31,16 @@ export function isValidExamTime(value: string): boolean {
   return TIME_RE.test(value.trim());
 }
 
-/** Parses local wall-clock YYYY-MM-DD + HH:mm into a timestamp (ms) without UTC drift. */
+/**
+ * Parses local wall-clock YYYY-MM-DD + HH:mm into a timestamp (ms) without UTC drift.
+ * Strictly rejects overflow calendar dates (e.g. 2026-02-30) via isValidIsoDate.
+ */
 export function parseExamTimestamp(exam: Pick<Exam, 'date' | 'startTime'>): number {
-  const dm = ISO_DATE_RE.exec(exam.date.trim());
-  const tm = TIME_RE.exec(exam.startTime.trim());
-  if (!dm || !tm) return Number.NaN;
+  const dateStr = exam.date.trim();
+  const timeStr = exam.startTime.trim();
+  if (!isValidIsoDate(dateStr) || !isValidExamTime(timeStr)) return Number.NaN;
+  const dm = ISO_DATE_RE.exec(dateStr)!;
+  const tm = TIME_RE.exec(timeStr)!;
   const y = Number(dm[1]);
   const mo = Number(dm[2]);
   const d = Number(dm[3]);
@@ -94,8 +110,8 @@ export function formatExamCountdown(targetMs: number, nowMs: number): string {
 }
 
 export function formatExamDateLabel(dateIso: string): string {
-  const m = ISO_DATE_RE.exec(dateIso.trim());
-  if (!m) return dateIso;
+  if (!isValidIsoDate(dateIso)) return dateIso;
+  const m = ISO_DATE_RE.exec(dateIso.trim())!;
   const y = Number(m[1]);
   const mo = Number(m[2]);
   const d = Number(m[3]);
@@ -120,24 +136,78 @@ function isValidExamEntry(raw: unknown): raw is Exam {
   );
 }
 
-export function loadStoredExams(fallback: Exam[]): Exam[] {
+export interface LoadedStoredExamsResult {
+  exams: Exam[];
+  repaired: boolean;
+  reason?: 'malformed' | 'filtered';
+}
+
+/**
+ * Loads exams from localStorage WITHOUT writing back on read:
+ * - Missing key -> returns fallback untouched (repaired: false)
+ * - Malformed JSON / non-array -> returns fallback (repaired: true, reason: 'malformed')
+ * - Array -> drops invalid entries and deduplicates by id (keeps first valid entry)
+ */
+export function loadStoredExams(fallback: Exam[]): LoadedStoredExamsResult {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { exams: fallback, repaired: false };
+    }
     const raw = window.localStorage.getItem(EXAMS_STORAGE_KEY);
-    if (raw === null) return fallback;
+    if (raw === null) {
+      return { exams: fallback, repaired: false };
+    }
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return fallback;
-    return parsed.filter(isValidExamEntry);
+    if (!Array.isArray(parsed)) {
+      return { exams: fallback, repaired: true, reason: 'malformed' };
+    }
+    const seenIds = new Set<string>();
+    const valid: Exam[] = [];
+    let dropped = false;
+    for (const item of parsed) {
+      if (!isValidExamEntry(item)) {
+        dropped = true;
+        continue;
+      }
+      const id = item.id.trim();
+      if (seenIds.has(id)) {
+        dropped = true;
+        continue;
+      }
+      seenIds.add(id);
+      valid.push({
+        id,
+        name: item.name.trim(),
+        date: item.date.trim(),
+        startTime: item.startTime.trim(),
+        location: item.location.trim(),
+      });
+    }
+    return {
+      exams: valid,
+      repaired: dropped,
+      reason: dropped ? 'filtered' : undefined,
+    };
   } catch {
-    return fallback;
+    return { exams: fallback, repaired: true, reason: 'malformed' };
   }
 }
 
-export function saveStoredExams(exams: Exam[]): void {
+export type SaveExamsResult =
+  | { ok: true }
+  | { ok: false; error: 'unavailable' | 'quota' | 'unknown' };
+
+export function saveStoredExams(exams: Exam[]): SaveExamsResult {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { ok: false, error: 'unavailable' };
+    }
     window.localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(exams));
-  } catch {
-    // Gracefully degrade to in-memory state when storage is blocked or full
+    return { ok: true };
+  } catch (err) {
+    const isQuota =
+      err instanceof DOMException &&
+      (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED');
+    return { ok: false, error: isQuota ? 'quota' : 'unknown' };
   }
 }

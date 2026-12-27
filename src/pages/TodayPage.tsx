@@ -24,6 +24,11 @@ interface TodayPageProps {
   courses: CourseItem[];
   todos: TodoItem[];
   exams: Exam[];
+  addExamBtnRef?: React.RefObject<HTMLButtonElement>;
+  examStorageNotice: string | null;
+  onDismissExamNotice: () => void;
+  examSaveFailed: boolean;
+  onRetrySaveExams: () => void;
   periods: PeriodTime[];
   dataSource: 'domain-mock' | 'local-fallback';
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
@@ -42,6 +47,11 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   courses,
   todos,
   exams,
+  addExamBtnRef,
+  examStorageNotice,
+  onDismissExamNotice,
+  examSaveFailed,
+  onRetrySaveExams,
   periods,
   dataSource,
   onOpenCourse,
@@ -191,6 +201,11 @@ export const TodayPage: React.FC<TodayPageProps> = ({
       {/* Exams overview & countdown */}
       <ExamsSection
         exams={exams}
+        addExamBtnRef={addExamBtnRef}
+        storageNotice={examStorageNotice}
+        onDismissNotice={onDismissExamNotice}
+        saveFailed={examSaveFailed}
+        onRetrySave={onRetrySaveExams}
         onAddExam={onAddExam}
         onEditExam={onEditExam}
         onRequestDeleteExam={onRequestDeleteExam}
