@@ -8,7 +8,7 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）阶段三+四核心前端完成并提交：待办分组 CRUD/全天与时段/编辑与全天冲突检测/持久化（`course-todo.todos.v1`）、调课/停课/补课与恢复/持久化（`course-todo.adjustments.v1`）、提醒设置与 30s 应用内玻璃 toast+系统通知（`course-todo.reminders.v1`）、今天/待办/日历联动。`npm run build`、`git diff --check`、Playwright 28/28 通过（0 控制台/页面错误，5 张截图）。未改 `src/domain` 与 `src-tauri`。 |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成阶段三+四核心前端及盲审/冒烟修复：新增 `src/data/native.ts`（`isTauriRuntime`、`syncAutostartNative`、`syncTrayResidentNative`、`sendDesktopNotification` 安全降级）并接入 `App.tsx` 启动/切换同步与原生通知去重；提醒检查纳入 `allDay` 待办（按本地 09:00 应用 `todoLeadMinutes` 并同项同日去重）；`SettingsPage.tsx` 更新原生生效说明。`npm run build`、`git diff --check`、Playwright 专项 10/10（含非 Tauri 回落与 mock `__TAURI_INTERNALS__.invoke` 验证，0 控制台/页面错误）。未改 `src/domain` 与 `src-tauri`。 |
 | 后端工程师 | Codex · GPT-6.3-Astra | phase2-data（rwin11new-del/phase2-data）已提交 `bcd1c3e`。测试 B 复测修复完成，首周日期须为有效周一，周次支持中英文分号，三学期课次数不变。按课程记录/固定/无固定/课次/warnings 统计，2025-2026-2 为 24/22/2/226/0，2026-2027-1 为 20/18/2/122/0，2026-2027-2 为 28/25/3/178/0。`node tests/pdf.test.mjs` 5/5，`node tests/domain.mjs`、`npx tsc --noEmit`、Vite 解析模块打包通过。未测浏览器 Worker、Tauri 联调及其他模板。无分隔符网课暂按末三字识别教师。 |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
@@ -27,6 +27,8 @@
 - 阶段 6 打包：主人已安装 Rust 工具链（rustc/cargo 1.101.0，`C:\Users\Qwaoyin\.cargo\bin\`，stable-x86_64-pc-windows-msvc），本机已有 MSVC（E:\VS\Community）、WebView2 Runtime 159 与 Inno Setup 6（`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`）；打包工具已就绪，待阶段二/后续阶段完成后进入原生构建与打包。
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 ## 刚干完什么
+
+- 2026-12-27 前端（phase34-ui，修复盲审阻断与冒烟问题）：① 新增 `src/data/native.ts`（无新增依赖），通过 `window.__TAURI_INTERNALS__?.invoke` 封装 `isTauriRuntime`、`syncAutostartNative`（`set_autostart`）、`syncTrayResidentNative`（`set_tray_resident`）与 `sendDesktopNotification`（`send_desktop_notification`，非 Tauri 回落 `Notification` API），全部 try/catch 安全降级；② `src/App.tsx` 启动与设置变更时同步托盘/自启到原生，提醒触发统一走 `sendDesktopNotification` 消除重复 `new Notification`；③ `src/App.tsx` 提醒检查纳入 `todo.allDay`（按本地 09:00 应用 `todoLeadMinutes` 并保持同项同日去重）；④ `src/pages/SettingsPage.tsx` 说明文字更新为「桌面端原生生效（托盘常驻/开机自启）」及全天 09:00 提示。已通过 `npm run build`、`git diff --check`、Playwright 专项 10/10（0 控制台/页面错误）；未改 `src/domain` 与 `src-tauri`。
 
 - 2026-12-27 前端（phase34-ui）：完成阶段三+四核心前端功能：① 待办模块（`src/data/todos.ts`、`course-todo.todos.v1` 持久化与优雅降级；`TodosPage` 支持新建/重命名/删除分组，删组保留待办并归入「未分组」；`CreateTodoModal` 兼任新建/编辑与草稿保留；`detectTodoConflicts` 支持全天与全天/定时/课程全冲突检测且编辑排除自身；`ConflictDialog` 区分「仍要创建/仍要保存」；`TodayPage` 显示全部/已完成/剩余计数并联动）；② 调课/停课/补课（`src/data/adjustments.ts`、`course-todo.adjustments.v1`、`getEffectiveCoursesForDate`；`CourseDetailModal` 表单含原/目标日期、起止节次起止时间显示、地点、备注、保存与清除恢复；日历周/月/日与今天页同步应用并展示 `[调]`/`[补]` 徽标及「本周期已调整」一键恢复栏）；③ 提醒与托盘/自启设置（`src/data/reminders.ts`、`course-todo.reminders.v1`、每 30 秒检查今日课程与定时待办触发应用内玻璃 toast 与已授权 Notification，同项同日不重复，关闭停用并清理定时器；托盘/自启标注原生生效）。已通过 `npm run build`、`git diff --check`、Playwright 端到端 28/28（0 控制台/页面错误，5 张截图复核）；未改 `src/domain` 与 `src-tauri`。
 
