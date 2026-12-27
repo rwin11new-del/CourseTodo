@@ -9,6 +9,18 @@
   will-change: transform;
 }
 
+.detail-morph-shell.smooth-expand {
+  --detail-expand: 380ms cubic-bezier(0.25, 0.6, 0.3, 1);
+}
+
+.detail-morph-shell.smooth-expand.is-open .detail-inner-content {
+  transition: transform var(--detail-expand), opacity var(--detail-expand);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-morph-shell.smooth-expand { --detail-expand: 0ms linear; }
+}
+
 .source-row-ghost-out {
   opacity: 0 !important;
   transition: opacity 55ms linear !important;

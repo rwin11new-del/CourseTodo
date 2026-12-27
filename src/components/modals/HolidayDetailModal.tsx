@@ -27,6 +27,7 @@ export const HolidayDetailModal: React.FC<HolidayDetailModalProps> = ({
 
   return (
     <InPlaceModal
+      smoothExpand
       open={holiday !== null}
       title={holiday?.name ?? '假期详情'}
       anchorRect={anchorRect}

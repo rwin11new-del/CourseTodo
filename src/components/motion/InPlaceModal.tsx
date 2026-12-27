@@ -8,17 +8,12 @@ interface InPlaceModalProps {
   sourceEl?: HTMLElement | null;
   fallbackFocusRef?: React.RefObject<HTMLElement | null>;
   wide?: boolean;
+  smoothExpand?: boolean;
   className?: string;
   onClose: () => void;
   children: React.ReactNode;
 }
 
-/**
- * Rule 6: 0.20s in-place bidirectional zoom modal with ZERO-GHOSTING text isolation.
- *   0-60ms: source card content fades out immediately (opacity: 0)
- *   0-200ms: glass container zooms smoothly from anchorRect to center
- *   95-200ms: modal inner text crisply fades in (never overlapping source text)
- */
 export const InPlaceModal: React.FC<InPlaceModalProps> = ({
   open,
   title,
@@ -26,6 +21,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
   sourceEl,
   fallbackFocusRef,
   wide = false,
+  smoothExpand = false,
   className = '',
   onClose,
   children,
@@ -92,7 +88,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open && !wasOpenRef.current) {
       wasOpenRef.current = true;
       lastFocusedRef.current =
@@ -174,6 +170,9 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
     if (!shell) return;
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const expandTransition = smoothExpand
+      ? 'transform var(--detail-expand), opacity var(--detail-expand)'
+      : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease';
     const originRect = anchorRect ?? sourceEl?.getBoundingClientRect() ?? null;
 
     if (sourceEl && !reduced) {
@@ -197,7 +196,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       shell.style.opacity = '0.88';
       shell.getBoundingClientRect();
 
-      shell.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease';
+      shell.style.transition = expandTransition;
       shell.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
       shell.style.opacity = '1';
     } else if (!reduced) {
@@ -207,17 +206,21 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       shell.style.opacity = '0.4';
       shell.getBoundingClientRect();
 
-      shell.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease';
+      shell.style.transition = expandTransition;
       shell.style.transform = 'scale(1)';
       shell.style.opacity = '1';
     }
 
+    if (smoothExpand || reduced) {
+      setIsOpenVisual(true);
+      return;
+    }
     const raf = requestAnimationFrame(() => setIsOpenVisual(true));
     return () => {
       cancelAnimationFrame(raf);
       // Keep source-row-ghost-out active throughout closing transition until closeTimerRef fires
     };
-  }, [open, rendered, anchorRect, sourceEl]);
+  }, [open, rendered, anchorRect, sourceEl, smoothExpand]);
 
   useEffect(() => {
     return () => {
@@ -243,7 +246,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
     >
       <div
         ref={shellRef}
-        className={`modal-sheet detail-morph-shell scroll-contain ${wide ? 'modal-sheet-wide' : ''} ${className} ${
+        className={`modal-sheet detail-morph-shell ${smoothExpand ? 'smooth-expand' : ''} scroll-contain ${wide ? 'modal-sheet-wide' : ''} ${className} ${
           open && isOpenVisual ? 'is-open' : ''
         }`}
       >

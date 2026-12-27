@@ -66,6 +66,7 @@ export const ExamDetailModal: React.FC<ExamDetailModalProps> = ({
 
   return (
     <InPlaceModal
+      smoothExpand
       open={exam !== null}
       title={confirmingDelete ? '确认删除考试' : '考试详情'}
       anchorRect={anchorRect}
