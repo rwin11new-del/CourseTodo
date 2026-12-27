@@ -17,7 +17,7 @@
 ## 现在在做什么
 
 - 总控已由 DeepSeek-V4.1-Flash 接手；候选分支 phase1-candidate 已合并前端 38c087b/3d03bd8 修订（弹窗内 GlassSelect/GlassDatePicker 双向 Tab 焦点、MeniscusCup 双层波浪遮罩最低对比度 5.12:1、侧栏同帧连续方向键、12 组多比例/缩放自适应，已按主人新增比例自适应要求验收）。main 仍为 fa8c18d，所有工作树保留。
-- 下一步：总控在合并后候选上自测构建，再交测试 A、B 只读双盲复验与独立审查员盲审，通过后合并 main、出阶段一累计可交互预览（含同页深浅主题截图）并向代码项目总工汇报。A/B 只读，不推送 GitHub。
+- 产品候选版本为 2327faf（phase1-candidate，含前端 38c087b/3d03bd8、后端 0968f69 与看板）；总控已自测 `npm run build` 与 `node tests/domain.mjs` 通过。正在交测试 A、B 只读双盲复验与独立审查员盲审，通过后合并 main、出阶段一累计可交互预览（含同页深浅主题截图）并向代码项目总工汇报。A/B 只读，不推送 GitHub。
 
 ## 刚干完什么
 
