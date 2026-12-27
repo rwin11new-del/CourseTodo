@@ -16,7 +16,9 @@
 
 ## 现在在做什么
 
-- **阶段二已启动**（主人已确认阶段一通过、同意推送 GitHub、批准安装 Rust 工具链）：范围见 memory/plan.md「阶段二：课表导入与日历课程」——后端用 pdfjs-dist 按坐标解析三份真实课表 PDF、周次解析、课次展开、类型与测试；前端做 PDF 导入入口、预览确认页与单课编辑、学期/首周设置、localStorage 持久化、今天/日历/统计按学期与周次显示真实课程并合并连续节次、单独列出无固定时段课程；累计保留考试信息与阶段一全部成果。已派前端（phase2-ui）与后端（phase2-data）并行开发。
+- **阶段二开发已完成并合并候选**：后端 `bcd1c3e`（pdfjs-dist 按坐标解析三份真实 PDF：课程/固定/无固定/课次分别 24/22/2/226、20/18/2/122、28/25/3/178，0 警告；周次解析、课次展开、`tests/pdf.test.mjs` 5/5）与前端 `a314c74`（PDF 导入入口、预览确认与行内单课编辑、学期/首周/总周设置、localStorage 课表持久化、今天/日历周月日/统计按学期与周次过滤并合并连续节次、无固定时段课程分区、previewAdapter 读取 mockSemesters）已合并为 `phase2-candidate`（产品候选 `4075622`）。
+- 总控自测候选：`npm run build`、`node tests/domain.mjs`、`node tests/pdf.test.mjs`（三份真实 PDF 5/5）通过；Orca 浏览器实测真实 PDF 2026-2027-1 端到端导入（20 门：18 固定 + 2 无固定；首周默认 2026/09/07；日历第 16 周显示合并后的课程块与无固定时段网课）、2026-2027-2（28 门）深色导入预览与取消、2026-2025-2 编辑单课流程、导入后今天/日历/统计数据联动；控制台 0 错误。截图在 `C:\Users\Qwaoyin\Desktop\课迹阶段二预览\`（导入预览深浅、日历周/月深浅、今天深浅、统计深浅、设置、390×844）。
+- 下一步：测试 A（Swift-Qwen4）、Copilot 测试 B 只读双盲复验候选 `4075622` 与 Copilot 独立盲审；通过后合并 main、推送 GitHub、更新累计预览并向代码项目总工汇报。
 - 阶段一工作树（phase1-ui、phase1-data、phase1-test-a、phase1-test-b、phase1-review）已按主人确认清理完毕，主仓库与 memory 报告证据（review 报告在 memory/evidence/phase1/）保留。
 - GitHub 私有仓库已创建并推送 main：`https://github.com/rwin11new-del/CourseTodo`（仅 main 分支，未推送阶段工作树分支）。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话的历史报告与结论全部作废、不计入验收，不得引用。**
@@ -53,7 +55,6 @@
 
 ## 等主人确认
 
-- **阶段一累计可交互预览确认**：请主人打开 `http://127.0.0.1:4310/` 并查看 `C:\Users\Qwaoyin\Desktop\课迹阶段一预览\` 截图，确认是否通过；可选：A) 确认通过并进入阶段二；B) 提出界面/功能修改。推荐 A（验收项已全部通过，已知非阻断项可在阶段二顺带打磨）。
-- **是否推送 GitHub**：本地 main 合并已完成，请主人决定是否推送远端（推荐确认预览后再推送）。
-- **阶段 6 实际打包**：主人审核通过后执行；本机已有 Inno Setup 6（`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`），仍缺 Rust 工具链（rustc/cargo 与 MSVC Build Tools）。选项：A) 主人批准安装 Rust 工具链后由后端/总控执行原生构建与 Inno 打包；B) 使用主人已有的构建产物/环境打包。推荐 A 并在阶段二/打包开始前安装。
-- 已知非阻断打磨项（阶段二处理）：Toast 操作按钮重试保存后面板内成功提示被即时关闭、存储完全不可用时误显示数据修复提示、全非法存储数组回落为空而非示例、修复提示不含丢弃条数、阶段二数据与能力接线（前端 SQLite 持久化/capability、mockComponents/mockSessions/全局提醒设置表、全天待办冲突检测、课程按周次过滤）。
+- **阶段二累计预览确认**（待复验/盲审/合并 main 后提供地址与截图）：课表 PDF 导入、预览确认与单课编辑、日历/今天/统计课程显示、无固定时段课程。
+- **阶段 6 实际打包**：Rust 工具链、MSVC、WebView2、Inno Setup 6 已就绪，待阶段二及后续阶段完成并经主人确认后执行原生构建与打包。
+- 已知非阻断打磨项（后续阶段处理）：阶段二/三后续待办（前端 SQLite 持久化与 capability、mockComponents/mockSessions 进一步接入、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1、Toast 重试提示等）。
