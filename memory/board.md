@@ -9,7 +9,7 @@
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
 | 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase2-ui-fix（rwin11new-del/phase2-ui-fix） |
-| 后端工程师 | Codex · GPT-6.3-Astra | phase2-data（rwin11new-del/phase2-data）已提交 `bcd1c3e`。测试 B 复测修复完成，首周日期须为有效周一，周次支持中英文分号，三学期课次数不变。按课程记录/固定/无固定/课次/warnings 统计，2025-2026-2 为 24/22/2/226/0，2026-2027-1 为 20/18/2/122/0，2026-2027-2 为 28/25/3/178/0。`node tests/pdf.test.mjs` 5/5，`node tests/domain.mjs`、`npx tsc --noEmit`、Vite 解析模块打包通过。未测浏览器 Worker、Tauri 联调及其他模板。无分隔符网课暂按末三字识别教师。 |
+| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data）已提交 `8f5567d`。待办分组及全天/定时冲突、单次调停补课、提醒计算、原生通知/自启插件及托盘菜单完成。phase34 4/4、domain、真实 PDF 5/5、tsc --noEmit、cargo check 通过。全天提醒按本地 09:00，调用方记录去重键。未测前端联调、Windows 实际通知、自启、托盘及安装包。 |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
 
