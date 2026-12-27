@@ -961,38 +961,80 @@ button:focus-visible,
   white-space: nowrap;
 }
 
-.tag-pill-mock-warn {
+.tag-pill-unimported {
   height: auto;
   min-height: 24px;
   padding: 4px 10px;
   max-width: 100%;
-  white-space: normal;
-  line-height: 1.25;
-  color: #9f1239;
-  background: linear-gradient(
-    180deg,
-    rgba(225, 29, 72, 0.14) 0%,
-    rgba(225, 29, 72, 0.08) 100%
-  );
-  border: 1px solid rgba(190, 18, 60, 0.24);
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  white-space: nowrap;
+  line-height: 1.15;
+  color: #ffffff;
+  background: linear-gradient(180deg, #cf222e 0%, #b91c1c 100%);
+  border: 1px solid rgba(153, 27, 27, 0.55);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.68),
-    0 2px 8px -2px rgba(225, 29, 72, 0.14);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 2px 8px -2px rgba(185, 28, 28, 0.35);
 }
 
-[data-theme="dark"] .tag-pill-mock-warn {
-  color: #fecdd3;
-  background: linear-gradient(
-    180deg,
-    rgba(244, 63, 94, 0.24) 0%,
-    rgba(190, 18, 60, 0.16) 100%
-  );
-  border-color: rgba(253, 164, 175, 0.34);
+[data-theme="dark"] .tag-pill-unimported {
+  color: #ffffff;
+  background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+  border-color: rgba(254, 202, 202, 0.36);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 3px 10px -3px rgba(0, 0, 0, 0.36);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 3px 10px -3px rgba(0, 0, 0, 0.44);
+}
+
+.empty-import-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: clamp(32px, 5vw, 52px) 24px;
+}
+
+.empty-import-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+  border: 1px solid rgba(220, 38, 38, 0.22);
+}
+
+[data-theme="dark"] .empty-import-icon {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+  border-color: rgba(252, 165, 165, 0.28);
+}
+
+.empty-import-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.empty-import-desc {
+  margin: 0;
+  max-width: 440px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.empty-import-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
 }
 
 /* 4-color semantic calendar tags & date accents (WCAG AA >= 4.5:1 both themes) */
@@ -1043,12 +1085,6 @@ button:focus-visible,
 }
 [data-theme="dark"] .cal-date-amber {
   color: #fcd34d;
-}
-.cal-date-mock {
-  color: #9f1239;
-}
-[data-theme="dark"] .cal-date-mock {
-  color: #fda4af;
 }
 
 .cal-lunar-text {

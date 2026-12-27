@@ -54,7 +54,7 @@ interface EditDraft {
 interface ImportPreviewModalProps {
   open: boolean;
   parsed: ParsedTimetable | null;
-  parserSource: 'domain-pdf' | 'fallback-sample';
+  parserSource: 'domain-pdf';
   existingSemesters: SemesterOption[];
   existingCourses: CourseItem[];
   anchorRect: DOMRect | null;
@@ -674,7 +674,7 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
         <div className="import-source-row">
           <span className="tag-pill import-source-pill">
             <FileText size={13} aria-hidden="true" />
-            {parserSource === 'domain-pdf' ? '真实 PDF 解析结果' : '示例解析结果（待合并后端解析器）'}
+            {parserSource === 'domain-pdf' ? '真实 PDF 解析结果' : 'PDF 解析结果'}
           </span>
           <span className="section-meta">
             核对或编辑单门课程后，点击「{matchingSemester ? '覆盖导入' : '确认导入'}」保存到本地并切换为当前学期。

@@ -13,7 +13,7 @@ export interface StoredTodosState {
 export interface LoadedTodosResult {
   groups: string[];
   todos: TodoItem[];
-  source: 'stored' | 'fallback';
+  source: 'stored' | 'empty';
   storageUnavailable: boolean;
   repaired: boolean;
   notice?: string;
@@ -79,19 +79,19 @@ function isValidTodo(raw: unknown): raw is TodoItem {
 }
 
 export function loadStoredTodos(
-  fallbackGroups: string[],
-  fallbackTodos: TodoItem[]
+  fallbackGroups: string[] = [],
+  fallbackTodos: TodoItem[] = []
 ): LoadedTodosResult {
   const cleanFallbackGroups = normalizeTodoGroups(fallbackGroups);
-  const safeFallbackGroups =
+  const safeDefaultGroups =
     cleanFallbackGroups.length > 0 ? cleanFallbackGroups : [DEFAULT_FALLBACK_GROUP];
 
   const storage = probeLocalStorage();
   if (!storage) {
     return {
-      groups: safeFallbackGroups,
+      groups: safeDefaultGroups,
       todos: fallbackTodos,
-      source: 'fallback',
+      source: 'empty',
       storageUnavailable: true,
       repaired: false,
       notice: '浏览器本地存储不可用，待办更改仅保留在本次会话',
@@ -102,9 +102,9 @@ export function loadStoredTodos(
     const raw = storage.getItem(TODOS_STORAGE_KEY);
     if (raw === null) {
       return {
-        groups: safeFallbackGroups,
+        groups: safeDefaultGroups,
         todos: fallbackTodos,
-        source: 'fallback',
+        source: 'empty',
         storageUnavailable: false,
         repaired: false,
       };
@@ -113,12 +113,12 @@ export function loadStoredTodos(
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') {
       return {
-        groups: safeFallbackGroups,
-        todos: fallbackTodos,
-        source: 'fallback',
+        groups: safeDefaultGroups,
+        todos: [],
+        source: 'empty',
         storageUnavailable: false,
         repaired: true,
-        notice: '本地待办数据格式异常，已恢复默认待办',
+        notice: '本地待办数据格式异常，已重置为空',
       };
     }
 
@@ -174,12 +174,12 @@ export function loadStoredTodos(
     };
   } catch {
     return {
-      groups: safeFallbackGroups,
-      todos: fallbackTodos,
-      source: 'fallback',
+      groups: safeDefaultGroups,
+      todos: [],
+      source: 'empty',
       storageUnavailable: false,
       repaired: true,
-      notice: '本地待办读取失败，已恢复默认待办',
+      notice: '本地待办读取失败，已重置为空',
     };
   }
 }

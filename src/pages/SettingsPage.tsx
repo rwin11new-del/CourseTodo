@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Bell, CalendarDays, FileText, Plus, RotateCcw, Trash2 } from '../components/icons';
 import type {
+  CourseItem,
   Exam,
   PeriodTime,
   ReminderSettings,
@@ -27,19 +28,25 @@ interface SettingsPageProps {
   themePreference: ThemePreference;
   onChangeTheme: (next: ThemePreference) => void;
   semesters: SemesterOption[];
+  courses: CourseItem[];
   activeSemesterId: string;
   activeCourseCount: number;
   onChangeSemester: (id: string) => void;
   onUpdateSemesterStart: (id: string, firstWeekMonday: string) => void;
   onUpdateSemesterInfo: (id: string, patch: { label: string; firstWeekMonday: string; totalWeeks: number }) => void;
+  onRequestDeleteSemester: (semester: SemesterOption, triggerEl: HTMLElement) => void;
+  onRequestDeleteAllTimetables: (triggerEl: HTMLElement) => void;
   onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
   periods: PeriodTime[];
   onUpdatePeriod: (period: number, field: 'start' | 'end', value: string) => void;
   onResetPeriods: () => void;
   exams: Exam[];
+  todoCount: number;
   customExamTypes: string[];
   onAddExamType: (typeName: string) => { ok: boolean; error?: string };
   onDeleteExamType: (typeName: string) => void;
+  onRequestClearTodos: (triggerEl: HTMLElement) => void;
+  onRequestClearExams: (triggerEl: HTMLElement) => void;
   holidayOverrides: Record<string, HolidayOverride>;
   onSaveHolidayOverride: (semesterId: string, override: HolidayOverride) => void;
   onClearHolidayOverride: (semesterId: string) => void;
@@ -50,7 +57,7 @@ interface SettingsPageProps {
   onChangeReminders: (next: ReminderSettings) => void;
   onCheckRemindersNow?: () => void;
   onReplaySplash: () => void;
-  dataSource: 'domain-mock' | 'local-fallback' | 'imported';
+  dataSource: 'empty' | 'imported';
 }
 
 const GlassSwitch: React.FC<{ checked: boolean; label: string; onToggle: () => void }> = ({
@@ -80,19 +87,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   themePreference,
   onChangeTheme,
   semesters,
+  courses,
   activeSemesterId,
   activeCourseCount,
   onChangeSemester,
   onUpdateSemesterStart,
   onUpdateSemesterInfo,
+  onRequestDeleteSemester,
+  onRequestDeleteAllTimetables,
   onPdfParsed,
   periods,
   onUpdatePeriod,
   onResetPeriods,
   exams,
+  todoCount,
   customExamTypes,
   onAddExamType,
   onDeleteExamType,
+  onRequestClearTodos,
+  onRequestClearExams,
   holidayOverrides,
   onSaveHolidayOverride,
   onClearHolidayOverride,
@@ -106,20 +119,22 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   dataSource,
 }) => {
   const activeSemester = semesters.find((s) => s.id === activeSemesterId) ?? semesters[0];
-  const resolvedVacation = resolveVacationForSemester(
-    activeSemester,
-    semesters,
-    exams,
-    holidayOverrides[activeSemester.id]
-  );
+  const resolvedVacation = activeSemester
+    ? resolveVacationForSemester(
+        activeSemester,
+        semesters,
+        exams,
+        holidayOverrides[activeSemester.id]
+      )
+    : null;
 
-  const [vacName, setVacName] = useState(holidayOverrides[activeSemester.id]?.name ?? '');
-  const [vacStart, setVacStart] = useState(holidayOverrides[activeSemester.id]?.startDate ?? '');
-  const [vacEnd, setVacEnd] = useState(holidayOverrides[activeSemester.id]?.endDate ?? '');
-  const [vacStartTime, setVacStartTime] = useState(holidayOverrides[activeSemester.id]?.startTime ?? '');
+  const currentOverride = activeSemester ? holidayOverrides[activeSemester.id] : undefined;
+  const [vacName, setVacName] = useState(currentOverride?.name ?? '');
+  const [vacStart, setVacStart] = useState(currentOverride?.startDate ?? '');
+  const [vacEnd, setVacEnd] = useState(currentOverride?.endDate ?? '');
+  const [vacStartTime, setVacStartTime] = useState(currentOverride?.startTime ?? '');
   const [vacError, setVacError] = useState('');
 
-  const currentOverride = holidayOverrides[activeSemester.id];
   useEffect(() => {
     setVacName(currentOverride?.name ?? '');
     setVacStart(currentOverride?.startDate ?? '');
@@ -127,7 +142,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     setVacStartTime(currentOverride?.startTime ?? '');
     setVacError('');
   }, [
-    activeSemester.id,
+    activeSemester?.id,
     currentOverride?.name,
     currentOverride?.startDate,
     currentOverride?.endDate,
@@ -142,17 +157,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [newExamType, setNewExamType] = useState('');
   const [examTypeError, setExamTypeError] = useState('');
 
-  const [semLabelDraft, setSemLabelDraft] = useState(activeSemester.label);
-  const [semWeeksDraft, setSemWeeksDraft] = useState(String(activeSemester.totalWeeks));
-  const [semMondayDraft, setSemMondayDraft] = useState(activeSemester.firstWeekMonday);
+  const [semLabelDraft, setSemLabelDraft] = useState(activeSemester?.label ?? '');
+  const [semWeeksDraft, setSemWeeksDraft] = useState(String(activeSemester?.totalWeeks ?? 18));
+  const [semMondayDraft, setSemMondayDraft] = useState(activeSemester?.firstWeekMonday ?? '');
   const [semInfoError, setSemInfoError] = useState('');
 
   useEffect(() => {
-    setSemLabelDraft(activeSemester.label);
-    setSemWeeksDraft(String(activeSemester.totalWeeks));
-    setSemMondayDraft(activeSemester.firstWeekMonday);
+    setSemLabelDraft(activeSemester?.label ?? '');
+    setSemWeeksDraft(String(activeSemester?.totalWeeks ?? 18));
+    setSemMondayDraft(activeSemester?.firstWeekMonday ?? '');
     setSemInfoError('');
-  }, [activeSemester.id, activeSemester.label, activeSemester.totalWeeks, activeSemester.firstWeekMonday]);
+  }, [activeSemester?.id, activeSemester?.label, activeSemester?.totalWeeks, activeSemester?.firstWeekMonday]);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     return Notification.permission;
@@ -164,9 +179,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   useEffect(() => {
     setStartDateError(null);
-  }, [activeSemester.id]);
+  }, [activeSemester?.id]);
 
   const handleSemesterStartChange = (iso: string) => {
+    if (!activeSemester) return;
     if (!isValidIsoDate(iso)) {
       setStartDateError({
         message: `日期格式无效，已保留原日期 ${activeSemester.firstWeekMonday}`,
@@ -185,11 +201,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     onUpdateSemesterStart(activeSemester.id, iso);
   };
   const sourceLabel =
-    dataSource === 'imported'
-      ? '已导入课表（本地存储）'
-      : dataSource === 'domain-mock'
-        ? 'src/domain/mock.ts'
-        : '本地预览回退';
+    dataSource === 'imported' ? '已导入课表（本地存储）' : '尚未导入课表';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -216,6 +228,103 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
           <PdfImportButton onParsed={onPdfParsed} />
         </div>
+
+        {semesters.length > 0 ? (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              marginTop: 12,
+              paddingTop: 12,
+              borderTop: '1px solid var(--divider)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                已导入学期（{semesters.length}）
+              </span>
+              <button
+                type="button"
+                className="btn-danger"
+                style={{ height: 30, padding: '0 11px', fontSize: 12.5 }}
+                onClick={(e) => onRequestDeleteAllTimetables(e.currentTarget)}
+              >
+                <Trash2 size={13} aria-hidden="true" />
+                <span>删除全部课表</span>
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {semesters.map((sem) => {
+                const count = courses.filter((c) => c.semesterId === sem.id).length;
+                const isActive = sem.id === activeSemester?.id;
+                return (
+                  <div
+                    key={sem.id}
+                    className="prism-glass-panel-inner"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      padding: '9px 12px',
+                      background: 'var(--glass-subtle-bg)',
+                      border: `1px solid ${isActive ? 'var(--accent)' : 'var(--divider)'}`,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
+                      <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                        {sem.label || sem.termCode}
+                      </span>
+                      {isActive ? (
+                        <span
+                          className="tag-pill"
+                          style={{
+                            height: 20,
+                            padding: '0 7px',
+                            fontSize: 11,
+                            background: 'var(--accent-soft)',
+                            color: 'var(--accent-ink)',
+                          }}
+                        >
+                          当前
+                        </span>
+                      ) : null}
+                      <span className="tabular-nums" style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                        {count} 门课程 · {sem.firstWeekMonday} 起 · {sem.totalWeeks} 周
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {!isActive ? (
+                        <button
+                          type="button"
+                          className="btn-glass"
+                          style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                          onClick={() => onChangeSemester(sem.id)}
+                        >
+                          <span>切换</span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="btn-danger"
+                        style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                        aria-label={`删除 ${sem.label || sem.termCode} 课表`}
+                        onClick={(e) => onRequestDeleteSemester(sem, e.currentTarget)}
+                      >
+                        <Trash2 size={12} aria-hidden="true" />
+                        <span>删除课表</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {/* Appearance & term */}
@@ -243,153 +352,180 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             />
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              paddingTop: 12,
-              borderTop: '1px solid var(--divider)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
-                  切换当前学期
+          {activeSemester ? (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                paddingTop: 12,
+                borderTop: '1px solid var(--divider)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                    切换当前学期
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                    全部学期切换与课表编辑已统一收口至此处
+                  </div>
                 </div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                  全部学期切换与课表编辑已统一收口至此处
+                <div style={{ width: 'min(260px, 100%)' }}>
+                  <GlassSelect
+                    ariaLabel="切换当前学期"
+                    value={activeSemester.id}
+                    onChange={onChangeSemester}
+                    options={semesters.map((s) => ({
+                      value: s.id,
+                      label: s.label || s.termCode,
+                    }))}
+                  />
                 </div>
               </div>
-              <div style={{ width: 'min(260px, 100%)' }}>
-                <GlassSelect
-                  ariaLabel="切换当前学期"
-                  value={activeSemester.id}
-                  onChange={onChangeSemester}
-                  options={semesters.map((s) => ({
-                    value: s.id,
-                    label: s.label || s.termCode,
-                  }))}
+
+              <div className="form-row-2" style={{ paddingTop: 4 }}>
+                <label className="form-field">
+                  <span className="form-label">学期名称</span>
+                  <input
+                    className="form-input"
+                    style={{ height: 38 }}
+                    value={semLabelDraft}
+                    onChange={(e) => {
+                      setSemLabelDraft(e.target.value);
+                      if (semInfoError) setSemInfoError('');
+                    }}
+                  />
+                </label>
+                <label className="form-field">
+                  <span className="form-label">总周数</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    className="form-input tabular-nums"
+                    style={{ height: 38 }}
+                    value={semWeeksDraft}
+                    onChange={(e) => {
+                      setSemWeeksDraft(e.target.value);
+                      if (semInfoError) setSemInfoError('');
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 16,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                    当前学期首周周一
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                    {activeSemester.label}
+                  </div>
+                </div>
+                <GlassDatePicker
+                  ariaLabel="当前学期首周周一"
+                  style={{ width: 'min(180px, 100%)', height: 38 }}
+                  value={semMondayDraft}
+                  onChange={(iso) => {
+                    setSemMondayDraft(iso);
+                    handleSemesterStartChange(iso);
+                  }}
                 />
               </div>
-            </div>
 
-            <div className="form-row-2" style={{ paddingTop: 4 }}>
-              <label className="form-field">
-                <span className="form-label">学期名称</span>
-                <input
-                  className="form-input"
-                  style={{ height: 38 }}
-                  value={semLabelDraft}
-                  onChange={(e) => {
-                    setSemLabelDraft(e.target.value);
-                    if (semInfoError) setSemInfoError('');
-                  }}
-                />
-              </label>
-              <label className="form-field">
-                <span className="form-label">总周数</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={30}
-                  className="form-input tabular-nums"
-                  style={{ height: 38 }}
-                  value={semWeeksDraft}
-                  onChange={(e) => {
-                    setSemWeeksDraft(e.target.value);
-                    if (semInfoError) setSemInfoError('');
-                  }}
-                />
-              </label>
-            </div>
+              {semInfoError ? (
+                <p role="alert" style={{ fontSize: 12.5, color: 'var(--rose)', fontWeight: 500 }}>
+                  {semInfoError}
+                </p>
+              ) : null}
 
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  style={{ height: 34, padding: '0 14px', fontSize: 13 }}
+                  onClick={(e) => onRequestDeleteSemester(activeSemester, e.currentTarget)}
+                >
+                  <Trash2 size={13} aria-hidden="true" />
+                  <span>删除当前课表</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ height: 34, padding: '0 14px', fontSize: 13 }}
+                  onClick={() => {
+                    const trimmedLabel = semLabelDraft.trim();
+                    const parsedWeeks = Math.round(Number(semWeeksDraft));
+                    if (!trimmedLabel) {
+                      setSemInfoError('学期名称不能为空');
+                      return;
+                    }
+                    if (!Number.isFinite(parsedWeeks) || parsedWeeks < 1 || parsedWeeks > 30) {
+                      setSemInfoError('总周数须在 1 到 30 之间');
+                      return;
+                    }
+                    if (!isMondayIso(semMondayDraft)) {
+                      setSemInfoError('首周周一必须是星期一');
+                      return;
+                    }
+                    setSemInfoError('');
+                    onUpdateSemesterInfo(activeSemester.id, {
+                      label: trimmedLabel,
+                      firstWeekMonday: semMondayDraft,
+                      totalWeeks: parsedWeeks,
+                    });
+                  }}
+                >
+                  <span>保存学期信息</span>
+                </button>
+              </div>
+
+              {startDateError ? (
+                <div className="form-error-banner import-date-error" role="alert">
+                  <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+                  <span className="import-date-error-text">{startDateError.message}</span>
+                  {startDateError.suggestedMonday ? (
+                    <button
+                      type="button"
+                      className="btn-glass exams-retry-btn"
+                      onClick={() => {
+                        const snapped = startDateError.suggestedMonday!;
+                        setSemMondayDraft(snapped);
+                        handleSemesterStartChange(snapped);
+                      }}
+                    >
+                      <span>设为该周周一（{startDateError.suggestedMonday}）</span>
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : (
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 16,
+                gap: 10,
+                paddingTop: 12,
+                borderTop: '1px solid var(--divider)',
+                fontSize: 13.5,
+                color: 'var(--ink-muted)',
                 flexWrap: 'wrap',
               }}
             >
-              <div>
-                <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
-                  当前学期首周周一
-                </div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                  {activeSemester.label}
-                </div>
-              </div>
-              <GlassDatePicker
-                ariaLabel="当前学期首周周一"
-                style={{ width: 'min(180px, 100%)', height: 38 }}
-                value={semMondayDraft}
-                onChange={(iso) => {
-                  setSemMondayDraft(iso);
-                  handleSemesterStartChange(iso);
-                }}
-              />
+              <span className="tag-pill tag-pill-unimported">未导入课表</span>
+              <span>尚未导入课表，导入 PDF 后在这里管理学期。</span>
             </div>
-
-            {semInfoError ? (
-              <p role="alert" style={{ fontSize: 12.5, color: 'var(--rose)', fontWeight: 500 }}>
-                {semInfoError}
-              </p>
-            ) : null}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="btn-primary"
-                style={{ height: 34, padding: '0 14px', fontSize: 13 }}
-                onClick={() => {
-                  const trimmedLabel = semLabelDraft.trim();
-                  const parsedWeeks = Math.round(Number(semWeeksDraft));
-                  if (!trimmedLabel) {
-                    setSemInfoError('学期名称不能为空');
-                    return;
-                  }
-                  if (!Number.isFinite(parsedWeeks) || parsedWeeks < 1 || parsedWeeks > 30) {
-                    setSemInfoError('总周数须在 1 到 30 之间');
-                    return;
-                  }
-                  if (!isMondayIso(semMondayDraft)) {
-                    setSemInfoError('首周周一必须是星期一');
-                    return;
-                  }
-                  setSemInfoError('');
-                  onUpdateSemesterInfo(activeSemester.id, {
-                    label: trimmedLabel,
-                    firstWeekMonday: semMondayDraft,
-                    totalWeeks: parsedWeeks,
-                  });
-                }}
-              >
-                <span>保存学期信息</span>
-              </button>
-            </div>
-
-            {startDateError ? (
-              <div className="form-error-banner import-date-error" role="alert">
-                <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
-                <span className="import-date-error-text">{startDateError.message}</span>
-                {startDateError.suggestedMonday ? (
-                  <button
-                    type="button"
-                    className="btn-glass exams-retry-btn"
-                    onClick={() => {
-                      const snapped = startDateError.suggestedMonday!;
-                      setSemMondayDraft(snapped);
-                      handleSemesterStartChange(snapped);
-                    }}
-                  >
-                    <span>设为该周周一（{startDateError.suggestedMonday}）</span>
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+          )}
 
           <div
             style={{
@@ -548,6 +684,72 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </section>
 
+      {/* Todo data management */}
+      <section className="prism-glass-panel" aria-label="待办管理">
+        <div className="section-head">
+          <span className="section-title">待办管理</span>
+          <span className="section-meta tabular-nums">共 {todoCount} 条待办</span>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+            padding: '4px 8px 8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.5, flex: '1 1 220px' }}>
+            清空所有分组及批量生成的待办事项；保留分组名称与课表、考试、纪念日等其他数据。
+          </div>
+          <button
+            type="button"
+            className="btn-danger"
+            style={{ height: 34, padding: '0 13px', fontSize: 13, flexShrink: 0 }}
+            disabled={todoCount === 0}
+            onClick={(e) => onRequestClearTodos(e.currentTarget)}
+          >
+            <Trash2 size={13} aria-hidden="true" />
+            <span>删除所有待办</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Exam types & exam data management */}
+      <section className="prism-glass-panel" aria-label="考试信息管理">
+        <div className="section-head">
+          <span className="section-title">考试信息管理</span>
+          <span className="section-meta tabular-nums">共 {exams.length} 场考试</span>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+            padding: '4px 8px 8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.5, flex: '1 1 220px' }}>
+            清空全部已添加的考试记录；保留内置与自定义考试类型以及课表、待办、纪念日等其他数据。
+          </div>
+          <button
+            type="button"
+            className="btn-danger"
+            style={{ height: 34, padding: '0 13px', fontSize: 13, flexShrink: 0 }}
+            disabled={exams.length === 0}
+            onClick={(e) => onRequestClearExams(e.currentTarget)}
+          >
+            <Trash2 size={13} aria-hidden="true" />
+            <span>删除所有考试</span>
+          </button>
+        </div>
+      </section>
+
       {/* Exam types management */}
       <section className="prism-glass-panel" aria-label="考试类型管理">
         <div className="section-head">
@@ -641,149 +843,157 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <CalendarDays size={16} aria-hidden="true" />
             寒暑假设置
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {resolvedVacation.estimated ? (
-              <span className="tag-pill cal-tag-amber">预计</span>
-            ) : !resolvedVacation.available ? (
-              <span
-                className="tag-pill"
-                style={{ background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)' }}
-              >
-                待完善信息
-              </span>
-            ) : resolvedVacation.activeResolution ? (
-              <span className="tag-pill cal-tag-holiday">
-                已按{resolvedVacation.activeResolution === 'exam-end' ? '考试结束' : '下学期开学'}确认
-              </span>
-            ) : resolvedVacation.isOverridden ? (
-              <span className="tag-pill cal-tag-holiday">已确认</span>
-            ) : (
-              <span className="tag-pill cal-tag-holiday">按系统基准</span>
-            )}
-            {resolvedVacation.isOverridden ? (
+          {activeSemester && resolvedVacation ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {resolvedVacation.estimated ? (
+                <span className="tag-pill cal-tag-amber">预计</span>
+              ) : !resolvedVacation.available ? (
+                <span
+                  className="tag-pill"
+                  style={{ background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)' }}
+                >
+                  待完善信息
+                </span>
+              ) : resolvedVacation.activeResolution ? (
+                <span className="tag-pill cal-tag-holiday">
+                  已按{resolvedVacation.activeResolution === 'exam-end' ? '考试结束' : '下学期开学'}确认
+                </span>
+              ) : resolvedVacation.isOverridden ? (
+                <span className="tag-pill cal-tag-holiday">已确认</span>
+              ) : (
+                <span className="tag-pill cal-tag-holiday">按系统基准</span>
+              )}
+              {resolvedVacation.isOverridden ? (
+                <button
+                  type="button"
+                  className="btn-glass"
+                  style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                  onClick={() => onClearHolidayOverride(activeSemester.id)}
+                >
+                  <RotateCcw size={12} />
+                  <span>恢复默认</span>
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        {activeSemester && resolvedVacation ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 8px 8px' }}>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', lineHeight: 1.55 }}>
+              <div>当前学期：{activeSemester.label}</div>
+              <div>开始基准：{resolvedVacation.startBasis}</div>
+              <div>结束基准：{resolvedVacation.endBasis}</div>
+            </div>
+
+            <div className="form-row-2">
+              <label className="form-field">
+                <span className="form-label">假期名称（选填）</span>
+                <input
+                  className="form-input"
+                  style={{ height: 38 }}
+                  placeholder={`默认自动推断：${resolvedVacation.defaultName}`}
+                  value={vacName}
+                  onChange={(e) => {
+                    setVacName(e.target.value);
+                    if (vacError) setVacError('');
+                  }}
+                />
+              </label>
+              <div className="form-field">
+                <span className="form-label">开始时间（选填）</span>
+                <GlassTimePicker
+                  ariaLabel="假期开始时间"
+                  value={vacStartTime}
+                  placeholder="可选"
+                  allowClear
+                  style={{ height: 38 }}
+                  onChange={setVacStartTime}
+                />
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="form-field">
+                <span className="form-label">寒暑假预计开始日期（选填）</span>
+                <GlassDatePicker
+                  ariaLabel="寒暑假预计开始日期"
+                  value={vacStart}
+                  placeholder="留空按期末考试"
+                  allowClear
+                  onChange={(v) => {
+                    setVacStart(v);
+                    if (vacError) setVacError('');
+                  }}
+                />
+              </div>
+              <div className="form-field">
+                <span className="form-label">寒暑假预计结束日期（选填）</span>
+                <GlassDatePicker
+                  ariaLabel="寒暑假预计结束日期"
+                  value={vacEnd}
+                  placeholder="留空按下学期开学"
+                  allowClear
+                  onChange={(v) => {
+                    setVacEnd(v);
+                    if (vacError) setVacError('');
+                  }}
+                />
+              </div>
+            </div>
+
+            {vacError ? (
+              <p role="alert" style={{ fontSize: 12.5, color: 'var(--rose)', fontWeight: 500 }}>
+                {vacError}
+              </p>
+            ) : null}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button
                 type="button"
-                className="btn-glass"
-                style={{ height: 30, padding: '0 10px', fontSize: 12 }}
-                onClick={() => onClearHolidayOverride(activeSemester.id)}
-              >
-                <RotateCcw size={12} />
-                <span>恢复默认</span>
-              </button>
-            ) : null}
-          </div>
-        </div>
+                className="btn-primary"
+                style={{ height: 34, padding: '0 14px', fontSize: 13 }}
+                onClick={() => {
+                  const cleanName = vacName.trim();
+                  const cleanStart = vacStart.trim();
+                  const cleanEnd = vacEnd.trim();
+                  const cleanTime = vacStartTime.trim();
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 8px 8px' }}>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', lineHeight: 1.55 }}>
-            <div>当前学期：{activeSemester.label}</div>
-            <div>开始基准：{resolvedVacation.startBasis}</div>
-            <div>结束基准：{resolvedVacation.endBasis}</div>
-          </div>
-
-          <div className="form-row-2">
-            <label className="form-field">
-              <span className="form-label">假期名称（选填）</span>
-              <input
-                className="form-input"
-                style={{ height: 38 }}
-                placeholder={`默认自动推断：${resolvedVacation.defaultName}`}
-                value={vacName}
-                onChange={(e) => {
-                  setVacName(e.target.value);
-                  if (vacError) setVacError('');
-                }}
-              />
-            </label>
-            <div className="form-field">
-              <span className="form-label">开始时间（选填）</span>
-              <GlassTimePicker
-                ariaLabel="假期开始时间"
-                value={vacStartTime}
-                placeholder="可选"
-                allowClear
-                style={{ height: 38 }}
-                onChange={setVacStartTime}
-              />
-            </div>
-          </div>
-
-          <div className="form-row-2">
-            <div className="form-field">
-              <span className="form-label">寒暑假预计开始日期（选填）</span>
-              <GlassDatePicker
-                ariaLabel="寒暑假预计开始日期"
-                value={vacStart}
-                placeholder="留空按期末考试"
-                allowClear
-                onChange={(v) => {
-                  setVacStart(v);
-                  if (vacError) setVacError('');
-                }}
-              />
-            </div>
-            <div className="form-field">
-              <span className="form-label">寒暑假预计结束日期（选填）</span>
-              <GlassDatePicker
-                ariaLabel="寒暑假预计结束日期"
-                value={vacEnd}
-                placeholder="留空按下学期开学"
-                allowClear
-                onChange={(v) => {
-                  setVacEnd(v);
-                  if (vacError) setVacError('');
-                }}
-              />
-            </div>
-          </div>
-
-          {vacError ? (
-            <p role="alert" style={{ fontSize: 12.5, color: 'var(--rose)', fontWeight: 500 }}>
-              {vacError}
-            </p>
-          ) : null}
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button
-              type="button"
-              className="btn-primary"
-              style={{ height: 34, padding: '0 14px', fontSize: 13 }}
-              onClick={() => {
-                const cleanName = vacName.trim();
-                const cleanStart = vacStart.trim();
-                const cleanEnd = vacEnd.trim();
-                const cleanTime = vacStartTime.trim();
-
-                if (!cleanName && !cleanStart && !cleanEnd && !cleanTime) {
+                  if (!cleanName && !cleanStart && !cleanEnd && !cleanTime) {
+                    setVacError('');
+                    onClearHolidayOverride(activeSemester.id);
+                    return;
+                  }
+                  if (cleanStart && !isValidIsoDate(cleanStart)) {
+                    setVacError('预计开始日期格式不正确');
+                    return;
+                  }
+                  if (cleanEnd && !isValidIsoDate(cleanEnd)) {
+                    setVacError('预计结束日期格式不正确');
+                    return;
+                  }
+                  if (cleanStart && cleanEnd && cleanEnd < cleanStart) {
+                    setVacError('预计结束日期不能早于预计开始日期');
+                    return;
+                  }
                   setVacError('');
-                  onClearHolidayOverride(activeSemester.id);
-                  return;
-                }
-                if (cleanStart && !isValidIsoDate(cleanStart)) {
-                  setVacError('预计开始日期格式不正确');
-                  return;
-                }
-                if (cleanEnd && !isValidIsoDate(cleanEnd)) {
-                  setVacError('预计结束日期格式不正确');
-                  return;
-                }
-                if (cleanStart && cleanEnd && cleanEnd < cleanStart) {
-                  setVacError('预计结束日期不能早于预计开始日期');
-                  return;
-                }
-                setVacError('');
-                onSaveHolidayOverride(activeSemester.id, {
-                  ...(cleanName ? { name: cleanName } : {}),
-                  ...(cleanStart ? { startDate: cleanStart } : {}),
-                  ...(cleanEnd ? { endDate: cleanEnd } : {}),
-                  ...(cleanTime ? { startTime: cleanTime } : {}),
-                });
-              }}
-            >
-              <span>保存假期设置</span>
-            </button>
+                  onSaveHolidayOverride(activeSemester.id, {
+                    ...(cleanName ? { name: cleanName } : {}),
+                    ...(cleanStart ? { startDate: cleanStart } : {}),
+                    ...(cleanEnd ? { endDate: cleanEnd } : {}),
+                    ...(cleanTime ? { startTime: cleanTime } : {}),
+                  });
+                }}
+              >
+                <span>保存假期设置</span>
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div style={{ padding: '12px 8px 8px', fontSize: 13.5, color: 'var(--ink-muted)' }}>
+            导入课表后可设置寒暑假。
+          </div>
+        )}
       </section>
 
       {/* Anniversary management */}

@@ -87,7 +87,7 @@ export interface LoadedTimetableResult {
   semesters: SemesterOption[];
   courses: CourseItem[];
   activeSemesterId: string;
-  source: 'stored' | 'fallback';
+  source: 'stored' | 'empty';
   storageUnavailable: boolean;
   repaired: boolean;
   notice?: string;
@@ -199,16 +199,16 @@ function probeLocalStorage(): Storage | null {
 }
 
 export function loadStoredTimetable(
-  fallbackSemesters: SemesterOption[],
-  fallbackCourses: CourseItem[]
+  fallbackSemesters: SemesterOption[] = [],
+  fallbackCourses: CourseItem[] = []
 ): LoadedTimetableResult {
   const storage = probeLocalStorage();
   if (!storage) {
     return {
       semesters: fallbackSemesters,
       courses: fallbackCourses,
-      activeSemesterId: fallbackSemesters[0]?.id ?? '2026-2027-1',
-      source: 'fallback',
+      activeSemesterId: fallbackSemesters[0]?.id ?? '',
+      source: 'empty',
       storageUnavailable: true,
       repaired: false,
       notice: '浏览器本地存储不可用，已降级为内存态运行（刷新后导入数据会丢失）',
@@ -221,8 +221,8 @@ export function loadStoredTimetable(
       return {
         semesters: fallbackSemesters,
         courses: fallbackCourses,
-        activeSemesterId: fallbackSemesters[0]?.id ?? '2026-2027-1',
-        source: 'fallback',
+        activeSemesterId: fallbackSemesters[0]?.id ?? '',
+        source: 'empty',
         storageUnavailable: false,
         repaired: false,
       };
@@ -231,13 +231,13 @@ export function loadStoredTimetable(
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') {
       return {
-        semesters: fallbackSemesters,
-        courses: fallbackCourses,
-        activeSemesterId: fallbackSemesters[0]?.id ?? '2026-2027-1',
-        source: 'fallback',
+        semesters: [],
+        courses: [],
+        activeSemesterId: '',
+        source: 'empty',
         storageUnavailable: false,
         repaired: true,
-        notice: '本地课表数据格式异常，已恢复默认示例课表',
+        notice: '本地课表数据格式异常，已重置为空，请重新导入课表 PDF',
       };
     }
 
@@ -310,13 +310,13 @@ export function loadStoredTimetable(
             ? `忽略 ${otherInvalidSemesters} 个无效学期`
             : '缺少有效学期记录';
       return {
-        semesters: fallbackSemesters,
-        courses: fallbackCourses,
-        activeSemesterId: fallbackSemesters[0]?.id ?? '2026-2027-1',
-        source: 'fallback',
+        semesters: [],
+        courses: [],
+        activeSemesterId: '',
+        source: 'empty',
         storageUnavailable: false,
         repaired: true,
-        notice: `本地课表已恢复默认示例（${detail}）`,
+        notice: `本地课表数据已重置为空（${detail}），请重新导入课表 PDF`,
       };
     }
 
@@ -377,13 +377,13 @@ export function loadStoredTimetable(
     };
   } catch {
     return {
-      semesters: fallbackSemesters,
-      courses: fallbackCourses,
-      activeSemesterId: fallbackSemesters[0]?.id ?? '2026-2027-1',
-      source: 'fallback',
+      semesters: [],
+      courses: [],
+      activeSemesterId: '',
+      source: 'empty',
       storageUnavailable: false,
       repaired: true,
-      notice: '本地课表读取失败，已恢复默认示例课表',
+      notice: '本地课表读取失败，已重置为空，请重新导入课表 PDF',
     };
   }
 }

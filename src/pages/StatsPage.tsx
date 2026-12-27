@@ -1,28 +1,43 @@
 import React, { useMemo } from 'react';
+import { FileText } from '../components/icons';
 import type { CourseItem, CourseType, SemesterOption } from '../data/types';
+import type { ParseTimetableResult } from '../data/pdfImport';
+import { PdfImportButton } from '../components/import/PdfImportControl';
 import { COURSE_TYPE_META, getWeekNumber } from '../data/schedule';
 import { MeniscusCup } from '../components/motion/MeniscusCup';
 import { OdometerNumber } from '../components/motion/OdometerNumber';
 
 interface StatsPageProps {
-  semester: SemesterOption;
+  semester?: SemesterOption;
   courses: CourseItem[];
+  dataSource: 'empty' | 'imported';
+  onPdfParsed: (result: ParseTimetableResult, triggerEl: HTMLElement | null) => void;
+  onNavigateSettings: () => void;
 }
 
 const ORDERED_TYPES: CourseType[] = ['theory', 'lab', 'computer', 'practice', 'online', 'other'];
 
-export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
-  const rawWeek = getWeekNumber(new Date(), semester.firstWeekMonday);
-  const inSemester = rawWeek >= 1 && rawWeek <= semester.totalWeeks;
-  const totalWeeksSafe = Math.max(1, semester.totalWeeks);
-  const termPct =
-    rawWeek < 1
+export const StatsPage: React.FC<StatsPageProps> = ({
+  semester,
+  courses,
+  dataSource,
+  onPdfParsed,
+  onNavigateSettings,
+}) => {
+  const hasTimetable = dataSource === 'imported' && Boolean(semester);
+  const rawWeek = semester ? getWeekNumber(new Date(), semester.firstWeekMonday) : 0;
+  const inSemester = Boolean(semester && rawWeek >= 1 && rawWeek <= semester.totalWeeks);
+  const totalWeeksSafe = Math.max(1, semester?.totalWeeks ?? 1);
+  const termPct = !semester
+    ? 0
+    : rawWeek < 1
       ? 0
       : rawWeek > semester.totalWeeks
         ? 100
         : Math.round((rawWeek / totalWeeksSafe) * 100);
-  const termLabel =
-    rawWeek < 1
+  const termLabel = !semester
+    ? '未导入'
+    : rawWeek < 1
       ? '未开学'
       : rawWeek > semester.totalWeeks
         ? '已结课'
@@ -49,6 +64,27 @@ export const StatsPage: React.FC<StatsPageProps> = ({ semester, courses }) => {
 
     return { totalCredits, totalHours, weekClasses, byType, maxHours };
   }, [courses, rawWeek, inSemester]);
+
+  if (!hasTimetable || !semester) {
+    return (
+      <section className="prism-glass-panel empty-import-card" aria-label="未导入课表统计空状态">
+        <div className="empty-import-icon" aria-hidden="true">
+          <FileText size={26} />
+        </div>
+        <span className="tag-pill tag-pill-unimported">未导入课表</span>
+        <h2 className="empty-import-title">尚未导入课表</h2>
+        <p className="empty-import-desc">
+          导入教务系统 PDF 后，即可查看本周课程、学期总学分、学时类型分布与各课程进度。
+        </p>
+        <div className="empty-import-actions">
+          <PdfImportButton onParsed={onPdfParsed} />
+          <button type="button" className="btn-glass pressable" onClick={onNavigateSettings}>
+            前往设置
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div className="stats-grid">

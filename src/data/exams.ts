@@ -192,11 +192,11 @@ export interface LoadedStoredExamsResult {
 
 /**
  * Loads exams from localStorage WITHOUT writing back on read:
- * - Missing key -> returns fallback untouched (repaired: false)
- * - Malformed JSON / non-array -> returns fallback (repaired: true, reason: 'malformed')
+ * - Missing key -> returns empty list untouched (repaired: false)
+ * - Malformed JSON / non-array -> returns empty list (repaired: true, reason: 'malformed')
  * - Array -> drops invalid entries and deduplicates by id (keeps first valid entry)
  */
-export function loadStoredExams(fallback: Exam[]): LoadedStoredExamsResult {
+export function loadStoredExams(fallback: Exam[] = []): LoadedStoredExamsResult {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return { exams: fallback, repaired: false };
