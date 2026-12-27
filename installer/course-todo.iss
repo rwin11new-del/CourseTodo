@@ -6,7 +6,7 @@
 [Setup]
 AppId=com.coursetodo.app
 AppName=课迹
-AppVersion=0.1.0
+AppVersion=0.2.0
 AppPublisher=CourseTodo
 DefaultDirName={autopf}\课迹
 ; Inno Setup 6 equivalent of DisallowChangeDir=no
@@ -17,7 +17,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 WizardStyle=modern
 OutputDir=output
-OutputBaseFilename=CourseTodo-Setup-0.1.0
+OutputBaseFilename=CourseTodo-Setup-0.2.0-basic
 SetupIconFile=..\src-tauri\icons\icon.ico
 UninstallDisplayIcon={app}\course-todo.exe
 SetupLogging=yes

@@ -1,28 +1,25 @@
 # Run .\installer\build.ps1 to rebuild with embedded frontend assets.
-# -ReuseRelease: reuse an existing release and include any files in redist/.
 # With an empty redist/, missing runtimes are downloaded at install time.
 # -Offline downloads both full Microsoft installers before packaging.
-param([switch]$Offline, [switch]$ReuseRelease)
+param([switch]$Offline)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
     $compiler = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
     if (!(Test-Path $compiler)) { $compiler = (Get-Command ISCC.exe).Source }
     $app = 'src-tauri\target\release\course-todo.exe'
-    if (!$ReuseRelease -or !(Test-Path $app)) {
-        npm.cmd ci
-        if ($LASTEXITCODE) {
-            # Windows may keep esbuild.exe locked while a Vite preview/dev server is running;
-            # fall back to an in-place install that does not wipe node_modules.
-            Write-Warning 'npm ci failed (a running dev/preview server may lock esbuild.exe); retrying with npm install...'
-            npm.cmd install --no-audit --no-fund
-            if ($LASTEXITCODE) { throw 'npm ci / npm install failed' }
-        }
-        npm.cmd run build
-        if ($LASTEXITCODE) { throw 'Frontend build failed' }
-        cargo build --release --manifest-path src-tauri\Cargo.toml --features tauri/custom-protocol
-        if ($LASTEXITCODE) { throw 'Rust build failed' }
+    npm.cmd ci
+    if ($LASTEXITCODE) {
+        # Windows may keep esbuild.exe locked while a Vite preview/dev server is running;
+        # fall back to an in-place install that does not wipe node_modules.
+        Write-Warning 'npm ci failed (a running dev/preview server may lock esbuild.exe); retrying with npm install...'
+        npm.cmd install --no-audit --no-fund
+        if ($LASTEXITCODE) { throw 'npm ci / npm install failed' }
     }
+    npm.cmd run build
+    if ($LASTEXITCODE) { throw 'Frontend build failed' }
+    cargo build --release --manifest-path src-tauri\Cargo.toml --features tauri/custom-protocol
+    if ($LASTEXITCODE) { throw 'Rust build failed' }
     if (!(Test-Path $app -PathType Leaf)) { throw "Missing $app" }
     if ($Offline) {
         New-Item -ItemType Directory -Force installer\redist | Out-Null
@@ -43,7 +40,7 @@ try {
     }
     & $compiler installer\course-todo.iss
     if ($LASTEXITCODE) { throw 'ISCC failed' }
-    $setup = Get-Item installer\output\CourseTodo-Setup-0.1.0.exe
+    $setup = Get-Item installer\output\CourseTodo-Setup-0.2.0-basic.exe
     Write-Output "$($setup.FullName) ($($setup.Length) bytes)"
     Write-Output "SHA256 $((Get-FileHash $setup.FullName -Algorithm SHA256).Hash)"
 } finally {
