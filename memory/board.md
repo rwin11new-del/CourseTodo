@@ -18,7 +18,7 @@
 
 - **阶段二开发已完成并合并候选**：后端 `bcd1c3e`（pdfjs-dist 按坐标解析三份真实 PDF：课程/固定/无固定/课次分别 24/22/2/226、20/18/2/122、28/25/3/178，0 警告；周次解析、课次展开、`tests/pdf.test.mjs` 5/5）与前端 `a314c74`（PDF 导入入口、预览确认与行内单课编辑、学期/首周/总周设置、localStorage 课表持久化、今天/日历周月日/统计按学期与周次过滤并合并连续节次、无固定时段课程分区、previewAdapter 读取 mockSemesters）已合并为 `phase2-candidate`（产品候选 `4075622`）。
 - 总控自测候选：`npm run build`、`node tests/domain.mjs`、`node tests/pdf.test.mjs`（三份真实 PDF 5/5）通过；Orca 浏览器实测真实 PDF 2026-2027-1 端到端导入（20 门：18 固定 + 2 无固定；首周默认 2026/09/07；日历第 16 周显示合并后的课程块与无固定时段网课）、2026-2027-2（28 门）深色导入预览与取消、2026-2025-2 编辑单课流程、导入后今天/日历/统计数据联动；控制台 0 错误。截图在 `C:\Users\Qwaoyin\Desktop\课迹阶段二预览\`（导入预览深浅、日历周/月深浅、今天深浅、统计深浅、设置、390×844）。
-- 下一步：测试 A（Swift-Qwen4）、Copilot 测试 B 只读双盲复验候选 `4075622` 与 Copilot 独立盲审；通过后合并 main、推送 GitHub、更新累计预览并向代码项目总工汇报。
+- 阶段二复验：测试 A 对 52c170e 通过（0 阻断、5 非阻断观察）；Copilot 测试 B 对 52c170e 发现 1 项阻断（首周周一未强制校验，选周二仍可导入导致课次错位）与 2 项非阻断（今天页无固定时段课程未按周过滤、周次分号/人工上限），已由前端 6a9a927（导入预览/Settings 强制周一并可一键调整为周一、今天页按当前周过滤无固定时段课程、pdfjs 错误中文化+重试）与后端 55e9e88（expandSessions 拒绝非周一、parseWeeks 支持中英文分号）修复并合并；总控自测 `npm run build`、`node tests/domain.mjs`、`node tests/pdf.test.mjs` 5/5、`cargo check` 通过。等待独立盲审报告并交 A/B 对修复增量做最终只读复验，通过后合并 main、推送 GitHub、更新累计预览与汇报。
 - 阶段一工作树（phase1-ui、phase1-data、phase1-test-a、phase1-test-b、phase1-review）已按主人确认清理完毕，主仓库与 memory 报告证据（review 报告在 memory/evidence/phase1/）保留。
 - GitHub 私有仓库已创建并推送 main：`https://github.com/rwin11new-del/CourseTodo`（仅 main 分支，未推送阶段工作树分支）。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话的历史报告与结论全部作废、不计入验收，不得引用。**
