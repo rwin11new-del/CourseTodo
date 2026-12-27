@@ -2016,6 +2016,9 @@ button:focus-visible,
   font-weight: 500;
   line-height: 1.4;
 }
+.global-timetable-notice {
+  margin-bottom: 14px;
+}
 [data-theme="dark"] .exams-notice-banner {
   background: rgba(24, 38, 78, 0.86);
   border-color: rgba(142, 174, 255, 0.34);

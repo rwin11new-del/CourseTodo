@@ -40,7 +40,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const [importError, setImportError] = useState<string | null>(null);
   const pdfImportRef = useRef<PdfImportButtonHandle>(null);
 
-  const unscheduled = useMemo(() => courses.filter((c) => c.isUnscheduled), [courses]);
+  const allUnscheduled = useMemo(() => courses.filter((c) => c.isUnscheduled), [courses]);
   const scheduled = useMemo(() => courses.filter((c) => !c.isUnscheduled), [courses]);
 
   const weekStart = getMondayOfWeek(anchorDate);
@@ -58,6 +58,16 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const dayInSemester = dayWeekRaw >= 1 && dayWeekRaw <= semester.totalWeeks;
   const dayWeekday = getIsoWeekday(anchorDate);
   const dayIso = toIsoDate(anchorDate);
+
+  const activeWeekRaw = mode === 'week' ? weekNumberRaw : dayWeekRaw;
+  const activeWeekInSemester = mode === 'week' ? weekInSemester : dayInSemester;
+
+  const unscheduled = useMemo(() => {
+    if (!activeWeekInSemester) return [];
+    return allUnscheduled.filter(
+      (c) => c.weeks.length === 0 || c.weeks.includes(activeWeekRaw)
+    );
+  }, [allUnscheduled, activeWeekInSemester, activeWeekRaw]);
 
   const dayCourses = useMemo(() => {
     if (!dayInSemester) return [];
@@ -545,7 +555,9 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
         <div className="section-head">
           <span className="section-title">无固定时段课程</span>
           <span className="section-meta tabular-nums">
-            实践 / 网课 / 其他 · {unscheduled.length} 门
+            {activeWeekInSemester
+              ? `第 ${activeWeekRaw} 周 · 实践 / 网课 / 其他 · ${unscheduled.length} 门`
+              : '非学期周 · 0 门'}
           </span>
         </div>
         {unscheduled.length > 0 ? (
@@ -576,7 +588,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           </div>
         ) : (
           <div style={{ padding: '16px 12px', textAlign: 'center', color: 'var(--ink-muted)', fontSize: 13.5 }}>
-            当前学期暂无无固定时段课程
+            {!activeWeekInSemester
+              ? activeWeekRaw < 1
+                ? '所选周尚未开学，暂无无固定时段课程'
+                : '所选周已超出本学期总周数，暂无无固定时段课程'
+              : allUnscheduled.length === 0
+                ? '当前学期暂无无固定时段课程'
+                : `第 ${activeWeekRaw} 周暂无无固定时段课程`}
           </div>
         )}
       </section>

@@ -44,6 +44,7 @@ export interface SemesterOption {
   termCode: string;
   firstWeekMonday: string; // ISO date "YYYY-MM-DD"
   totalWeeks: number;
+  source?: 'imported';
 }
 
 export interface CourseItem {

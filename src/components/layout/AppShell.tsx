@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
+  AlertTriangle,
   Calendar,
   Clock,
   CheckSquare,
@@ -43,6 +44,8 @@ interface AppShellProps {
   onStopFocus: () => void;
   focusTargetRef: React.RefObject<HTMLDivElement>;
   onOpenNewTodo: (el: HTMLElement) => void;
+  topNotice?: string | null;
+  onDismissTopNotice?: () => void;
   children: React.ReactNode;
 }
 
@@ -60,6 +63,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   onStopFocus,
   focusTargetRef,
   onOpenNewTodo,
+  topNotice,
+  onDismissTopNotice,
   children,
 }) => {
   const sidebarTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -233,7 +238,29 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         <main className="content-stage scroll-contain">
-          <div className="content-inner">{children}</div>
+          <div className="content-inner">
+            {topNotice ? (
+              <div
+                className="exams-notice-banner global-timetable-notice"
+                role="status"
+                aria-live="polite"
+              >
+                <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+                <span className="exams-notice-text">{topNotice}</span>
+                {onDismissTopNotice ? (
+                  <button
+                    type="button"
+                    className="btn-icon exams-notice-close"
+                    aria-label="关闭课表数据修复提示"
+                    onClick={onDismissTopNotice}
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {children}
+          </div>
         </main>
       </div>
 
