@@ -12,7 +12,6 @@ import {
   CheckSquare,
   BarChart3,
   Settings,
-  Plus,
   Sun,
   Moon,
   Monitor,
@@ -36,7 +35,6 @@ interface AppShellProps {
   onSelectTab: (tab: NavTab) => void;
   themePreference: ThemePreference;
   onCycleTheme: () => void;
-  onOpenNewTodo: (el: HTMLElement) => void;
   topNotice?: string | null;
   onDismissTopNotice?: () => void;
   children: React.ReactNode;
@@ -76,7 +74,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   onSelectTab,
   themePreference,
   onCycleTheme,
-  onOpenNewTodo,
   topNotice,
   onDismissTopNotice,
   children,
@@ -226,19 +223,6 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main area */}
       <div className="workbench-main">
-        <header className="top-toolbar" style={{ justifyContent: 'flex-end' }}>
-          <div className="toolbar-right">
-            <button
-              type="button"
-              className="btn-primary pressable toolbar-new-btn"
-              onClick={(e) => onOpenNewTodo(e.currentTarget)}
-            >
-              <Plus size={16} strokeWidth={2.2} />
-              <span>新建待办</span>
-            </button>
-          </div>
-        </header>
-
         <main className="content-stage scroll-contain">
           <div className="content-inner">
             {topNotice ? (

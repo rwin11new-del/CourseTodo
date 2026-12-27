@@ -1440,7 +1440,6 @@ export const App: React.FC = () => {
         onSelectTab={setActiveTab}
         themePreference={themePref}
         onCycleTheme={handleCycleTheme}
-        onOpenNewTodo={handleOpenNewTodo}
         topNotice={timetableNotice}
         onDismissTopNotice={() => setTimetableNotice(null)}
       >

@@ -13,7 +13,6 @@
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sidebar-w: clamp(188px, 15.5vw, 232px);
-  --topbar-h: clamp(54px, 6.8vh, 66px);
   --cal-row-h: clamp(40px, 5.4vh, 52px);
 
   /* Concentric Border-Radius System (larger, unified arc across container sizes) */
