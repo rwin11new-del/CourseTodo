@@ -68,6 +68,7 @@
   --accent-pressed: #2849c8;
   --accent-soft: rgba(55, 101, 246, 0.12);
   --accent-ink: #2448c4;
+  --focus-ring: #3765f6;
 
   /* Completion Mint accent (#70FC8E used sparingly for progress/done) */
   --emerald: #70fc8e;
@@ -212,6 +213,7 @@
   --accent-pressed: #2849c8;
   --accent-soft: rgba(55, 101, 246, 0.22);
   --accent-ink: #8eaeff;
+  --focus-ring: #8eaeff;
 
   --emerald: #70fc8e;
   --emerald-solid: #70fc8e;

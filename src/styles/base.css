@@ -74,7 +74,7 @@ select {
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--focus-ring);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
@@ -94,7 +94,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 input[type="time"]::-webkit-calendar-picker-indicator:focus-visible,
 input[type="date"]::-webkit-calendar-picker-indicator:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
@@ -107,7 +107,7 @@ button {
 
 button:focus-visible,
 [role="tab"]:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -674,7 +674,7 @@ button:focus-visible,
 .glass-date-trigger:focus-visible,
 .glass-date-trigger.is-open {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--focus-ring);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .glass-select-value,
@@ -828,7 +828,7 @@ button:focus-visible,
   background: var(--popover-item-hover);
 }
 .glass-dp-day:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 0px;
 }
 .glass-dp-day.is-outside {
@@ -1422,18 +1422,64 @@ button:focus-visible,
   background: var(--rose-soft);
 }
 
+.exams-notice-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-control);
+  background: var(--accent-soft);
+  border: 1px solid rgba(55, 101, 246, 0.24);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+[data-theme="dark"] .exams-notice-banner {
+  background: rgba(24, 38, 78, 0.86);
+  border-color: rgba(142, 174, 255, 0.34);
+}
+
+.exams-notice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.exams-notice-close {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  flex-shrink: 0;
+}
+
+.exams-retry-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  color: inherit;
+  border-color: currentColor;
+}
+
 .form-error-banner {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 9px 12px;
   border-radius: var(--r-control);
-  background: var(--rose-soft);
-  border: 1px solid rgba(225, 29, 72, 0.28);
-  color: var(--rose);
+  background: rgba(225, 29, 72, 0.10);
+  border: 1px solid rgba(166, 29, 47, 0.28);
+  color: #a61d2f;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
+}
+[data-theme="dark"] .form-error-banner {
+  background: rgba(136, 19, 55, 0.42);
+  border-color: rgba(253, 164, 175, 0.44);
+  color: #fecdd3;
 }
 
 /* === Page Grids === */

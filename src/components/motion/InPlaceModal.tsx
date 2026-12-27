@@ -6,6 +6,7 @@ interface InPlaceModalProps {
   title: string;
   anchorRect?: DOMRect | null;
   sourceEl?: HTMLElement | null;
+  fallbackFocusRef?: React.RefObject<HTMLElement | null>;
   wide?: boolean;
   onClose: () => void;
   children: React.ReactNode;
@@ -22,6 +23,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
   title,
   anchorRect,
   sourceEl,
+  fallbackFocusRef,
   wide = false,
   onClose,
   children,
@@ -137,6 +139,8 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
         const restoreEl = lastFocusedRef.current;
         if (restoreEl && document.contains(restoreEl)) {
           restoreEl.focus();
+        } else if (fallbackFocusRef?.current && document.contains(fallbackFocusRef.current)) {
+          fallbackFocusRef.current.focus();
         }
         closeTimerRef.current = null;
       }, reduced ? 100 : 205);

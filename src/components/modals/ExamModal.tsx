@@ -172,6 +172,7 @@ interface ConfirmDeleteExamModalProps {
   exam: Exam | null;
   anchorRect: DOMRect | null;
   sourceEl: HTMLElement | null;
+  fallbackFocusRef?: React.RefObject<HTMLElement | null>;
   onCancel: () => void;
   onConfirm: (exam: Exam) => void;
 }
@@ -180,6 +181,7 @@ export const ConfirmDeleteExamModal: React.FC<ConfirmDeleteExamModalProps> = ({
   exam,
   anchorRect,
   sourceEl,
+  fallbackFocusRef,
   onCancel,
   onConfirm,
 }) => {
@@ -189,6 +191,7 @@ export const ConfirmDeleteExamModal: React.FC<ConfirmDeleteExamModalProps> = ({
       title="删除考试"
       anchorRect={anchorRect}
       sourceEl={sourceEl}
+      fallbackFocusRef={fallbackFocusRef}
       onClose={onCancel}
     >
       {exam ? (

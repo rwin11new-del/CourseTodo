@@ -16,7 +16,7 @@
 
 ## 现在在做什么
 
-- 前端：在 1b3991e 基础上新增今天页【考试信息】功能：Exam 类型、previewAdapter 自动消费 mockExams（附 fallback 四条示例）、localStorage 持久化（course-todo.exams.v1，含恢复示例与优雅降级）、最近考试突出大卡与动态倒计时（30s 自动刷新并在越过当前时间时切换已结束重排）、已结束考试弱化虚线展示（对比度 >= 5.28:1）、InPlaceModal 复用新增/编辑/校验/两步删除确认弹窗。已通过 npm run build、git diff --check、app-craft-pro audit（91/100，FAIL 0）及 Playwright 全量自测（CRUD/持久化/校验/时钟推进切换/深浅对比度/8 视口比例自适应/0 控制台错误），待复验与合并（工作树 phase1-ui）。
+- 前端：在 ed5c6f3 基础上修复考试功能盲审全部 3 项阻断与 4 项打磨：saveStoredExams 返回结果且写入失败明确警示并支持重试保存（不伪报成功）、loadStoredExams 按 id 去重/过滤溢出日期（2026-02-30）/挂载不覆盖原 key/显示可关闭修复提示/UUID 生成防撞号、删除考试焦点回退至「添加考试」（并加 key={nextExam.id} 防复用下一场删除按钮）、深色焦点环 --focus-ring（6.32:1）、深浅错误横幅（10.42:1 / 5.29:1）与单点 aria-live。已通过 npm run build、git diff --check 及故障注入 Playwright 回归（0 控制台/页面错误），待复验与合并（工作树 phase1-ui）。
 - 后端：阶段 1 SQLite、类型与预览数据，工作树 phase1-data。
 - 总控：等待两项自测结果，再将同一候选版本分别交给 A、B。
 
