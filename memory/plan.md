@@ -80,8 +80,8 @@ flowchart LR
 ### 本机工具缺口（2026-12-27 检查）
 
 - 未检测到 `rustc` / `cargo`（需安装 Rust 稳定工具链与 MSVC Build Tools）。
-- 未检测到 Inno Setup（需安装 Inno Setup 6，提供 `ISCC.exe`）。
-- Tauri CLI 可经 npm 安装；上述属系统级工具安装，**待主人确认后再执行实际打包**；当前先完成可预览产品、阶段一复验/合并与累计预览。
+- 主人已确认安装 Inno Setup：`ISCC.exe` 路径为 `C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`（2026-12-27 核实存在），打包阶段使用该路径。
+- Tauri CLI 可经 npm 安装；**待主人审核通过后再执行实际打包**；当前先完成可预览产品、阶段一复验/合并与累计预览。
 
 ### 阶段 6 验收项
 
