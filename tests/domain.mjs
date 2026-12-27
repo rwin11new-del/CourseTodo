@@ -5,10 +5,19 @@ import * as mock from '../src/domain/mock.ts'
 import { createExam, deleteExam, sortExamsByTime, updateExam, validateExamInput } from '../src/domain/exams.ts'
 
 const db = new DatabaseSync(':memory:')
-const migrations = ['001_initial', '002_exams'].map(name =>
+const migrations = ['001_initial', '002_exams', '003_calendar_extras', '004_exam_types'].map(name =>
   readFileSync(new URL('../src-tauri/migrations/' + name + '.sql', import.meta.url), 'utf8'))
-for (const sql of migrations) db.exec(sql)
+for (const sql of migrations.slice(0, 3)) db.exec(sql)
+db.exec("INSERT INTO exams VALUES ('legacy','旧考试','2027-01-01','09:00','教室')")
+db.exec(migrations[3])
 const rows = table => db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all().map(row => ({ ...row }))
+assert.deepEqual(rows('exams'), [{ id: 'legacy', name: '旧考试', date: '2027-01-01',
+  startTime: '09:00', location: '教室', type: '期末考试' }])
+db.exec("DELETE FROM exams WHERE id='legacy'")
+assert.deepEqual(rows('exam_types'), [{ name: '半期考试', builtin: 1 }, { name: '期末考试', builtin: 1 }])
+assert.throws(() => db.exec("INSERT INTO exam_types VALUES ('月考',2)"), /constraint/i)
+db.exec("INSERT INTO exam_types(name) VALUES ('月考')")
+assert.deepEqual(rows('exam_types').at(-1), { name: '月考', builtin: 0 })
 assert.equal(mock.mockPeriods.length, 12)
 assert.deepEqual(rows('periods'), mock.mockPeriods)
 for (const [table, data] of Object.entries({
@@ -32,7 +41,7 @@ const added = createExam(mock.mockExams, extra)
 assert.deepEqual(rows('exams'), added)
 assert.throws(() => createExam(added, extra), /重复/)
 for (const [key, value] of Object.entries({
-  name: '  ', date: '2027-02-29', startTime: '24:00', location: null,
+  name: '  ', type: '  ', date: '2027-02-29', startTime: '24:00', location: null,
 })) {
   const changes = { [key]: value }
   assert.equal(validateExamInput({ ...extra, ...changes }), false)
@@ -45,7 +54,7 @@ assert.deepEqual(rows('exams'), edited)
 assert.deepEqual(sortExamsByTime(edited).map(item => item.id),
   db.prepare('SELECT id FROM exams ORDER BY date, startTime').all().map(row => row.id))
 assert.equal(edited.at(-1).id, extra.id)
-assert.deepEqual(added.at(-1), extra)
+assert.deepEqual(added.at(-1), { ...extra, type: '期末考试' })
 db.exec("DELETE FROM exams WHERE id='extra'")
 assert.deepEqual(deleteExam(edited, extra.id), mock.mockExams)
 assert.deepEqual(rows('exams'), mock.mockExams)

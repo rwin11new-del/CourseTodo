@@ -1,7 +1,12 @@
 /** Local civil dates (YYYY-MM-DD) and wall times (HH:mm). */
 export type LocalDate = string
 export type LocalTime = string
+export interface ExamType {
+  name: string
+  builtin: boolean
+}
 export interface Exam {
+  type: string
   id: string
   name: string
   date: LocalDate

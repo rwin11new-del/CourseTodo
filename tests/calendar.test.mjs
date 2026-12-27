@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { validateHolidayOverride, validateAnniversary, validateAdjustDay,
-  computeDefaultHolidayRange, applyAdjustDays } from '../src/domain/calendarExtras.ts'
+  computeDefaultHolidayRange, applyAdjustDays, expandAdjustDayRange } from '../src/domain/calendarExtras.ts'
 
 test('迁移、读写、约束与学期级联删除', () => {
   const db = new DatabaseSync(':memory:')
   db.exec('PRAGMA foreign_keys = ON')
-  for (const name of ['001_initial', '002_exams', '003_calendar_extras'])
+  for (const name of ['001_initial', '002_exams', '003_calendar_extras', '004_exam_types'])
     db.exec(readFileSync(new URL('../src-tauri/migrations/' + name + '.sql', import.meta.url), 'utf8'))
   db.exec(`
     INSERT INTO semesters VALUES ('s','秋季','2026-09-07',18);
@@ -76,4 +76,26 @@ test('普通周日、调休、按星期补课和仅标记补课', () => {
   assert.deepEqual(apply([{ ...day, type: 'rest' }]), { type: 'rest', courses: [] })
   assert.deepEqual(apply([day]), { type: 'makeup', courses: [courses[0]] })
   assert.deepEqual(apply([{ ...day, sourceWeekday: null }]), { type: 'makeup', courses: [courses[1]] })
+})
+
+test('较晚的半期及自定义考试不影响假期，旧数据默认期末', () => {
+  const terms = [{ id: 'f', firstMonday: '2026-09-07', weeks: 18 }]
+  const others = ['半期考试', '月考', '单元检测', '竞赛'].map(type => ({ date, startTime: '18:00', type }))
+  const final = { date: '2027-01-05', startTime: '10:00' }
+  for (const exam of [final, { ...final, type: '期末考试' }]) {
+    const range = computeDefaultHolidayRange(terms, [exam, ...others])
+    assert.equal(range.startDate, final.date)
+    assert.equal(range.startTime, '12:00')
+  }
+  assert.deepEqual(computeDefaultHolidayRange(terms, others), computeDefaultHolidayRange(terms, []))
+})
+
+test('多天补课按星期筛选并包含首尾', () => {
+  const input = { startDate: date, endDate: '2027-01-17', weekdays: [7], kind: 'makeup', followWeekday: 2 }
+  const days = expandAdjustDayRange(input)
+  assert.deepEqual(days.map(d => d.date), [date, input.endDate])
+  assert.equal(new Set(days.map(d => d.id)).size, 2)
+  const courses = [{ dayOfWeek: 2 }]
+  for (const d of days) assert.deepEqual(applyAdjustDays(d.date, courses, days).courses, courses)
+  assert.throws(() => expandAdjustDayRange({ ...input, followWeekday: 8 }))
 })
