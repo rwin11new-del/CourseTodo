@@ -8,8 +8,8 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase2-ui-fix（rwin11new-del/phase2-ui-fix） |
-| 后端工程师 | Codex · GPT-6.3-Astra | phase2-data（rwin11new-del/phase2-data）已提交 `bcd1c3e`。测试 B 复测修复完成，首周日期须为有效周一，周次支持中英文分号，三学期课次数不变。按课程记录/固定/无固定/课次/warnings 统计，2025-2026-2 为 24/22/2/226/0，2026-2027-1 为 20/18/2/122/0，2026-2027-2 为 28/25/3/178/0。`node tests/pdf.test.mjs` 5/5，`node tests/domain.mjs`、`npx tsc --noEmit`、Vite 解析模块打包通过。未测浏览器 Worker、Tauri 联调及其他模板。无分隔符网课暂按末三字识别教师。 |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui） |
+| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
 
@@ -20,7 +20,7 @@
 - **阶段二开发已完成并合并候选**：后端 `bcd1c3e`（pdfjs-dist 按坐标解析三份真实 PDF：课程/固定/无固定/课次分别 24/22/2/226、20/18/2/122、28/25/3/178，0 警告；周次解析、课次展开、`tests/pdf.test.mjs` 5/5）与前端 `a314c74`（PDF 导入入口、预览确认与行内单课编辑、学期/首周/总周设置、localStorage 课表持久化、今天/日历周月日/统计按学期与周次过滤并合并连续节次、无固定时段课程分区、previewAdapter 读取 mockSemesters）已合并为 `phase2-candidate`（产品候选 `4075622`）。
 - 总控自测候选：`npm run build`、`node tests/domain.mjs`、`node tests/pdf.test.mjs`（三份真实 PDF 5/5）通过；Orca 浏览器实测真实 PDF 2026-2027-1 端到端导入（20 门：18 固定 + 2 无固定；首周默认 2026/09/07；日历第 16 周显示合并后的课程块与无固定时段网课）、2026-2027-2（28 门）深色导入预览与取消、2026-2025-2 编辑单课流程、导入后今天/日历/统计数据联动；控制台 0 错误。截图在 `C:\Users\Qwaoyin\Desktop\课迹阶段二预览\`（导入预览深浅、日历周/月深浅、今天深浅、统计深浅、设置、390×844）。
 - **阶段二已完成并交付**：main 已合并 `b9734e4` 并推送 GitHub（`https://github.com/rwin11new-del/CourseTodo`）。阶段二成果：PDF 课表按坐标解析（三份真实 PDF 课程/课次 24/22/2/226、20/18/2/122、28/25/3/178，0 警告）、导入预览与单课编辑、首周周一强制校验、重复导入幂等覆盖、localStorage 持久化与修复提示、学期切换、今天/日历周月日/统计按周次过滤与连续节次合并、无固定时段课程按周过滤；测试 A/B 最终增量均通过、独立盲审阻断已修复；累计预览 `http://127.0.0.1:4310/`，截图 `C:\Users\Qwaoyin\Desktop\课迹阶段二预览\`。
-- **阶段三+四合并批次开发中**（主人压缩到 2 小时内并交付安装包）：待办分组/全天或时段/冲突弹窗、调课停课补课、统计核对、提醒与托盘（Tauri 原生通知/自启/托盘 + 预览 mock）。已派前端/后端并行新工作树；只做核心日常功能，完成后 1 次 Copilot 快速只读冒烟 + 1 次轻量盲审（只报阻断），一次修完后立即合并 main、推送、更新累计预览，并进入 Tauri 原生构建与 Inno Setup 安装包。
+- **阶段三+四合并批次开发中**（主人压缩到 2 小时内并交付安装包）：已并行派出前端 phase34-ui（task_d0b545ac2aad / ctx_8e26eb42f316：待办分组/全天或时段/冲突弹窗、调课停课补课、提醒设置与模拟提醒、持久化）与后端 phase34-data（task_ec44faa65dc6 / ctx_d64c92a17e22：todos/adjustments/reminders 领域逻辑与测试、Tauri 通知/自启插件与托盘）。同时后台已启动 release 原生构建预热（cargo build --release）。完成后将做 1 次 Copilot 快速只读冒烟 + 1 次轻量盲审（只报阻断），一次修完后立即合并 main、推送、更新累计预览并进入 Tauri 原生构建与 Inno Setup 安装包。
 - 阶段一工作树（phase1-ui、phase1-data、phase1-test-a、phase1-test-b、phase1-review）已按主人确认清理完毕，主仓库与 memory 报告证据（review 报告在 memory/evidence/phase1/）保留。
 - GitHub 私有仓库已创建并推送 main：`https://github.com/rwin11new-del/CourseTodo`（仅 main 分支，未推送阶段工作树分支）。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话的历史报告与结论全部作废、不计入验收，不得引用。**
