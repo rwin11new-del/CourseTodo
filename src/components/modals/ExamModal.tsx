@@ -1,11 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle } from '../icons';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Check, Plus } from '../icons';
 import type { Exam } from '../../data/types';
 import {
+  BUILT_IN_EXAM_TYPES,
   DEFAULT_EXAM_TYPE,
   addHoursToLocalDateTime,
   formatExamDateLabel,
+  getExamDedupKey,
   getExamEffectiveDeadline,
+  getExamTypes,
   isValidExamTime,
   isValidIsoDate,
   normalizeExamType,
@@ -14,7 +17,6 @@ import {
 import { toIsoDate, addDays } from '../../data/schedule';
 import { InPlaceModal } from '../motion/InPlaceModal';
 import { GlassDatePicker } from '../ui/GlassDatePicker';
-import { GlassSelect } from '../ui/GlassSelect';
 import { GlassTimePicker } from '../ui/GlassTimePicker';
 
 export interface ExamDraft {
@@ -24,9 +26,14 @@ export interface ExamDraft {
   startTime: string;
   location: string;
   type: string;
+  tags?: string[];
+  endTime?: string;
   deadlineDate?: string;
   deadlineTime?: string;
   seatNumber?: string;
+  academicYear?: string;
+  term?: string;
+  courseCode?: string;
   campus?: string;
   note?: string;
 }
@@ -35,6 +42,8 @@ interface ExamModalProps {
   open: boolean;
   editingExam: Exam | null;
   examTypes: string[];
+  existingExams: Exam[];
+  onAddExamType?: (typeName: string) => { ok: boolean; error?: string };
   anchorRect: DOMRect | null;
   sourceEl: HTMLElement | null;
   onClose: () => void;
@@ -45,6 +54,8 @@ export const ExamModal: React.FC<ExamModalProps> = ({
   open,
   editingExam,
   examTypes,
+  existingExams,
+  onAddExamType,
   anchorRect,
   sourceEl,
   onClose,
@@ -52,35 +63,57 @@ export const ExamModal: React.FC<ExamModalProps> = ({
 }) => {
   const defaultDate = () => toIsoDate(addDays(new Date(), 3));
   const [name, setName] = useState('');
-  const [type, setType] = useState(DEFAULT_EXAM_TYPE);
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([DEFAULT_EXAM_TYPE]);
+  const [customTypeInput, setCustomTypeInput] = useState('');
+  const [customTypeError, setCustomTypeError] = useState('');
   const [date, setDate] = useState(defaultDate);
   const [startTime, setStartTime] = useState('09:00');
   const [deadlineDate, setDeadlineDate] = useState(defaultDate);
   const [deadlineTime, setDeadlineTime] = useState('11:00');
   const [deadlineTouched, setDeadlineTouched] = useState(false);
+  const [academicYear, setAcademicYear] = useState('');
+  const [term, setTerm] = useState('');
+  const [courseCode, setCourseCode] = useState('');
   const [location, setLocation] = useState('');
   const [seatNumber, setSeatNumber] = useState('');
   const [campus, setCampus] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
-  const typeOptions = React.useMemo(() => {
-    const base = examTypes.length > 0 ? [...examTypes] : ['半期考试', '期末考试'];
-    if (type && !base.includes(type)) base.push(type);
-    return base.map((t) => ({ value: t, label: t }));
-  }, [examTypes, type]);
+  const originalPrimary = editingExam ? normalizeExamType(editingExam.type) : null;
+
+  const availableTypes = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    const push = (raw?: string) => {
+      const t = raw?.trim();
+      if (!t || seen.has(t)) return;
+      seen.add(t);
+      out.push(t);
+    };
+    for (const t of BUILT_IN_EXAM_TYPES) push(t);
+    for (const t of examTypes) push(t);
+    if (editingExam) {
+      for (const t of getExamTypes(editingExam)) push(t);
+    }
+    for (const t of selectedTypes) push(t);
+    return out;
+  }, [examTypes, editingExam, selectedTypes]);
 
   useEffect(() => {
     if (!open) return;
     if (editingExam) {
       const effDl = getExamEffectiveDeadline(editingExam);
       setName(editingExam.name);
-      setType(normalizeExamType(editingExam.type));
+      setSelectedTypes(getExamTypes(editingExam));
       setDate(editingExam.date);
       setStartTime(editingExam.startTime);
       setDeadlineDate(effDl.date || editingExam.date);
       setDeadlineTime(effDl.time || '11:00');
-      setDeadlineTouched(true);
+      setDeadlineTouched(false);
+      setAcademicYear(editingExam.academicYear ?? '');
+      setTerm(editingExam.term ?? '');
+      setCourseCode(editingExam.courseCode ?? '');
       setLocation(editingExam.location);
       setSeatNumber(editingExam.seatNumber ?? '');
       setCampus(editingExam.campus ?? '');
@@ -89,23 +122,56 @@ export const ExamModal: React.FC<ExamModalProps> = ({
       const d = defaultDate();
       const plus2 = addHoursToLocalDateTime(d, '09:00', 2);
       setName('');
-      setType(DEFAULT_EXAM_TYPE);
+      setSelectedTypes([DEFAULT_EXAM_TYPE]);
       setDate(d);
       setStartTime('09:00');
       setDeadlineDate(plus2.date);
       setDeadlineTime(plus2.time);
       setDeadlineTouched(false);
+      setAcademicYear('');
+      setTerm('');
+      setCourseCode('');
       setLocation('');
       setSeatNumber('');
       setCampus('');
       setNote('');
     }
+    setCustomTypeInput('');
+    setCustomTypeError('');
     setError('');
   }, [open, editingExam]);
 
+  const handleToggleType = (typeName: string) => {
+    setSelectedTypes((prev) =>
+      prev.includes(typeName) ? prev.filter((t) => t !== typeName) : [...prev, typeName]
+    );
+    if (error) setError('');
+  };
+
+  const handleAddInlineCustomType = () => {
+    const trimmed = customTypeInput.trim();
+    if (!trimmed) {
+      setCustomTypeError('请输入自定义类型名称');
+      return;
+    }
+    if (!availableTypes.includes(trimmed)) {
+      if (onAddExamType) {
+        const res = onAddExamType(trimmed);
+        if (!res.ok) {
+          setCustomTypeError(res.error ?? '添加失败');
+          return;
+        }
+      }
+    }
+    setSelectedTypes((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
+    setCustomTypeInput('');
+    setCustomTypeError('');
+    if (error) setError('');
+  };
+
   const handleStartDateChange = (nextDate: string) => {
     setDate(nextDate);
-    if (!deadlineTouched && isValidIsoDate(nextDate) && isValidExamTime(startTime)) {
+    if (!editingExam && !deadlineTouched && isValidIsoDate(nextDate) && isValidExamTime(startTime)) {
       const plus2 = addHoursToLocalDateTime(nextDate, startTime, 2);
       setDeadlineDate(plus2.date);
       setDeadlineTime(plus2.time);
@@ -115,7 +181,7 @@ export const ExamModal: React.FC<ExamModalProps> = ({
 
   const handleStartTimeChange = (nextTime: string) => {
     setStartTime(nextTime);
-    if (!deadlineTouched && isValidIsoDate(date) && isValidExamTime(nextTime)) {
+    if (!editingExam && !deadlineTouched && isValidIsoDate(date) && isValidExamTime(nextTime)) {
       const plus2 = addHoursToLocalDateTime(date, nextTime, 2);
       setDeadlineDate(plus2.date);
       setDeadlineTime(plus2.time);
@@ -130,6 +196,9 @@ export const ExamModal: React.FC<ExamModalProps> = ({
     const cleanTime = startTime.trim();
     const cleanDlDate = deadlineDate.trim();
     const cleanDlTime = deadlineTime.trim();
+    const cleanYear = academicYear.trim();
+    const cleanTerm = term.trim();
+    const cleanCourseCode = courseCode.trim();
     const cleanLocation = location.trim();
     const cleanSeat = seatNumber.trim();
     const cleanCampus = campus.trim();
@@ -137,6 +206,10 @@ export const ExamModal: React.FC<ExamModalProps> = ({
 
     if (!cleanName) {
       setError('请填写考试科目');
+      return;
+    }
+    if (selectedTypes.length === 0) {
+      setError('请至少选择一种考试类型');
       return;
     }
     if (!isValidIsoDate(cleanDate)) {
@@ -171,16 +244,64 @@ export const ExamModal: React.FC<ExamModalProps> = ({
       finalDlTime = resolvedDlTime;
     }
 
+    const primaryType =
+      originalPrimary && selectedTypes.includes(originalPrimary)
+        ? originalPrimary
+        : selectedTypes[0];
+    const additionalTags = Array.from(
+      new Set(selectedTypes.filter((t) => t !== primaryType))
+    );
+
+    const finalEndTime =
+      finalDlDate === cleanDate && finalDlTime
+        ? finalDlTime
+        : editingExam && !deadlineTouched && editingExam.endTime
+          ? editingExam.endTime
+          : undefined;
+
+    const candidate: Exam = {
+      id: editingExam?.id ?? '__draft__',
+      name: cleanName,
+      date: cleanDate,
+      startTime: cleanTime,
+      location: cleanLocation,
+      type: primaryType,
+      ...(additionalTags.length > 0 ? { tags: additionalTags } : {}),
+      ...(finalEndTime ? { endTime: finalEndTime } : {}),
+      ...(finalDlDate ? { deadlineDate: finalDlDate } : {}),
+      ...(finalDlTime ? { deadlineTime: finalDlTime } : {}),
+      ...(cleanSeat ? { seatNumber: cleanSeat } : {}),
+      ...(cleanYear ? { academicYear: cleanYear } : {}),
+      ...(cleanTerm ? { term: cleanTerm } : {}),
+      ...(cleanCourseCode ? { courseCode: cleanCourseCode } : {}),
+      ...(cleanCampus ? { campus: cleanCampus } : {}),
+      ...(cleanNote ? { note: cleanNote } : {}),
+    };
+
+    const candidateKey = getExamDedupKey(candidate);
+    const duplicate = existingExams.find(
+      (ex) => ex.id !== editingExam?.id && getExamDedupKey(ex) === candidateKey
+    );
+    if (duplicate) {
+      setError(`已存在相同考试记录：「${duplicate.name}」（按学年、学期、课程代码、考试时间、考试类型五项去重）`);
+      return;
+    }
+
     onSubmit({
       id: editingExam?.id,
       name: cleanName,
       date: cleanDate,
       startTime: cleanTime,
       location: cleanLocation,
-      type: normalizeExamType(type),
+      type: primaryType,
+      tags: additionalTags.length > 0 ? additionalTags : undefined,
+      endTime: finalEndTime,
       deadlineDate: finalDlDate,
       deadlineTime: finalDlTime,
       seatNumber: cleanSeat || undefined,
+      academicYear: cleanYear || undefined,
+      term: cleanTerm || undefined,
+      courseCode: cleanCourseCode || undefined,
       campus: cleanCampus || undefined,
       note: cleanNote || undefined,
     });
@@ -195,29 +316,76 @@ export const ExamModal: React.FC<ExamModalProps> = ({
       onClose={onClose}
     >
       <form className="form-grid" onSubmit={handleSubmit} noValidate>
-        <div className="form-row-2">
-          <label className="form-field">
-            <span className="form-label">考试科目</span>
+        <label className="form-field">
+          <span className="form-label">考试科目</span>
+          <input
+            className="form-input"
+            placeholder="例如：空气动力学基础"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (error) setError('');
+            }}
+            autoFocus
+          />
+        </label>
+
+        <div className="form-field">
+          <span className="form-label">
+            考试类型（可多选，内置半期/期末与自定义）
+          </span>
+          <div className="exam-type-picker" role="group" aria-label="考试类型多选">
+            {availableTypes.map((t) => {
+              const selected = selectedTypes.includes(t);
+              const isPrimary = Boolean(originalPrimary && t === originalPrimary && selected);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={selected}
+                  className={`exam-type-chip ${selected ? 'is-selected' : ''} ${isPrimary ? 'is-primary' : ''}`}
+                  onClick={() => handleToggleType(t)}
+                >
+                  {selected ? <Check size={12} strokeWidth={2.5} aria-hidden="true" /> : null}
+                  <span>{t}</span>
+                  {isPrimary ? <span className="exam-type-primary-dot">主</span> : null}
+                </button>
+              );
+            })}
+          </div>
+          <div className="exam-type-custom-row">
             <input
               className="form-input"
-              placeholder="例如：空气动力学基础"
-              value={name}
+              style={{ height: 34, flex: '1 1 160px', minWidth: 120, fontSize: 13 }}
+              placeholder="新增自定义类型，如：随堂测 / 月考"
+              aria-label="新增自定义考试类型"
+              value={customTypeInput}
               onChange={(e) => {
-                setName(e.target.value);
-                if (error) setError('');
+                setCustomTypeInput(e.target.value);
+                if (customTypeError) setCustomTypeError('');
               }}
-              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddInlineCustomType();
+                }
+              }}
             />
-          </label>
-          <div className="form-field">
-            <span className="form-label">考试类型</span>
-            <GlassSelect
-              ariaLabel="考试类型"
-              value={type}
-              onChange={setType}
-              options={typeOptions}
-            />
+            <button
+              type="button"
+              className="btn-glass"
+              style={{ height: 34, padding: '0 11px', fontSize: 12.5, flexShrink: 0 }}
+              onClick={handleAddInlineCustomType}
+            >
+              <Plus size={13} strokeWidth={2.2} aria-hidden="true" />
+              <span>添加并选中</span>
+            </button>
           </div>
+          {customTypeError ? (
+            <span role="alert" style={{ fontSize: 12, color: 'var(--rose)', fontWeight: 500 }}>
+              {customTypeError}
+            </span>
+          ) : null}
         </div>
 
         <div className="form-row-2">
@@ -270,6 +438,47 @@ export const ExamModal: React.FC<ExamModalProps> = ({
               }}
             />
           </div>
+        </div>
+
+        <div className="exam-dedup-fields">
+          <label className="form-field">
+            <span className="form-label">学年（选填）</span>
+            <input
+              className="form-input tabular-nums"
+              placeholder="如：2026-2027"
+              value={academicYear}
+              onChange={(e) => {
+                setAcademicYear(e.target.value);
+                if (error) setError('');
+              }}
+            />
+          </label>
+
+          <label className="form-field">
+            <span className="form-label">学期（选填）</span>
+            <input
+              className="form-input tabular-nums"
+              placeholder="如：1"
+              value={term}
+              onChange={(e) => {
+                setTerm(e.target.value);
+                if (error) setError('');
+              }}
+            />
+          </label>
+
+          <label className="form-field">
+            <span className="form-label">课程代码（选填）</span>
+            <input
+              className="form-input tabular-nums"
+              placeholder="如：AE30101"
+              value={courseCode}
+              onChange={(e) => {
+                setCourseCode(e.target.value);
+                if (error) setError('');
+              }}
+            />
+          </label>
         </div>
 
         <div className="form-row-2">

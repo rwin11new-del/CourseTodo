@@ -13,9 +13,9 @@ import {
   formatExamDateLabel,
   formatExamDeadlineLabel,
   formatExamTimeRange,
+  getExamTypes,
   isExamEnded,
   isExamOngoing,
-  normalizeExamType,
 } from '../../data/exams';
 import { InPlaceModal } from '../motion/InPlaceModal';
 
@@ -129,19 +129,22 @@ export const ExamDetailModal: React.FC<ExamDetailModalProps> = ({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                <span
-                  className={`tag-pill ${ended ? '' : 'cal-tag-amber'}`}
-                  style={{
-                    height: 24,
-                    padding: '0 10px',
-                    fontSize: 12,
-                    ...(ended
-                      ? { background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)' }
-                      : {}),
-                  }}
-                >
-                  {normalizeExamType(exam.type)}
-                </span>
+                {getExamTypes(exam).map((tag) => (
+                  <span
+                    key={tag}
+                    className={`tag-pill ${ended ? '' : 'cal-tag-amber'}`}
+                    style={{
+                      height: 24,
+                      padding: '0 10px',
+                      fontSize: 12,
+                      ...(ended
+                        ? { background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)' }
+                        : {}),
+                    }}
+                  >
+                    {tag}
+                  </span>
+                ))}
                 <span
                   className={`tag-pill tabular-nums ${
                     ended

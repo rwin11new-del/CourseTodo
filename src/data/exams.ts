@@ -195,15 +195,31 @@ export function isExamOngoing(exam: Exam, nowMs: number): boolean {
   return startMs <= nowMs && nowMs < endMs;
 }
 
-/** Deduplication key: trimmed `academicYear|term|courseCode`, or null when any part is missing. */
-export function getExamDedupKey(
-  exam: Pick<Exam, 'academicYear' | 'term' | 'courseCode'>
-): string | null {
-  const ay = exam.academicYear?.trim() ?? '';
-  const term = exam.term?.trim() ?? '';
-  const code = exam.courseCode?.trim() ?? '';
-  if (!ay || !term || !code) return null;
-  return `${ay}|${term}|${code}`;
+export function getExamTypes(exam: Exam): string[] {
+  const types = new Set([normalizeExamType(exam.type)]);
+  if (Array.isArray(exam.tags)) {
+    for (const tag of exam.tags) {
+      const clean = cleanOptionalString(tag);
+      if (clean) types.add(clean);
+    }
+  }
+  return [...types];
+}
+
+export function hasExamStage(exam: Exam): boolean {
+  return getExamTypes(exam).some(type => /期中|半期|期末/.test(type));
+}
+
+/** Additional tags and editable deadlines do not change import identity. */
+export function getExamDedupKey(exam: Exam): string {
+  const code = exam.courseCode?.trim();
+  return JSON.stringify([
+    exam.academicYear?.trim() ?? '',
+    exam.term?.trim() ?? '',
+    code ? ['code', code] : ['name', exam.name.trim()],
+    [exam.date.trim(), exam.startTime.trim(), exam.endTime?.trim() ?? ''],
+    normalizeExamType(exam.type),
+  ]);
 }
 
 export interface PartitionedExams {
@@ -398,13 +414,15 @@ export function loadStoredExams(fallback: Exam[] = []): LoadedStoredExamsResult 
       const examMode = cleanOptionalString(rec.examMode);
       const retakeFlag = cleanOptionalString(rec.retakeFlag);
 
+      const [type, ...tags] = getExamTypes(item);
       valid.push({
         id,
         name: item.name.trim(),
         date: item.date.trim(),
         startTime: item.startTime.trim(),
         location: item.location.trim(),
-        type: normalizeExamType(rec.type),
+        type,
+        ...(tags.length ? { tags } : {}),
         ...(endTime ? { endTime } : {}),
         ...(deadlineDate ? { deadlineDate } : {}),
         ...(deadlineTime ? { deadlineTime } : {}),

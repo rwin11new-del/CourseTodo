@@ -5,8 +5,8 @@ import {
   formatExamCountdownForExam,
   formatExamDateLabel,
   formatExamTimeRange,
+  getExamTypes,
   isExamOngoing,
-  normalizeExamType,
   partitionAndSortExams,
 } from '../../data/exams';
 
@@ -141,7 +141,9 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                   <span className={`tag-pill ${nextOngoing ? 'cal-tag-amber' : 'exam-next-tag'}`}>
                     {nextOngoing ? '进行中' : '最近一场'}
                   </span>
-                  <span className="tag-pill cal-tag-amber">{normalizeExamType(nextExam.type)}</span>
+                  {getExamTypes(nextExam).map((tag) => (
+                    <span key={tag} className="tag-pill cal-tag-amber">{tag}</span>
+                  ))}
                   {nextExam.seatNumber ? (
                     <span
                       className="tag-pill tabular-nums"
@@ -193,9 +195,11 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                     <div className="exam-row-main">
                       <div className="exam-row-title-line">
                         <span className="exam-row-name">{exam.name}</span>
-                        <span className="tag-pill cal-tag-amber" style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}>
-                          {normalizeExamType(exam.type)}
-                        </span>
+                        {getExamTypes(exam).map((tag) => (
+                          <span key={tag} className="tag-pill cal-tag-amber" style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}>
+                            {tag}
+                          </span>
+                        ))}
                         <span className={`tag-pill tabular-nums ${ongoing ? 'cal-tag-amber' : 'exam-countdown-pill'}`} style={{ height: 22, fontSize: 11.5 }}>
                           {cd}
                         </span>
@@ -228,9 +232,11 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                   <div className="exam-row-main">
                     <div className="exam-row-title-line">
                       <span className="exam-row-name">{exam.name}</span>
-                      <span className="tag-pill" style={{ background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)', height: 22, padding: '0 8px', fontSize: 11.5 }}>
-                        {normalizeExamType(exam.type)}
-                      </span>
+                      {getExamTypes(exam).map((tag) => (
+                        <span key={tag} className="tag-pill" style={{ background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)', height: 22, padding: '0 8px', fontSize: 11.5 }}>
+                          {tag}
+                        </span>
+                      ))}
                       <span className="tag-pill exam-ended-pill">已结束</span>
                     </div>
                     <div className="exam-row-meta tabular-nums">

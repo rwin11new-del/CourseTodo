@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Bell, CalendarDays, FileText, Plus, RotateCcw, Trash2 } from '../components/icons';
+import { AlertTriangle, Bell, BookOpen, CalendarDays, FileText, Plus, RotateCcw, Trash2, X } from '../components/icons';
 import type {
   CourseItem,
   Exam,
@@ -19,7 +19,9 @@ import {
 import { BUILT_IN_EXAM_TYPES, isValidIsoDate } from '../data/exams';
 import { isMondayIso, snapToMondayIso } from '../data/timetable';
 import type { ParseTimetableResult } from '../data/pdfImport';
+import type { ExcelExamImportSummary } from '../data/excelExams';
 import { PdfImportButton } from '../components/import/PdfImportControl';
+import { ExamXlsxImportButton } from '../components/import/ExamXlsxImportButton';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { GlassDatePicker } from '../components/ui/GlassDatePicker';
 import { GlassTimePicker } from '../components/ui/GlassTimePicker';
@@ -47,6 +49,13 @@ interface SettingsPageProps {
   customExamTypes: string[];
   onAddExamType: (typeName: string) => { ok: boolean; error?: string };
   onDeleteExamType: (typeName: string) => void;
+  lastExamImportSummary: ExcelExamImportSummary | null;
+  examImportError: string | null;
+  onDismissExamImportSummary: () => void;
+  onDismissExamImportError: () => void;
+  onImportExamsComplete: (summary: ExcelExamImportSummary) => void;
+  onImportExamsError: (message: string) => void;
+  onAddExam: (triggerEl: HTMLElement) => void;
   holidayOverrides: Record<string, HolidayOverride>;
   onSaveHolidayOverride: (semesterId: string, override: HolidayOverride) => void;
   onClearHolidayOverride: (semesterId: string) => void;
@@ -108,6 +117,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   customExamTypes,
   onAddExamType,
   onDeleteExamType,
+  lastExamImportSummary,
+  examImportError,
+  onDismissExamImportSummary,
+  onDismissExamImportError,
+  onImportExamsComplete,
+  onImportExamsError,
+  onAddExam,
   holidayOverrides,
   onSaveHolidayOverride,
   onClearHolidayOverride,
@@ -714,6 +730,103 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </section>
 
+      {/* Exam management & import (mirrors Exams tab entry) */}
+      <section className="prism-glass-panel" aria-label="考试导入与添加">
+        <div className="section-head">
+          <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <BookOpen size={16} aria-hidden="true" />
+            考试导入与添加
+          </span>
+          <span className="section-meta tabular-nums">共 {exams.length} 场考试</span>
+        </div>
+
+        <div className="settings-import-box">
+          <div className="settings-import-info">
+            <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+              添加考试或导入 Excel 考试安排
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+              与「考试」栏同步，支持手填与 .xlsx / .xls 导入，按「学年 + 学期 + 课程代码 + 考试时间 + 考试类型」五项自动去重。
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <ExamXlsxImportButton
+              existingExams={exams}
+              customExamTypes={customExamTypes}
+              onImportComplete={onImportExamsComplete}
+              onError={onImportExamsError}
+              compact
+            />
+            <button
+              type="button"
+              className="btn-primary pressable"
+              style={{ height: 36, padding: '0 13px', fontSize: 13 }}
+              onClick={(e) => onAddExam(e.currentTarget)}
+            >
+              <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+              <span>添加考试</span>
+            </button>
+          </div>
+        </div>
+
+        {examImportError ? (
+          <div className="form-error-banner" role="alert" style={{ marginTop: 10 }}>
+            <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span className="exams-notice-text">{examImportError}</span>
+            <button
+              type="button"
+              className="btn-icon exams-notice-close"
+              aria-label="关闭导入错误提示"
+              onClick={onDismissExamImportError}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
+
+        {lastExamImportSummary ? (
+          <div className="prism-glass-panel-inner exam-import-summary" role="status" style={{ marginTop: 10 }}>
+            <div className="exam-import-summary-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span
+                  className="tag-pill"
+                  style={{
+                    background: 'var(--emerald-soft)',
+                    color: 'var(--emerald-ink)',
+                    height: 22,
+                    padding: '0 9px',
+                    fontSize: 11.5,
+                  }}
+                >
+                  导入完成
+                </span>
+                <strong style={{ fontSize: 13.5, color: 'var(--ink-primary)' }}>
+                  {lastExamImportSummary.fileName}
+                </strong>
+                <span className="tabular-nums" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
+                  新增 <strong>{lastExamImportSummary.added.length}</strong> 条 / 跳过{' '}
+                  <strong>{lastExamImportSummary.skipped}</strong> 条 / 无效{' '}
+                  <strong>{lastExamImportSummary.invalid}</strong> 条
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn-icon exams-notice-close"
+                aria-label="关闭导入摘要"
+                onClick={onDismissExamImportSummary}
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            </div>
+            {lastExamImportSummary.newCustomTypes.length > 0 ? (
+              <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                已自动新增考试类型：{lastExamImportSummary.newCustomTypes.join('、')}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+
       {/* Exam types management */}
       <section className="prism-glass-panel" aria-label="考试类型管理">
         <div className="section-head">
@@ -795,7 +908,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           ) : null}
 
           <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-            默认假期开始时间仅按最后一场「期末考试」结束估算（+2 小时）；半期考试及自定义类型不计入。
+            内置「半期考试」（期中）与「期末考试」，支持多选与自定义；添加或导入后可为未标注阶段的考试批量补充标签。默认假期开始时间仅按包含「期末考试」的最后一场考试结束估算（+2 小时）。
           </div>
         </div>
       </section>

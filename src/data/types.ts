@@ -137,6 +137,7 @@ export interface Exam {
   location: string;         // 考试地点
   /** Exam category; defaults to "期末考试" when absent in legacy stored data */
   type?: string;
+  tags?: string[];
   endTime?: string;         // 结束时间 "HH:mm"（Excel 时间范围解析）
   deadlineDate?: string;    // 截止/结束日期 "YYYY-MM-DD"（默认取考试结束日期，可编辑）
   deadlineTime?: string;    // 截止/结束时间 "HH:mm"（默认取考试结束时间，可编辑）

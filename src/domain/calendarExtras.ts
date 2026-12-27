@@ -1,3 +1,4 @@
+import { getExamTypes } from '../data/exams.ts'
 import type { AdjustDay, Anniversary, Exam, HolidayOverride, Semester } from './types'
 import { validDate } from './todos.ts'
 
@@ -39,7 +40,7 @@ export function computeDefaultHolidayRange(semesters: readonly Semester[], exams
   const next = semesters.filter(s => s.firstMonday > term.firstMonday)
     .sort((a, b) => a.firstMonday.localeCompare(b.firstMonday))[0]
   const termEnd = shift(term.firstMonday, '00:00', term.weeks * 7 * 24)
-  const last = exams.filter(e => (e.type ?? '期末考试') === '期末考试' &&
+  const last = exams.filter(e => getExamTypes(e).some(type => type.includes('期末')) &&
     e.date >= term.firstMonday && e.date < (next?.firstMonday ?? termEnd.date))
     .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime))[0]
   const examAnchor = last ? shift(last.date, last.startTime, 2) : null

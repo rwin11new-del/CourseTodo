@@ -42,10 +42,10 @@ import {
 import {
   formatExamTimeRange,
   getExamEffectiveDeadline,
+  getExamTypes,
   isExamEnded,
   isValidExamTime,
   isValidIsoDate,
-  normalizeExamType,
 } from '../data/exams';
 import {
   assignCollisionLanes,
@@ -551,9 +551,20 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="cal-todo-card-title" style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                         <span>{ex.name}</span>
-                        <span className={`tag-pill ${ended ? 'exam-ended-pill' : 'cal-tag-amber'}`} style={{ height: 20, padding: '0 7px', fontSize: 11 }}>
-                          {ended ? '已结束' : normalizeExamType(ex.type)}
-                        </span>
+                        {ended ? (
+                          <span className="tag-pill exam-ended-pill" style={{ height: 20, padding: '0 7px', fontSize: 11 }}>
+                            已结束
+                          </span>
+                        ) : null}
+                        {getExamTypes(ex).map((tag) => (
+                          <span
+                            key={tag}
+                            className={`tag-pill ${ended ? 'exam-ended-pill' : 'cal-tag-amber'}`}
+                            style={{ height: 20, padding: '0 7px', fontSize: 11 }}
+                          >
+                            {tag}
+                          </span>
+                        ))}
                         {ex.date === focusDateIso && highlightedTarget ? (
                           <span className="tag-pill" style={{ height: 20, padding: '0 7px', fontSize: 11, background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}>
                             当前定位日期
@@ -1354,12 +1365,23 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div className="cal-todo-card-title" style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                           <span>{ex.name}</span>
-                          <span
-                            className={`tag-pill ${ev.ended ? 'exam-ended-pill' : 'cal-tag-amber'}`}
-                            style={{ height: 20, padding: '0 8px', fontSize: 11.5 }}
-                          >
-                            {ev.ended ? '已结束' : `考试 · ${normalizeExamType(ex.type)}`}
-                          </span>
+                          {ev.ended ? (
+                            <span
+                              className="tag-pill exam-ended-pill"
+                              style={{ height: 20, padding: '0 8px', fontSize: 11.5 }}
+                            >
+                              已结束
+                            </span>
+                          ) : null}
+                          {getExamTypes(ex).map((tag, idx) => (
+                            <span
+                              key={tag}
+                              className={`tag-pill ${ev.ended ? 'exam-ended-pill' : 'cal-tag-amber'}`}
+                              style={{ height: 20, padding: '0 8px', fontSize: 11.5 }}
+                            >
+                              {!ev.ended && idx === 0 ? `考试 · ${tag}` : tag}
+                            </span>
+                          ))}
                           {ex.seatNumber ? (
                             <span
                               className="tag-pill tabular-nums"

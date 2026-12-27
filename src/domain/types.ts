@@ -7,6 +7,7 @@ export interface ExamType {
 }
 export interface Exam {
   type?: string
+  tags?: string[]
   id: string
   name: string
   date: LocalDate

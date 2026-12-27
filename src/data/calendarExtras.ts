@@ -1,6 +1,6 @@
 import { Solar } from 'lunar-typescript';
 import type { Exam, SemesterOption } from './types';
-import { isValidIsoDate } from './exams';
+import { getExamTypes, isValidIsoDate } from './exams';
 import { addDays, getWeekNumber, parseIsoDate, toIsoDate, toMinutes } from './schedule';
 
 export const CALENDAR_EXTRAS_STORAGE_KEY = 'course-todo.calendar-extras.v1';
@@ -443,12 +443,12 @@ export function resolveVacationForSemester(
     ? { date: nextSem.firstWeekMonday, semesterLabel: nextSem.label }
     : null;
 
-  // Exam anchor: latest final exam ('期末考试', or missing type treated as '期末考试') + 2h
+  // Exam anchor: latest final exam (primary type or tag) + 2h
   const finalExams = [...exams]
     .filter(
       (e) =>
         isValidIsoDate(e.date) &&
-        (!e.type || e.type.trim() === '' || e.type.trim() === '期末考试')
+        getExamTypes(e).some(type => type.includes('期末'))
     )
     .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
   const lastExam = finalExams[finalExams.length - 1];

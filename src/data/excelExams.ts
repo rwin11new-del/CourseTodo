@@ -6,8 +6,8 @@ import {
   getExamDedupKey,
   isValidExamTime,
   isValidIsoDate,
-} from './exams';
-import { toMinutes } from './schedule';
+} from './exams.ts';
+import { toMinutes } from './schedule.ts';
 
 export interface ExcelExamInvalidRow {
   rowNumber: number; // 1-based Excel row number
@@ -86,12 +86,6 @@ export function parseExcelExamTime(raw: string): {
 export function mapExcelExamType(rawExamName: string): string {
   const clean = rawExamName.trim();
   if (!clean) return '期末考试';
-  if (clean.includes('期中')) return '半期考试';
-  if (clean.includes('集中')) return '集中考试';
-  if (clean.includes('分散')) return '分散考试';
-  if (clean.includes('期末')) return '期末考试';
-  if (clean.includes('半期')) return '半期考试';
-
   // Strip common academic-year/term prefixes like "2026-2027-1", "2026-2027学年第一学期"
   const stripped = clean
     .replace(/^\d{4}\s*[-–~]\s*\d{4}(?:\s*[-–~]\s*\d+|\s*学年(?:第[一二12]学期)?)?\s*/g, '')
@@ -111,7 +105,7 @@ function isRowEmpty(row: unknown[]): boolean {
 
 /**
  * Parses an Excel workbook buffer (first sheet) and merges against existing exams.
- * Deduplicates by `academicYear|term|courseCode` both against existing exams and within the file.
+ * Deduplicates by year, term, course, time range and primary type both against existing exams and within the file.
  */
 export function parseAndMergeExcelExams(
   buffer: ArrayBuffer,
@@ -183,15 +177,9 @@ export function parseAndMergeExcelExams(
     return row[idx];
   };
 
-  const existingKeys = new Set<string>();
-  for (const exam of existingExams) {
-    const key = getExamDedupKey(exam);
-    if (key) existingKeys.add(key);
-  }
-
+  const seenKeys = new Set(existingExams.map(getExamDedupKey));
   const knownTypes = new Set<string>([...BUILT_IN_EXAM_TYPES, ...existingCustomTypes]);
   const newCustomTypes: string[] = [];
-  const batchKeys = new Set<string>();
   const added: Exam[] = [];
   const invalidRows: ExcelExamInvalidRow[] = [];
   let skipped = 0;
@@ -236,20 +224,8 @@ export function parseAndMergeExcelExams(
       continue;
     }
 
-    const dedupKey = `${academicYear}|${term}|${courseCode}`;
-    if (existingKeys.has(dedupKey) || batchKeys.has(dedupKey)) {
-      skipped += 1;
-      continue;
-    }
-    batchKeys.add(dedupKey);
-
     const rawExamName = cellToString(getCell(row, '考试名称'));
-    const mappedType = mapExcelExamType(rawExamName);
-    if (!knownTypes.has(mappedType)) {
-      knownTypes.add(mappedType);
-      newCustomTypes.push(mappedType);
-    }
-
+    const mappedType = cellToString(getCell(row, '考试类型')) || mapExcelExamType(rawExamName);
     const location = cellToString(getCell(row, '考试地点'));
     const campus = cellToString(getCell(row, '考试校区')) || cellToString(getCell(row, '校区'));
     const seatNumber = normalizeSeatNumber(getCell(row, '考试座号'));
@@ -284,6 +260,17 @@ export function parseAndMergeExcelExams(
       ...(examMode ? { examMode } : {}),
       ...(retakeFlag ? { retakeFlag } : {}),
     };
+
+    const key = getExamDedupKey(exam);
+    if (seenKeys.has(key)) {
+      skipped += 1;
+      continue;
+    }
+    seenKeys.add(key);
+    if (!knownTypes.has(mappedType)) {
+      knownTypes.add(mappedType);
+      newCustomTypes.push(mappedType);
+    }
 
     added.push(exam);
   }

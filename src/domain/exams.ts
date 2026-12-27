@@ -14,6 +14,8 @@ function isValidLocalTime(time: unknown): boolean {
 export function validateExamInput(input: ExamInput): boolean {
   const { name, date, startTime, location, type = '期末考试' } = input
   if (typeof type !== 'string' || !type.trim()) return false
+  if (input.tags !== undefined && (!Array.isArray(input.tags) ||
+    !input.tags.every(tag => typeof tag === 'string' && tag.trim()))) return false
   if (typeof name !== 'string' || !name.trim() || typeof location !== 'string') return false
   if (!isValidLocalTime(startTime) || !isValidLocalDate(date)) return false
   if (input.endTime !== undefined && !isValidLocalTime(input.endTime)) return false

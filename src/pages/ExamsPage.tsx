@@ -16,8 +16,8 @@ import {
   formatExamDeadlineLabel,
   formatExamTimeRange,
   getExamEffectiveDeadline,
+  getExamTypes,
   isExamOngoing,
-  normalizeExamType,
   partitionAndSortExams,
 } from '../data/exams';
 import type { ExcelExamImportSummary } from '../data/excelExams';
@@ -118,19 +118,22 @@ export const ExamsPage: React.FC<ExamsPageProps> = ({
                 {ongoing ? '进行中' : '最近一场'}
               </span>
             ) : null}
-            <span
-              className={`tag-pill ${ended ? '' : 'cal-tag-amber'}`}
-              style={{
-                height: 22,
-                padding: '0 8px',
-                fontSize: 11.5,
-                ...(ended
-                  ? { background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)' }
-                  : {}),
-              }}
-            >
-              {normalizeExamType(exam.type)}
-            </span>
+            {getExamTypes(exam).map((tag) => (
+              <span
+                key={tag}
+                className={`tag-pill ${ended ? '' : 'cal-tag-amber'}`}
+                style={{
+                  height: 22,
+                  padding: '0 8px',
+                  fontSize: 11.5,
+                  ...(ended
+                    ? { background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)' }
+                    : {}),
+                }}
+              >
+                {tag}
+              </span>
+            ))}
             <span
               className={`tag-pill tabular-nums ${
                 ended
@@ -344,7 +347,7 @@ export const ExamsPage: React.FC<ExamsPageProps> = ({
           </div>
           <h2 className="empty-import-title">暂无考试记录</h2>
           <p className="empty-import-desc">
-            支持上传教务系统导出的 Excel（.xlsx / .xls）考试安排表，也可手动添加考试。导入按「学年 + 学期 + 课程代码」自动去重。
+            支持上传教务系统导出的 Excel（.xlsx / .xls）考试安排表，也可手动添加考试。导入和手动添加均按「学年 + 学期 + 课程代码 + 考试时间 + 考试类型」五项自动去重。
           </p>
           <div className="empty-import-actions">
             <ExamXlsxImportButton

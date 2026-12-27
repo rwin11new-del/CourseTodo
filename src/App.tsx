@@ -26,8 +26,11 @@ import {
 import {
   BUILT_IN_EXAM_TYPES,
   createExamId,
+  getExamDedupKey,
+  hasExamStage,
   loadStoredExamTypes,
   loadStoredExams,
+  normalizeExamType,
   saveStoredExamTypes,
   saveStoredExams,
 } from './data/exams';
@@ -82,6 +85,7 @@ import { CourseDetailModal } from './components/modals/CourseDetailModal';
 import { CreateTodoModal, type TodoBatchDraft, type TodoDraft } from './components/modals/CreateTodoModal';
 import { ConflictDialog } from './components/modals/ConflictDialog';
 import { ConfirmDeleteExamModal, ExamModal, type ExamDraft } from './components/modals/ExamModal';
+import { ExamStageModal } from './components/modals/ExamStageModal';
 import {
   ConfirmDeleteTimetableModal,
   type DeleteTimetableTarget,
@@ -194,6 +198,7 @@ export const App: React.FC = () => {
   const [editingExam, setEditingExam] = useState<Exam | null>(null);
   const [examAnchorRect, setExamAnchorRect] = useState<DOMRect | null>(null);
   const [examSourceEl, setExamSourceEl] = useState<HTMLElement | null>(null);
+  const [stagePromptExams, setStagePromptExams] = useState<Exam[] | null>(null);
 
   const [deletingExam, setDeletingExam] = useState<Exam | null>(null);
   const [deleteExamAnchorRect, setDeleteExamAnchorRect] = useState<DOMRect | null>(null);
@@ -910,49 +915,125 @@ export const App: React.FC = () => {
   };
 
   const handleSubmitExam = (draft: ExamDraft) => {
+    const cleanTags = Array.from(
+      new Set((draft.tags ?? []).map((t) => t.trim()).filter((t) => t && t !== draft.type))
+    );
+
     if (draft.id) {
-      const nextList = examsRef.current.map((item) => {
-        if (item.id !== draft.id) return item;
-        const updated: Exam = {
-          ...item,
-          name: draft.name,
-          date: draft.date,
-          startTime: draft.startTime,
-          location: draft.location,
-          type: draft.type,
-        };
-        if (draft.deadlineDate) updated.deadlineDate = draft.deadlineDate;
-        else delete updated.deadlineDate;
-        if (draft.deadlineTime) updated.deadlineTime = draft.deadlineTime;
-        else delete updated.deadlineTime;
-        if (draft.seatNumber) updated.seatNumber = draft.seatNumber;
-        else delete updated.seatNumber;
-        if (draft.campus) updated.campus = draft.campus;
-        else delete updated.campus;
-        if (draft.note) updated.note = draft.note;
-        else delete updated.note;
-        return updated;
-      });
-      persistExams(nextList, `已更新「${draft.name}」`);
-    } else {
-      const next: Exam = {
-        id: createExamId(),
+      const existing = examsRef.current.find((item) => item.id === draft.id);
+      if (!existing) return;
+      const updated: Exam = {
+        ...existing,
         name: draft.name,
         date: draft.date,
         startTime: draft.startTime,
         location: draft.location,
         type: draft.type,
-        ...(draft.deadlineDate ? { deadlineDate: draft.deadlineDate } : {}),
-        ...(draft.deadlineTime ? { deadlineTime: draft.deadlineTime } : {}),
-        ...(draft.seatNumber ? { seatNumber: draft.seatNumber } : {}),
-        ...(draft.campus ? { campus: draft.campus } : {}),
-        ...(draft.note ? { note: draft.note } : {}),
       };
-      persistExams([...examsRef.current, next], `已添加「${draft.name}」`);
+      if (cleanTags.length > 0) updated.tags = cleanTags;
+      else delete updated.tags;
+      if (draft.endTime) updated.endTime = draft.endTime;
+      else delete updated.endTime;
+      if (draft.deadlineDate) updated.deadlineDate = draft.deadlineDate;
+      else delete updated.deadlineDate;
+      if (draft.deadlineTime) updated.deadlineTime = draft.deadlineTime;
+      else delete updated.deadlineTime;
+      if (draft.seatNumber) updated.seatNumber = draft.seatNumber;
+      else delete updated.seatNumber;
+      if (draft.academicYear) updated.academicYear = draft.academicYear;
+      else delete updated.academicYear;
+      if (draft.term) updated.term = draft.term;
+      else delete updated.term;
+      if (draft.courseCode) updated.courseCode = draft.courseCode;
+      else delete updated.courseCode;
+      if (draft.campus) updated.campus = draft.campus;
+      else delete updated.campus;
+      if (draft.note) updated.note = draft.note;
+      else delete updated.note;
+
+      const updatedKey = getExamDedupKey(updated);
+      const dup = examsRef.current.find(
+        (item) => item.id !== draft.id && getExamDedupKey(item) === updatedKey
+      );
+      if (dup) {
+        showToast(`已存在相同考试「${dup.name}」，请修改后重试`);
+        return;
+      }
+
+      const nextList = examsRef.current.map((item) => (item.id === draft.id ? updated : item));
+      persistExams(nextList, `已更新「${draft.name}」`);
+      setExamModalOpen(false);
+      setEditingExam(null);
+      return;
     }
+
+    const next: Exam = {
+      id: createExamId(),
+      name: draft.name,
+      date: draft.date,
+      startTime: draft.startTime,
+      location: draft.location,
+      type: draft.type,
+      ...(cleanTags.length > 0 ? { tags: cleanTags } : {}),
+      ...(draft.endTime ? { endTime: draft.endTime } : {}),
+      ...(draft.deadlineDate ? { deadlineDate: draft.deadlineDate } : {}),
+      ...(draft.deadlineTime ? { deadlineTime: draft.deadlineTime } : {}),
+      ...(draft.seatNumber ? { seatNumber: draft.seatNumber } : {}),
+      ...(draft.academicYear ? { academicYear: draft.academicYear } : {}),
+      ...(draft.term ? { term: draft.term } : {}),
+      ...(draft.courseCode ? { courseCode: draft.courseCode } : {}),
+      ...(draft.campus ? { campus: draft.campus } : {}),
+      ...(draft.note ? { note: draft.note } : {}),
+    };
+
+    const nextKey = getExamDedupKey(next);
+    const dup = examsRef.current.find((item) => getExamDedupKey(item) === nextKey);
+    if (dup) {
+      showToast(`已存在相同考试「${dup.name}」，未重复添加`);
+      return;
+    }
+
+    persistExams([...examsRef.current, next], `已添加「${draft.name}」`);
     setExamModalOpen(false);
     setEditingExam(null);
+    if (!hasExamStage(next)) {
+      setStagePromptExams([next]);
+    }
   };
+
+  const handleApplyExamStageTags = useCallback(
+    (updates: Record<string, string[]>) => {
+      const targetIds = Object.keys(updates).filter((id) => updates[id].length > 0);
+      setStagePromptExams(null);
+      if (targetIds.length === 0) return;
+
+      let updatedCount = 0;
+      const nextList = examsRef.current.map((exam) => {
+        const extra = updates[exam.id];
+        if (!extra || extra.length === 0) return exam;
+        const primary = normalizeExamType(exam.type);
+        const mergedSet = new Set<string>(exam.tags ?? []);
+        let changed = false;
+        for (const tag of extra) {
+          const clean = tag.trim();
+          if (!clean || clean === primary || mergedSet.has(clean)) continue;
+          mergedSet.add(clean);
+          changed = true;
+        }
+        if (!changed) return exam;
+        updatedCount += 1;
+        return {
+          ...exam,
+          tags: Array.from(mergedSet),
+        };
+      });
+
+      if (updatedCount > 0) {
+        persistExams(nextList, `已为 ${updatedCount} 门考试补充阶段标签`);
+      }
+    },
+    [persistExams]
+  );
 
   const handleExcelExamsImported = useCallback(
     (summary: ExcelExamImportSummary) => {
@@ -977,6 +1058,10 @@ export const App: React.FC = () => {
       if (summary.added.length > 0) {
         const nextList = [...examsRef.current, ...summary.added];
         persistExams(nextList, `Excel 导入完成：${summaryText}`);
+        const missingStage = summary.added.filter((exam) => !hasExamStage(exam));
+        if (missingStage.length > 0) {
+          setStagePromptExams(missingStage);
+        }
       } else {
         showToast(`Excel 导入完成：${summaryText}`);
       }
@@ -1078,6 +1163,7 @@ export const App: React.FC = () => {
     setExamModalOpen(false);
     setEditingExam(null);
     setDeletingExam(null);
+    setStagePromptExams(null);
     setExamStorageNotice(null);
     const res = saveStoredExams([]);
     if (res.ok) {
@@ -1493,6 +1579,13 @@ export const App: React.FC = () => {
                 customExamTypes={customExamTypes}
                 onAddExamType={handleAddExamType}
                 onDeleteExamType={handleDeleteExamType}
+                lastExamImportSummary={lastExamImportSummary}
+                examImportError={examImportError}
+                onDismissExamImportSummary={() => setLastExamImportSummary(null)}
+                onDismissExamImportError={() => setExamImportError(null)}
+                onImportExamsComplete={handleExcelExamsImported}
+                onImportExamsError={handleExcelImportError}
+                onAddExam={handleAddExam}
                 holidayOverrides={calendarExtras.holidayOverrides}
                 onSaveHolidayOverride={handleSaveHolidayOverride}
                 onClearHolidayOverride={handleClearHolidayOverride}
@@ -1575,6 +1668,8 @@ export const App: React.FC = () => {
         open={examModalOpen}
         editingExam={editingExam}
         examTypes={allExamTypes}
+        existingExams={exams}
+        onAddExamType={handleAddExamType}
         anchorRect={examAnchorRect}
         sourceEl={examSourceEl}
         onClose={() => {
@@ -1582,6 +1677,12 @@ export const App: React.FC = () => {
           setEditingExam(null);
         }}
         onSubmit={handleSubmitExam}
+      />
+
+      <ExamStageModal
+        exams={stagePromptExams}
+        onSkip={() => setStagePromptExams(null)}
+        onApply={handleApplyExamStageTags}
       />
 
       <ConfirmDeleteExamModal
