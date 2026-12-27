@@ -17,7 +17,7 @@
 ## 现在在做什么
 
 - 候选分支 phase1-candidate 已合入考试信息前后端及盲审修复：后端 19bd5ea（exams 表/迁移 v2/类型/mockExams/exams.ts 辅助/领域测试）、前端 ed5c6f3（今天页考试卡片、最近考试突出大卡与 30 秒倒计时、过去标已结束并弱化、新增/编辑/两步删除、localStorage 持久化）与 e9051c8（写入失败明确警示并可重试、载入按 id 去重/过滤无效/挂载不覆盖原 key 并提示修复、UUID 防撞号、删除后焦点回退到「添加考试」、深色焦点环 `--focus-ring` 6.32:1、错误横幅 10.42:1/5.29:1、单点 aria-live）；含前端 1b3991e、632b15e 与后端 f2afa63。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
-- 考试功能增量复审记录：37a8bdd 上测试 A 通过（0 阻断）、Copilot 测试 B 通过（2 P2）、独立审查员不通过（3 阻断：存储失败伪报成功、重复 ID 编辑多条、删除后焦点落 body；均已由 e9051c8 修复）。下一步：总控自测合并后候选，交测试 A、Copilot 测试 B 与独立审查员对 37a8bdd..本次候选做最终增量复验/盲审，通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
+- 产品候选为 c700619（phase1-candidate），总控自测 `npm run build`、`node tests/domain.mjs` 与全套源码 app-craft 审计 100/100 通过。考试功能增量复审记录：37a8bdd 上测试 A 通过（0 阻断）、Copilot 测试 B 通过（2 P2）、独立审查员不通过（3 阻断：存储失败伪报成功、重复 ID 编辑多条、删除后焦点落 body；均已由 e9051c8 修复）。已交测试 A、Copilot 测试 B 与独立审查员对 37a8bdd..c700619 做最终增量复验/盲审；通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话（ctx_5385953776c9 / task_dfc97841272c）的 2327faf 及 93a61c2 任何报告与结论全部作废、不计入验收，不得引用；Opus 会话已停止并禁用。**
 - 主人新增【打包与安装】要求，已写入 memory/plan.md 第五节（阶段 6，主人审核通过后执行）：Inno Setup（ISCC）Windows 安装包、向导可选安装路径（默认 Program Files）、自动检测并安装 WebView2 Runtime 与 VC++ 2015–2022 x64 运行库（已存在跳过；在线精简版默认、离线完整版可选）。主人已确认安装 Inno Setup（ISCC：`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`，已核实存在）；本机仍缺 rustc/cargo，打包前需补齐 Rust 工具链或使用已有构建产物，暂等主人审核通过后再实际打包；不推送 GitHub。
 - 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、提醒全局设置（提前量/托盘/自启）持久化、前端 SQLite 持久化与 capability。
