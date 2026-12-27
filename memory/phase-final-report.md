@@ -80,5 +80,30 @@
 2. **WebView2 离线包未内置**：需联网下载官方引导（已校验 Microsoft 签名）；无网络且缺 WebView2 的机器会安装失败并提示手动安装链接。VC++ 已随包内置。
 3. **原生桌面运行态未长时实测**：Windows 系统通知实际弹出、托盘常驻/菜单、开机自启注册、窗口关闭隐藏到托盘、旧版 SQLite 数据库实库升级（迁移 003–005）已在代码/内存测试覆盖，但未在真实 Windows 桌面完整回归。
 4. **安装包未代码签名**：无 Authenticode 证书，SmartScreen 可能提示未知发布者。
-5. **非阻断遗留项**（不影响核心交付）：前端仍主要使用 localStorage 持久化（SQLite 为原生数据入口预留）；mock/未导入状态仍为示例数据；WebView2 Runtime 实际安装耗时与静默重启行为未测；深色模式若干次级文本对比度与非核心页面细节可继续打磨。
+5. **非阻断遗留项**（不影响核心交付）：前端仍主要使用 localStorage 持久化（SQLite 为原生数据入口预留）；原 mock/未导入示例数据已在 R11 修订中全部移除（见第八节，待主人验收）；WebView2 Runtime 实际安装耗时与静默重启行为未测；深色模式若干次级文本对比度与非核心页面细节可继续打磨。
 6. **模型/工具依据**：本项目按主人指定分工——总控 DeepSeek Flash 只改 memory/ 与合并；前端 Antigravity · Gemini Helium（`phase34-ui`）；后端 Codex · GPT-6.3-Astra（`phase34-data`）；测试/盲审 Copilot 独立会话（禁用 Opus）；最终打包由总控在主仓库执行。
+
+## 八、R11 验收修订（2026-12-27 晚，待主人验收；未重新打包、未推送 GitHub）
+
+> 主人要求：清空全部示例/演示数据、统一红底「未导入课表」胶囊与空状态导入引导、导入真实 PDF 后既有功能保持；追加「删除课表」「删除所有待办」「删除所有考试」二次确认清空；追加基于导航栏 `PrismMark` 生成应用 Logo 并接入 Tauri/favicon/品牌标识/安装包图标。以上均已合并本地 main，未执行 Tauri/Inno 重新打包、未 push。
+
+### 合并记录
+
+- Logo 分支 `rwin11new-del/r11-logo`：`448aefa`（Antigravity · Gemini Helium）→ 主仓库合并提交 `43bc834`。
+- 清空示例数据与删除控件分支 `rwin11new-del/r11-clean-mock`：`9943208`（Antigravity · Gemini Helium）→ 主仓库合并提交 `e5d5593`。
+- 本报告与 `memory/board.md` 更新随后提交到本地 main；工作树 `r11-logo`、`r11-clean-mock` 与临时分支已清理（仅保留主仓库 main）。
+
+### 改动内容
+
+1. **删除全部示例/演示数据**：删除 `src/domain/mock.ts`（`mockCourses` 等全部 mock 导出）与 `src/data/fallbackPreview.ts`（示例学期/课程/待办/考试）；`previewAdapter` 初始返回空；`App` 初始 `semesters/courses/todos/exams` 全为空；`loadStoredTimetable/Todos/Exams` 在无存储、损坏或无有效数据时重置为空并去示例化提示，有效存量用户数据保留；`pdfImport.ts` 移除 `fallback-sample` 示例解析（仅走真实 `src/domain/pdfParser.ts`）；`ExamsSection` 移除「恢复示例」按钮；`ImportPreviewModal` 去除示例解析文案；`tests/domain.mjs` 改用测试内 fixture。
+2. **红底「未导入课表」与空状态**：新增 `.tag-pill-unimported` 红底白字胶囊（浅色渐变 #cf222e→#b91c1c 对比度 5.36:1；深色 #dc2626→#b91c1c 对比度 4.83:1），今天页/日历页/统计页未导入时显示该胶囊与空状态 `PdfImportButton` 导入引导（可前往设置）；日历未导入时不渲染空课表网格；设置页无学期安全显示空态引导；设置页数据源仅显示「尚未导入课表」/「已导入课表（本地存储）」，不再出现 `src/domain/mock.ts`、`暂时接入 mockCourses · 未导入课表 · 仅供展示`、`已接入 mockCourses` 等示例来源。
+3. **删除课表（设置页课表管理区）**：按学期「删除课表」与「删除全部课表」，均使用液态玻璃二次确认弹窗（`ConfirmDeleteTimetableModal` + `InPlaceModal`），明确告知将移除该学期/全部学期课程及关联调课/停课/补课（`SessionOverride`）记录且不可撤销，并说明纪念日、假期设置、调休、待办、考试、提醒等不受影响；确认后清理对应 `SessionOverride`（`courseId`/`extraCourseIds`）并持久化，无剩余学期时回到红底「未导入课表」空状态，刷新不重灌示例；删除单个学期后如仍有其他学期自动切到剩余第一个学期。
+4. **删除所有待办 / 删除所有考试（设置页对应管理区）**：新增「待办管理」「考试信息管理」卡片与清空按钮（数量为 0 时禁用），各自二次确认弹窗（`ConfirmClearDataModal` + `InPlaceModal`）提示不可撤销与保留项；删除所有待办清空各分组及批量待办、清理 `|todo|` 提醒去重键与草稿/冲突状态并保留分组名称；删除所有考试清空考试记录并关闭相关弹窗，保留内置/自定义考试类型；两者均保留课表、纪念日、假期设置、调休、提醒等其他数据并持久化。
+5. **应用 Logo 生成与接入**：基于 `PrismMark` 造型制作液态玻璃钴蓝/薄荷渐变圆角图标（透明圆角外背景、白色三角棱镜 mark），输出 `src-tauri/icons/icon.svg`、`32x32.png`、`48x48.png`、`128x128.png`、`128x128@2x.png`、`256x256.png`、`512x512.png`、`1024x1024.png`、`icon.png`（1024）、`icon.ico`（16/24/32/48/64/128/256 七帧）；`public/` 新增 `favicon.ico`（16/32/48）、`favicon-16x16.png`、`favicon-32x32.png`、`apple-touch-icon.png`、`brand-logo.png`（512）；`index.html` 增加 favicon/apple-touch-icon 链接；`src-tauri/tauri.conf.json` `bundle.icon` 更新为标准图标集；`AppShell` 左上角品牌标识与 `PrismSplash` 统一使用 `brand-logo.png`；`installer/course-todo.iss` 的 `SetupIconFile=..\src-tauri\icons\icon.ico` 指向新图标（本次未重新打包，后续打包自动使用）。
+
+### 总控验证与证据
+
+- `npm run build`（`tsc --noEmit && vite build`）通过；`dist/` 已包含新 favicon 与 `brand-logo.png`；`node tests/domain.mjs` 通过；`node --test tests/phase34.test.mjs tests/calendar.test.mjs tests/pdf.test.mjs` 16/16 通过（含三份真实 PDF 5/5）；`git diff --check` 通过；`src/` 残留 grep 仅剩系统默认分组 `DEFAULT_FALLBACK_GROUP`，无 mock/示例数据与文案。
+- 累计预览 `http://127.0.0.1:4310/` 已更新为最新 `dist`：Playwright 实机 155 项检查全过，0 控制台/页面错误；覆盖首次空状态（无示例课程/学期/待办/考试、localStorage 仅主题与导航状态）、今天/日历/统计红底「未导入课表」+ 导入引导、深浅/390px 对比度与无横向溢出、设置页数据源/空态、导航折叠、12 节作息与玻璃时间选择器、纪念日/自定义考试类型/待办/考试/调休弹窗、真实 PDF（2026-2027-1）20 门导入与日历/统计真实课程显示、刷新持久化、按学期/全部删除课表、删除所有待办/考试及保留数据、favicon/Logo HTTP 200 与界面加载。
+- 关键截图（17 张，保存于 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\`）：`r11-today-empty-light-1280x800.png`、`r11-today-empty-dark-1280x800.png`、`r11-today-empty-mobile-light-390x844.png`、`r11-calendar-empty-light-1280x800.png`、`r11-stats-empty-light-1280x800.png`、`r11-settings-empty-light-1280x800.png`、`r11-today-empty-with-manual-items-light-1280x800.png`、`r11-import-preview-light-1280x800.png`、`r11-today-imported-light-1280x800.png`、`r11-calendar-imported-light-1280x800.png`、`r11-stats-imported-light-1280x800.png`、`r11-settings-imported-light-1280x800.png`、`r11-settings-clear-controls-light-1280x800.png`、`r11-confirm-delete-timetable-light-1280x800.png`、`r11-confirm-clear-todos-light-1280x800.png`、`r11-confirm-clear-exams-light-1280x800.png`、`r11-today-after-delete-timetable-light-1280x800.png`。
+- **待主人验收**；验收通过后再执行 Tauri 构建、Inno Setup 重新打包（将自动使用新 Logo 与新前端）并推送 GitHub 新提交与安装包。
