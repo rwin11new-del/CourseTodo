@@ -132,12 +132,17 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
             border: '1px solid var(--divider)',
           }}
         >
-          <span className="form-label" style={{ color: 'var(--ink-primary)' }}>
+          <span
+            id="todo-all-day-label"
+            className="form-label"
+            style={{ color: 'var(--ink-primary)' }}
+          >
             全天事项
           </span>
           <button
             type="button"
             role="switch"
+            aria-labelledby="todo-all-day-label"
             aria-checked={allDay}
             className={`glass-switch ${allDay ? 'is-on' : ''}`}
             onClick={() => setAllDay((v) => !v)}

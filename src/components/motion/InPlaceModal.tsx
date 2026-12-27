@@ -30,16 +30,68 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
   const [isOpenVisual, setIsOpenVisual] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+
+  const getFocusable = (): HTMLElement[] => {
+    const shell = shellRef.current;
+    if (!shell) return [];
+    const selector =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(shell.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) => el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
+    );
+  };
 
   useEffect(() => {
+    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && open) onClose();
+      const active = document.activeElement as HTMLElement | null;
+      // Let open portaled popovers (GlassSelect / GlassDatePicker) own their Escape / Tab
+      if (active?.closest('.glass-popover')) return;
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const focusables = getFocusable();
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const currentIndex = active ? focusables.indexOf(active) : -1;
+
+        if (e.shiftKey) {
+          if (currentIndex <= 0) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (currentIndex === -1 || currentIndex === focusables.length - 1) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
   useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      wasOpenRef.current = true;
+      lastFocusedRef.current =
+        sourceEl && document.contains(sourceEl)
+          ? sourceEl
+          : (document.activeElement as HTMLElement | null);
+    } else if (!open && wasOpenRef.current) {
+      wasOpenRef.current = false;
+    }
+
     if (open) {
       if (closeTimerRef.current) {
         window.clearTimeout(closeTimerRef.current);
@@ -75,6 +127,10 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       closeTimerRef.current = window.setTimeout(() => {
         sourceEl?.classList.remove('source-row-ghost-out');
         setRendered(false);
+        const restoreEl = lastFocusedRef.current;
+        if (restoreEl && document.contains(restoreEl)) {
+          restoreEl.focus();
+        }
         closeTimerRef.current = null;
       }, reduced ? 100 : 205);
     }
@@ -85,6 +141,19 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       }
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !rendered) return;
+    const raf = requestAnimationFrame(() => {
+      const shell = shellRef.current;
+      if (!shell) return;
+      if (!shell.contains(document.activeElement)) {
+        const focusables = getFocusable();
+        focusables[0]?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [open, rendered]);
 
   useLayoutEffect(() => {
     if (!open || !rendered) return;

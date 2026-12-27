@@ -102,7 +102,7 @@ export const App: React.FC = () => {
       document.documentElement.setAttribute('data-theme', resolved);
       document.documentElement.style.colorScheme = resolved;
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0A0D12' : '#DCE7F5');
+      if (meta) meta.setAttribute('content', resolved === 'dark' ? '#181D25' : '#F2F3F6');
       const csMeta = document.querySelector('meta[name="color-scheme"]');
       if (csMeta) csMeta.setAttribute('content', resolved);
     };

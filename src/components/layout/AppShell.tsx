@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Calendar,
@@ -62,7 +62,30 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenNewTodo,
   children,
 }) => {
+  const sidebarTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeTitle = NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? '今天';
+  const activeNavIdx = Math.max(
+    0,
+    NAV_ITEMS.findIndex((i) => i.id === activeTab)
+  );
+
+  const handleSidebarKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowDown') {
+      nextIdx = (activeNavIdx + 1) % NAV_ITEMS.length;
+    } else if (e.key === 'ArrowUp') {
+      nextIdx = (activeNavIdx - 1 + NAV_ITEMS.length) % NAV_ITEMS.length;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = NAV_ITEMS.length - 1;
+    }
+    if (nextIdx === null) return;
+    e.preventDefault();
+    const targetIdx = nextIdx;
+    onSelectTab(NAV_ITEMS[targetIdx].id);
+    sidebarTabRefs.current[targetIdx]?.focus();
+  };
   const themeLabel =
     themePreference === 'light' ? '日光' : themePreference === 'dark' ? '暗夜' : '自动';
   const ThemeIcon =
@@ -85,16 +108,26 @@ export const AppShell: React.FC<AppShellProps> = ({
           <span className="brand-name">课迹</span>
         </div>
 
-        <nav className="nav-stack" role="tablist" aria-orientation="vertical">
-          {NAV_ITEMS.map((item) => {
+        <nav
+          className="nav-stack"
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label="页面切换"
+          onKeyDown={handleSidebarKeyDown}
+        >
+          {NAV_ITEMS.map((item, idx) => {
             const Icon = item.icon;
             const active = item.id === activeTab;
             return (
               <button
                 key={item.id}
+                ref={(el) => {
+                  sidebarTabRefs.current[idx] = el;
+                }}
                 type="button"
                 role="tab"
                 aria-selected={active}
+                tabIndex={active ? 0 : -1}
                 aria-label={item.label}
                 title={item.label}
                 className={`nav-item pressable ${active ? 'is-active' : ''}`}
@@ -196,6 +229,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               key={item.id}
               type="button"
+              aria-current={active ? 'page' : undefined}
               className={`mobile-tab-btn ${active ? 'is-active' : ''}`}
               onClick={() => onSelectTab(item.id)}
             >
