@@ -2764,3 +2764,9 @@ button:focus-visible,
     min-width: 78px;
   }
 }
+
+@media (max-width: 860px) {
+  .upcoming-holidays-layout {
+    grid-template-columns: 1fr !important;
+  }
+}

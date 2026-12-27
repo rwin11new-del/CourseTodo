@@ -25,6 +25,7 @@ import {
   getVacationDayProgress,
 } from '../data/calendarExtras';
 import { AnniversariesSection } from '../components/today/AnniversariesSection';
+import { UpcomingHolidaysSection } from '../components/today/UpcomingHolidaysSection';
 import {
   formatOverrideActionLabel,
   getEffectiveCoursesForDate,
@@ -390,6 +391,14 @@ export const TodayPage: React.FC<TodayPageProps> = ({
       {/* Anniversaries elapsed / countdown */}
       <AnniversariesSection
         anniversaries={anniversaries}
+        onNavigateSettings={onNavigateSettings}
+      />
+
+      {/* Upcoming holidays countdown & list */}
+      <UpcomingHolidaysSection
+        allSemesters={allSemesters}
+        exams={exams}
+        holidayOverrides={holidayOverrides}
         onNavigateSettings={onNavigateSettings}
       />
 
