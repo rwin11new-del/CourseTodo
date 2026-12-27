@@ -16,15 +16,20 @@
 
 .detail-inner-content {
   opacity: 0;
-  transform: translateY(5px);
+  transform: translateY(4px);
+  /* Close path: hide modal text immediately with 0ms delay to avoid ghosting over source */
   transition:
-    opacity 100ms ease-out 95ms,
-    transform 125ms var(--ease-spring) 95ms;
+    opacity 60ms linear 0ms,
+    transform 90ms ease-in 0ms;
 }
 
 .detail-morph-shell.is-open .detail-inner-content {
   opacity: 1;
   transform: translateY(0);
+  /* Open path: wait 95ms for source text (0-55ms) to vanish before fading new text in (<= 220ms total) */
+  transition:
+    opacity 100ms ease-out 95ms,
+    transform 125ms var(--ease-spring) 95ms;
 }
 
 /* Edge-flowing marquee beam animation for liquid glass buttons */
@@ -140,7 +145,7 @@
 }
 
 .segmented-droplet-btn.is-active {
-  color: var(--ink-primary);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
