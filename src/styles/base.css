@@ -3495,3 +3495,19 @@ button:focus-visible,
     width: 100%;
   }
 }
+
+.home-exam-pair, .home-day-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 1.8vw, 22px);
+  align-items: start;
+}
+.home-exam-pair > *, .home-day-columns > * { min-width: 0; }
+.home-exam-pair .exams-layout, .today-grid:has(.home-day-columns) { grid-template-columns: minmax(0, 1fr); }
+.home-exam-pair .exams-head { flex-wrap: wrap; }
+.home-day-columns h3 { margin: 0 0 8px; font-size: 14px; }
+.home-day-columns p, .home-tomorrow p { color: var(--ink-secondary); }
+.home-day-columns .today-course-row, .home-tomorrow .today-course-row { width: 100%; margin-bottom: 6px; }
+.today-course-row.course-ended { color: var(--ink-secondary); background: var(--slate-tag-soft); }
+@media (max-width: 850px) { .home-exam-pair { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .home-day-columns { grid-template-columns: minmax(0, 1fr); } }

@@ -186,12 +186,9 @@ function shouldReplaceDuplicateSemester(
   return true;
 }
 
-function probeLocalStorage(): Storage | null {
+function getLocalStorage(): Storage | null {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
-    const probeKey = '__course_todo_probe__';
-    window.localStorage.setItem(probeKey, '1');
-    window.localStorage.removeItem(probeKey);
     return window.localStorage;
   } catch {
     return null;
@@ -202,7 +199,7 @@ export function loadStoredTimetable(
   fallbackSemesters: SemesterOption[] = [],
   fallbackCourses: CourseItem[] = []
 ): LoadedTimetableResult {
-  const storage = probeLocalStorage();
+  const storage = getLocalStorage();
   if (!storage) {
     return {
       semesters: fallbackSemesters,

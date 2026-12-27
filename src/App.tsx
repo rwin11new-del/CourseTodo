@@ -1,3 +1,4 @@
+import { readPeriods, usePreference } from './data/preferences';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import type {
@@ -114,17 +115,17 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
 export const App: React.FC = () => {
   const [initialTimetable] = useState(() => loadStoredTimetable([], []));
 
-  const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [showSplash, setShowSplash] = useState(true);
 
-  const [themePref, setThemePref] = useState<ThemePreference>(() => {
-    try {
-      const saved = localStorage.getItem('coursetodo.theme');
-      return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
-    } catch {
-      return 'system';
-    }
-  });
+  const [activeTab, setActiveTab] = usePreference<NavTab>(
+    'course-todo.active-tab.v1', 'today',
+    (raw) => ['today', 'calendar', 'todos', 'exams', 'stats', 'settings'].includes(raw)
+      ? raw as NavTab : 'today'
+  );
+  const [themePref, setThemePref] = usePreference<ThemePreference>(
+    'coursetodo.theme', 'system',
+    (raw) => raw === 'light' || raw === 'dark' ? raw : 'system'
+  );
 
   const [semesters, setSemesters] = useState<SemesterOption[]>(initialTimetable.semesters);
   const [courses, setCourses] = useState<CourseItem[]>(initialTimetable.courses);
@@ -134,7 +135,10 @@ export const App: React.FC = () => {
   const [timetableNotice, setTimetableNotice] = useState<string | null>(
     initialTimetable.notice ?? null
   );
-  const [periods, setPeriods] = useState<PeriodTime[]>(DEFAULT_PERIOD_SCHEDULE);
+  const [periods, setPeriods] = usePreference<PeriodTime[]>(
+    'course-todo.periods.v1', DEFAULT_PERIOD_SCHEDULE,
+    (raw) => readPeriods(raw, DEFAULT_PERIOD_SCHEDULE)
+  );
   const [initialTodosLoad] = useState(() => loadStoredTodos());
   const [todoGroups, setTodoGroups] = useState<string[]>(initialTodosLoad.groups);
   const [todos, setTodos] = useState<TodoItem[]>(initialTodosLoad.todos);
@@ -247,6 +251,12 @@ export const App: React.FC = () => {
     []
   );
 
+  useEffect(() => {
+    const warn = () => showToast('偏好设置未能写入本地存储，仅本次会话生效');
+    window.addEventListener('coursetodo-preference-error', warn);
+    return () => window.removeEventListener('coursetodo-preference-error', warn);
+  }, [showToast]);
+
   // Theme application
   useEffect(() => {
     const apply = () => {
@@ -259,12 +269,6 @@ export const App: React.FC = () => {
       if (csMeta) csMeta.setAttribute('content', resolved);
     };
     apply();
-    try {
-      localStorage.setItem('coursetodo.theme', themePref);
-    } catch {
-      // ignore storage failure for theme preference
-    }
-
     if (themePref === 'system') {
       const mq = window.matchMedia('(prefers-color-scheme: dark)');
       mq.addEventListener('change', apply);
@@ -516,6 +520,7 @@ export const App: React.FC = () => {
       if (!res.ok) {
         showToast('假期/纪念日/调休更改未能写入本地存储，仅本次会话生效');
       }
+      return res.ok;
     },
     [showToast]
   );
@@ -530,7 +535,7 @@ export const App: React.FC = () => {
         [semesterId]: nextOverride,
       },
     };
-    persistCalendarExtras(next);
+    if (!persistCalendarExtras(next)) return;
 
     if (sem) {
       const resolved = resolveVacationForSemester(sem, semesters, exams, nextOverride);
@@ -569,7 +574,7 @@ export const App: React.FC = () => {
         [semesterId]: updated,
       },
     };
-    persistCalendarExtras(next);
+    if (!persistCalendarExtras(next)) return;
     setHolidayResModalSemId(null);
     showToast(
       choice === 'exam-end'
@@ -597,23 +602,23 @@ export const App: React.FC = () => {
     const rest = { ...calendarExtras.holidayOverrides };
     delete rest[semesterId];
     if (holidayResModalSemId === semesterId) setHolidayResModalSemId(null);
-    persistCalendarExtras({ ...calendarExtras, holidayOverrides: rest });
+    if (!persistCalendarExtras({ ...calendarExtras, holidayOverrides: rest })) return;
     showToast('已恢复默认假期设置');
   };
 
   const handleAddAnniversary = (item: AnniversaryItem) => {
-    persistCalendarExtras({
+    if (!persistCalendarExtras({
       ...calendarExtras,
       anniversaries: [...calendarExtras.anniversaries, item],
-    });
+    })) return;
     showToast(`已添加纪念日「${item.name}」`);
   };
 
   const handleDeleteAnniversary = (id: string) => {
-    persistCalendarExtras({
+    if (!persistCalendarExtras({
       ...calendarExtras,
       anniversaries: calendarExtras.anniversaries.filter((a) => a.id !== id),
-    });
+    })) return;
     showToast('已删除纪念日');
   };
 
@@ -632,15 +637,15 @@ export const App: React.FC = () => {
     if ((BUILT_IN_EXAM_TYPES as readonly string[]).includes(name)) return;
     const next = customExamTypes.filter((t) => t !== name);
     setCustomExamTypes(next);
-    saveStoredExamTypes(next);
+    if (!saveStoredExamTypes(next)) return showToast('考试类型删除未能写入本地存储');
     showToast(`已删除考试类型「${name}」`);
   };
 
   const handleAddAdjustDays = (items: AdjustDayItem[]) => {
-    persistCalendarExtras({
+    if (!persistCalendarExtras({
       ...calendarExtras,
       adjustDays: [...calendarExtras.adjustDays, ...items],
-    });
+    })) return;
     showToast(
       items.length > 1
         ? `已批量添加 ${items.length} 条调休/加课记录`
@@ -649,18 +654,18 @@ export const App: React.FC = () => {
   };
 
   const handleUpdateAdjustDay = (item: AdjustDayItem) => {
-    persistCalendarExtras({
+    if (!persistCalendarExtras({
       ...calendarExtras,
       adjustDays: calendarExtras.adjustDays.map((a) => (a.id === item.id ? item : a)),
-    });
+    })) return;
     showToast(`已保存「${item.name}」`);
   };
 
   const handleDeleteAdjustDay = (id: string) => {
-    persistCalendarExtras({
+    if (!persistCalendarExtras({
       ...calendarExtras,
       adjustDays: calendarExtras.adjustDays.filter((a) => a.id !== id),
-    });
+    })) return;
     showToast('已删除调休/加课记录');
   };
 
@@ -1379,7 +1384,7 @@ export const App: React.FC = () => {
       nextOverrides = [{ ...override, id: createOverrideId() }, ...overrides];
     }
     setOverrides(nextOverrides);
-    persistAdjustments(nextOverrides);
+    if (!persistAdjustments(nextOverrides)) return;
     showToast(`已保存${formatOverrideActionLabel(override.action)}调整`);
   };
 
@@ -1388,7 +1393,7 @@ export const App: React.FC = () => {
     if (!target) return;
     const nextOverrides = overrides.filter((o) => o.id !== overrideId);
     setOverrides(nextOverrides);
-    persistAdjustments(nextOverrides);
+    if (!persistAdjustments(nextOverrides)) return;
     showToast(`已清除${formatOverrideActionLabel(target.action)}调整，已恢复原课表`);
   };
 
@@ -1585,6 +1590,9 @@ export const App: React.FC = () => {
                 onImportExamsComplete={handleExcelExamsImported}
                 onImportExamsError={handleExcelImportError}
                 onAddExam={handleAddExam}
+                onEditExam={handleEditExam}
+                onRequestDeleteExam={handleRequestDeleteExam}
+                onOpenExamStageModal={promptForMissingExamStages}
                 holidayOverrides={calendarExtras.holidayOverrides}
                 onSaveHolidayOverride={handleSaveHolidayOverride}
                 onClearHolidayOverride={handleClearHolidayOverride}

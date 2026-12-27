@@ -1,3 +1,4 @@
+import { usePreference } from '../data/preferences';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, CalendarDays, FileText, RotateCcw } from '../components/icons';
@@ -211,7 +212,10 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   onPdfParsed,
   onNavigateSettings,
 }) => {
-  const [mode, setMode] = useState<CalendarViewMode>('week');
+  const [mode, setMode] = usePreference<CalendarViewMode>(
+    'course-todo.calendar-mode.v1', 'week',
+    (raw) => raw === 'day' || raw === 'month' ? raw : 'week'
+  );
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [selectedTodoId, setSelectedTodoId] = useState<string | null>(null);
   const [todoDetailAnchorRect, setTodoDetailAnchorRect] = useState<DOMRect | null>(null);

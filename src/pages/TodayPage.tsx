@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Clock, MapPin, Check, Plus, Sparkles, RotateCcw, CalendarDays, FileText } from '../components/icons';
+import { Clock, MapPin, Check, Plus, Sparkles, RotateCcw, CalendarDays } from '../components/icons';
 import type { CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
 import type { ParseTimetableResult } from '../data/pdfImport';
 import { PdfImportButton } from '../components/import/PdfImportControl';
@@ -132,7 +132,11 @@ export const TodayPage: React.FC<TodayPageProps> = ({
     setSelectedExamId(exam.id);
   };
 
-  const now = new Date();
+  const [now, setNow] = useState(() => new Date());
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const todayIso = toIsoDate(now);
   const hasTimetable = dataSource === 'imported' && Boolean(semester);
   const currentWeekRaw = semester ? getWeekNumber(now, semester.firstWeekMonday) : 0;
@@ -189,17 +193,80 @@ export const TodayPage: React.FC<TodayPageProps> = ({
     (c) => toMinutes(formatPeriodRange(c.startPeriod, c.endPeriod, periods).end) > nowMin
   );
 
-  // Switch main course showcase to TOMORROW when today has no remaining/scheduled courses
+  // The hero previews the next class while each daily list keeps its own date.
   const showingTomorrow = hasTimetable && upcomingTodayCourses.length === 0;
   const tomorrowDate = addDays(now, 1);
   const tomorrowIso = toIsoDate(tomorrowDate);
   const tomorrowShortLabel = `明天 · ${tomorrowDate.getMonth() + 1} 月 ${tomorrowDate.getDate()} 日 ${WEEKDAY_FULL[getIsoWeekday(tomorrowDate) - 1]}`;
   const tomorrowCourses =
-    showingTomorrow && semester
+    hasTimetable && semester
       ? getEffectiveCoursesForDate(tomorrowIso, semester, courses, overrides, adjustDays)
       : [];
 
-  const displayedCourses = showingTomorrow ? tomorrowCourses : todayCourses;
+
+  const waiting = upcomingTodayCourses.filter(course => toMinutes(formatPeriodRange(course.startPeriod, course.endPeriod, periods).start) > nowMin);
+  const ongoing = upcomingTodayCourses.filter(course => !waiting.includes(course));
+  const completed = todayCourses.filter(course => !upcomingTodayCourses.includes(course));
+  const renderCourse = (course: typeof todayCourses[number], ended = false) => {
+    const rng = formatPeriodRange(course.startPeriod, course.endPeriod, periods);
+    const meta = COURSE_TYPE_META[course.type];
+    return (
+      <motion.button
+        key={course.id}
+        type="button"
+        whileHover={{ y: -1 }}
+        whileTap={{ scale: 0.99 }}
+        transition={SPRING_SNAPPY}
+        className={`prism-glass-panel-inner today-course-row ${ended ? 'course-ended' : meta.className}`}
+        onClick={(e) => onOpenCourse(course, e.currentTarget)}
+      >
+        <div className="tabular-nums" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ fontSize: 14.5, fontWeight: 700 }}>{rng.start}</span>
+          <span style={{ fontSize: 12, opacity: 0.78 }}>{rng.end}</span>
+        </div>
+
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 15.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {course.name}
+            </span>
+            {course.overrideAction ? (
+              <span
+                className="tag-pill"
+                style={{
+                  background: 'var(--amber-soft)',
+                  color: 'var(--amber-ink)',
+                  fontSize: 11,
+                  height: 20,
+                  padding: '0 6px',
+                }}
+              >
+                {course.overrideAction === 'moved' ? '已调课' : '补课'}
+              </span>
+            ) : null}
+          </div>
+          <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span>{course.location}</span>
+            <span aria-hidden="true">·</span>
+            <span>{course.teacher}</span>
+            <span aria-hidden="true">·</span>
+            <span>{meta.label}</span>
+          </div>
+        </div>
+
+        <span
+          className="tag-pill"
+          style={{
+            background: 'rgba(255,255,255,0.45)',
+            color: 'inherit',
+            fontSize: 12,
+          }}
+        >
+          {rng.label}
+        </span>
+      </motion.button>
+    );
+  };
   const nextCourse = showingTomorrow
     ? tomorrowCourses[0] ?? null
     : upcomingTodayCourses[0] ?? null;
@@ -419,10 +486,10 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             {hasTimetable ? (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                 <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', fontWeight: 500 }}>
-                  {showingTomorrow ? '明日课程' : '今日课程'}
+                  今日课程
                 </span>
                 <OdometerNumber
-                  value={displayedCourses.length}
+                  value={todayCourses.length}
                   suffix="门"
                   style={{ fontSize: 'clamp(28px, 2.8vw, 34px)', fontWeight: 700, color: 'var(--ink-primary)' }}
                 />
@@ -440,7 +507,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
       </section>
 
       {/* Exams overview & countdown (read-only on Home) */}
-      <ExamsSection
+      <div className="home-exam-pair"><ExamsSection
         exams={exams}
         addExamBtnRef={addExamBtnRef}
         storageNotice={examStorageNotice}
@@ -451,6 +518,11 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         onViewExam={handleOpenExamDetail}
         onNavigateExams={onNavigateExams}
       />
+            <section className="prism-glass-panel home-tomorrow">
+              <div className="section-head"><span className="section-title">明日课程</span></div>
+              {tomorrowCourses.length ? tomorrowCourses.map(course => renderCourse(course)) : <p>明日无课</p>}
+            </section>
+          </div>
 
       {/* Anniversaries elapsed / countdown */}
       <AnniversariesSection
@@ -470,125 +542,17 @@ export const TodayPage: React.FC<TodayPageProps> = ({
 
       {/* Main two-column workspace (80% neutral clear glass) */}
       <div className="today-grid">
-        {/* Left: Today's or Tomorrow's Schedule */}
+        {/* Today's schedule */}
         <section className="prism-glass-panel">
-          <div className="section-head">
-            <span className="section-title">
-              {showingTomorrow ? `明日课程` : '今日课程'}
-              {showingTomorrow ? (
-                <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--ink-muted)', marginLeft: 8 }}>
-                  {tomorrowShortLabel}
-                </span>
-              ) : null}
-            </span>
-            <span className="section-meta tabular-nums">{displayedCourses.length} 个时段</span>
+          <div className="section-head"><span className="section-title">今日课程</span></div>
+          <div className="home-day-columns">
+            <div><h3>待上课程</h3>
+              {waiting.map(course => renderCourse(course))}
+              {!waiting.length && <p>{!todayCourses.length ? '今日无课' : ongoing.length ? '暂无待上课程' : '今日课程已结束'}</p>}
+              {ongoing.length > 0 && <><h3>进行中</h3>{ongoing.map(course => renderCourse(course))}</>}
+            </div>
+            <div>{todayCourses.length > 0 && <h3>已上完的课程</h3>}{completed.map(course => renderCourse(course, true))}</div>
           </div>
-
-          {!hasTimetable ? (
-            <div
-              className="prism-glass-panel-inner empty-import-card"
-              style={{ padding: '28px 16px' }}
-            >
-              <div className="empty-import-icon" aria-hidden="true">
-                <FileText size={24} />
-              </div>
-              <span className="tag-pill tag-pill-unimported">未导入课表</span>
-              <p className="empty-import-desc" style={{ fontSize: 13.5 }}>
-                尚未导入课表，导入教务系统 PDF 后这里将显示今日或明日课程。
-              </p>
-              <div className="empty-import-actions">
-                <PdfImportButton onParsed={onPdfParsed} compact />
-                <button
-                  type="button"
-                  className="btn-glass"
-                  style={{ height: 34, padding: '0 12px', fontSize: 13 }}
-                  onClick={onNavigateSettings}
-                >
-                  前往设置
-                </button>
-              </div>
-            </div>
-          ) : displayedCourses.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {displayedCourses.map((course) => {
-                const rng = formatPeriodRange(course.startPeriod, course.endPeriod, periods);
-                const meta = COURSE_TYPE_META[course.type];
-                return (
-                  <motion.button
-                    key={course.id}
-                    type="button"
-                    whileHover={{ y: -1 }}
-                    whileTap={{ scale: 0.99 }}
-                    transition={SPRING_SNAPPY}
-                    className={`prism-glass-panel-inner today-course-row ${meta.className}`}
-                    onClick={(e) => onOpenCourse(course, e.currentTarget)}
-                  >
-                    <div className="tabular-nums" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <span style={{ fontSize: 14.5, fontWeight: 700 }}>{rng.start}</span>
-                      <span style={{ fontSize: 12, opacity: 0.78 }}>{rng.end}</span>
-                    </div>
-
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 15.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {course.name}
-                        </span>
-                        {course.overrideAction ? (
-                          <span
-                            className="tag-pill"
-                            style={{
-                              background: 'var(--amber-soft)',
-                              color: 'var(--amber-ink)',
-                              fontSize: 11,
-                              height: 20,
-                              padding: '0 6px',
-                            }}
-                          >
-                            {course.overrideAction === 'moved' ? '已调课' : '补课'}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span>{course.location}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{course.teacher}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{meta.label}</span>
-                      </div>
-                    </div>
-
-                    <span
-                      className="tag-pill"
-                      style={{
-                        background: 'rgba(255,255,255,0.45)',
-                        color: 'inherit',
-                        fontSize: 12,
-                      }}
-                    >
-                      {rng.label}
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          ) : (
-            <div
-              className="prism-glass-panel-inner"
-              style={{
-                padding: '32px 16px',
-                textAlign: 'center',
-                color: 'var(--ink-muted)',
-                fontSize: 14,
-              }}
-            >
-              {showingTomorrow
-                ? todayCourses.length > 0
-                  ? `今日课程已全部结束；${tomorrowShortLabel}暂无固定课程。`
-                  : `${tomorrowShortLabel}暂无固定课程。`
-                : `第 ${currentWeekRaw} 周今天暂无排课，适合推进待办或复习。`}
-            </div>
-          )}
-
           {relevantOverrides.length > 0 ? (
             <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--divider)', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-secondary)' }}>

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Bell, BookOpen, CalendarDays, FileText, Plus, RotateCcw, Trash2, X } from '../components/icons';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Bell, BookOpen, CalendarDays, Clock, Edit3, FileText, Layers, MapPin, Plus, RotateCcw, Trash2, X } from '../components/icons';
 import type {
   CourseItem,
   Exam,
@@ -16,7 +16,19 @@ import {
   isValidAnniversaryDate,
   resolveVacationForSemester,
 } from '../data/calendarExtras';
-import { BUILT_IN_EXAM_TYPES, isValidIsoDate } from '../data/exams';
+import {
+  BUILT_IN_EXAM_TYPES,
+  formatExamCountdownForExam,
+  formatExamDateLabel,
+  formatExamDeadlineLabel,
+  formatExamTimeRange,
+  getExamEffectiveDeadline,
+  getExamTypes,
+  hasExamStage,
+  isExamOngoing,
+  isValidIsoDate,
+  partitionAndSortExams,
+} from '../data/exams';
 import { isMondayIso, snapToMondayIso } from '../data/timetable';
 import type { ParseTimetableResult } from '../data/pdfImport';
 import type { ExcelExamImportSummary } from '../data/excelExams';
@@ -56,6 +68,9 @@ interface SettingsPageProps {
   onImportExamsComplete: (summary: ExcelExamImportSummary) => void;
   onImportExamsError: (message: string) => void;
   onAddExam: (triggerEl: HTMLElement) => void;
+  onEditExam: (exam: Exam, triggerEl: HTMLElement | null) => void;
+  onRequestDeleteExam: (exam: Exam, triggerEl: HTMLElement) => void;
+  onOpenExamStageModal: () => void;
   holidayOverrides: Record<string, HolidayOverride>;
   onSaveHolidayOverride: (semesterId: string, override: HolidayOverride) => void;
   onClearHolidayOverride: (semesterId: string) => void;
@@ -124,6 +139,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onImportExamsComplete,
   onImportExamsError,
   onAddExam,
+  onEditExam,
+  onRequestDeleteExam,
+  onOpenExamStageModal,
   holidayOverrides,
   onSaveHolidayOverride,
   onClearHolidayOverride,
@@ -201,6 +219,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   useEffect(() => {
     setStartDateError(null);
   }, [activeSemester?.id]);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const { upcoming: upcomingExams, past: pastExams, nextExam } = useMemo(
+    () => partitionAndSortExams(exams, nowMs),
+    [exams, nowMs]
+  );
+  const orderedExams = useMemo(
+    () => [...upcomingExams, ...pastExams],
+    [upcomingExams, pastExams]
+  );
+  const missingStageCount = useMemo(
+    () => exams.filter((exam) => !hasExamStage(exam)).length,
+    [exams]
+  );
 
   const handleSemesterStartChange = (iso: string) => {
     if (!activeSemester) return;
@@ -731,13 +768,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </section>
 
       {/* Exam management & import (mirrors Exams tab entry) */}
-      <section className="prism-glass-panel" aria-label="考试导入与添加">
+      <section className="prism-glass-panel" aria-label="考试管理">
         <div className="section-head">
           <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
             <BookOpen size={16} aria-hidden="true" />
-            考试导入与添加
+            考试管理
           </span>
-          <span className="section-meta tabular-nums">共 {exams.length} 场考试</span>
+          <span className="section-meta tabular-nums">
+            共 {exams.length} 场 · {upcomingExams.length} 场待考 · {pastExams.length} 场已结束
+          </span>
         </div>
 
         <div className="settings-import-box">
@@ -825,6 +864,179 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             ) : null}
           </div>
         ) : null}
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            marginTop: 12,
+            paddingTop: 12,
+            borderTop: '1px solid var(--divider)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                全部考试记录（{exams.length}）
+              </span>
+              <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                与考试页、主页、日历实时同步，点击记录可编辑及设置多标签
+              </span>
+            </div>
+            {missingStageCount > 0 ? (
+              <button
+                type="button"
+                className="btn-glass"
+                style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                onClick={onOpenExamStageModal}
+              >
+                <Layers size={12} aria-hidden="true" />
+                <span>补充阶段标签（{missingStageCount}）</span>
+              </button>
+            ) : null}
+          </div>
+
+          {orderedExams.length === 0 ? (
+            <div style={{ padding: '10px 4px', fontSize: 13, color: 'var(--ink-muted)' }}>
+              暂无考试记录，可通过上方按钮导入 Excel 或手动添加考试。
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid="settings-exams-list">
+              {orderedExams.map((exam, idx) => {
+                const ended = idx >= upcomingExams.length;
+                const isNext = !ended && nextExam?.id === exam.id;
+                const state: 'next' | 'upcoming' | 'past' = ended ? 'past' : isNext ? 'next' : 'upcoming';
+                const ongoing = !ended && isExamOngoing(exam, nowMs);
+                const statusText = formatExamCountdownForExam(exam, nowMs);
+                const timeRange = formatExamTimeRange(exam);
+                const dl = getExamEffectiveDeadline(exam);
+                const showSeparateDeadline =
+                  dl.date !== exam.date || (Boolean(exam.deadlineTime) && dl.time !== exam.endTime);
+                const locationText = [exam.campus, exam.location].filter(Boolean).join(' · ') || '地点待定';
+                const termTag =
+                  exam.academicYear && exam.term ? `${exam.academicYear}-${exam.term}` : '';
+
+                return (
+                  <article
+                    key={exam.id}
+                    className={`prism-glass-panel-inner exam-manage-row ${ended ? 'is-past' : ''} ${isNext ? 'is-next' : ''}`}
+                    data-exam-id={exam.id}
+                    data-exam-state={state}
+                  >
+                    <button
+                      type="button"
+                      className="exam-manage-main"
+                      aria-label={`编辑考试及标签：${exam.name}`}
+                      title="编辑考试与标签"
+                      onClick={(e) => onEditExam(exam, e.currentTarget)}
+                    >
+                      <div className="exam-row-title-line">
+                        <span className="exam-row-name">{exam.name}</span>
+                        {isNext ? (
+                          <span
+                            className={`tag-pill ${ongoing ? 'cal-tag-amber' : 'exam-next-tag'}`}
+                            style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}
+                          >
+                            {ongoing ? '进行中' : '最近一场'}
+                          </span>
+                        ) : null}
+                        {getExamTypes(exam).map((tag) => (
+                          <span
+                            key={tag}
+                            className={`tag-pill ${ended ? '' : 'cal-tag-amber'}`}
+                            style={{
+                              height: 22,
+                              padding: '0 8px',
+                              fontSize: 11.5,
+                              ...(ended
+                                ? { background: 'var(--slate-tag-soft)', color: 'var(--slate-tag)' }
+                                : {}),
+                            }}
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                        <span
+                          className={`tag-pill tabular-nums ${
+                            ended
+                              ? 'exam-ended-pill'
+                              : ongoing
+                                ? 'cal-tag-amber'
+                                : 'exam-countdown-pill'
+                          }`}
+                        >
+                          {statusText}
+                        </span>
+                        {exam.seatNumber ? (
+                          <span
+                            className="tag-pill tabular-nums"
+                            style={{
+                              height: 22,
+                              padding: '0 8px',
+                              fontSize: 11.5,
+                              background: 'var(--accent-soft)',
+                              color: 'var(--accent-ink)',
+                            }}
+                          >
+                            座号 {exam.seatNumber}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="exam-row-meta tabular-nums">
+                        <span className="exam-meta-item">
+                          <Clock size={13} aria-hidden="true" />
+                          {formatExamDateLabel(exam.date)} {timeRange}
+                        </span>
+                        <span className="exam-meta-dot" aria-hidden="true">·</span>
+                        <span className="exam-meta-item">
+                          <MapPin size={13} aria-hidden="true" />
+                          {locationText}
+                        </span>
+                        {showSeparateDeadline ? (
+                          <>
+                            <span className="exam-meta-dot" aria-hidden="true">·</span>
+                            <span>截止：{formatExamDeadlineLabel(exam)}</span>
+                          </>
+                        ) : null}
+                        {termTag || exam.courseCode ? (
+                          <>
+                            <span className="exam-meta-dot" aria-hidden="true">·</span>
+                            <span>
+                              {[termTag, exam.courseCode].filter(Boolean).join(' · ')}
+                            </span>
+                          </>
+                        ) : null}
+                      </div>
+                    </button>
+
+                    <div className="exam-row-actions">
+                      <button
+                        type="button"
+                        className="btn-icon exam-action-btn"
+                        aria-label={`编辑 ${exam.name}`}
+                        title="编辑考试与标签"
+                        onClick={(e) => onEditExam(exam, e.currentTarget)}
+                      >
+                        <Edit3 size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-icon exam-action-btn exam-delete-btn"
+                        aria-label={`删除 ${exam.name}`}
+                        title="删除考试"
+                        onClick={(e) => onRequestDeleteExam(exam, e.currentTarget)}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Exam types management */}
