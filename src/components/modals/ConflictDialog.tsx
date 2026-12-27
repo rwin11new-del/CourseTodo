@@ -7,6 +7,7 @@ interface ConflictDialogProps {
   open: boolean;
   conflicts: ConflictItem[];
   pendingTitle: string;
+  mode?: 'create' | 'edit';
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -15,9 +16,11 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
   open,
   conflicts,
   pendingTitle,
+  mode = 'create',
   onCancel,
   onConfirm,
 }) => {
+  const isEdit = mode === 'edit';
   return (
     <InPlaceModal open={open} title="发现时间冲突" onClose={onCancel}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -35,10 +38,12 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
           }}
         >
           <AlertTriangle size={17} style={{ flexShrink: 0 }} />
-          <span>「{pendingTitle}」与以下安排重叠，确认后仍会创建。</span>
+          <span>
+            「{pendingTitle}」与以下安排重叠（共 {conflicts.length} 项），确认后仍会{isEdit ? '保存' : '创建'}。
+          </span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 280, overflowY: 'auto' }}>
           {conflicts.map((item) => (
             <div
               key={item.id}
@@ -76,10 +81,10 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
 
         <div className="modal-actions">
           <button type="button" className="btn-glass" onClick={onCancel}>
-            返回修改
+            <span>返回修改</span>
           </button>
           <button type="button" className="btn-primary" onClick={onConfirm}>
-            仍然创建
+            <span>{isEdit ? '仍要保存' : '仍要创建'}</span>
           </button>
         </div>
       </div>

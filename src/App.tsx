@@ -17,14 +17,28 @@ import type {
 import {
   DEFAULT_PERIOD_SCHEDULE,
   detectTodoConflicts,
+  formatPeriodRange,
   formatShortTimeNow,
-  getIsoWeekday,
-  getWeekNumber,
-  parseIsoDate,
+  toIsoDate,
+  toMinutes,
 } from './data/schedule';
 import { DEFAULT_TODOS, TODO_GROUPS } from './data/fallbackPreview';
 import { loadPreviewCourses, loadPreviewExams, loadPreviewSemesters } from './data/previewAdapter';
 import { createExamId, loadStoredExams, saveStoredExams } from './data/exams';
+import {
+  DEFAULT_FALLBACK_GROUP,
+  createTodoId,
+  loadStoredTodos,
+  saveStoredTodos,
+} from './data/todos';
+import {
+  createOverrideId,
+  formatOverrideActionLabel,
+  getEffectiveCoursesForDate,
+  loadStoredAdjustments,
+  saveStoredAdjustments,
+} from './data/adjustments';
+import { loadStoredReminders, saveStoredReminders } from './data/reminders';
 import type { ParseTimetableResult } from './data/pdfImport';
 import {
   applyImportedTimetable,
@@ -107,7 +121,14 @@ export const App: React.FC = () => {
     initialTimetable.notice ?? null
   );
   const [periods, setPeriods] = useState<PeriodTime[]>(DEFAULT_PERIOD_SCHEDULE);
-  const [todos, setTodos] = useState<TodoItem[]>(DEFAULT_TODOS);
+  const [initialTodosLoad] = useState(() =>
+    loadStoredTodos(TODO_GROUPS, DEFAULT_TODOS)
+  );
+  const [todoGroups, setTodoGroups] = useState<string[]>(initialTodosLoad.groups);
+  const [todos, setTodos] = useState<TodoItem[]>(initialTodosLoad.todos);
+  const [todoStorageNotice, setTodoStorageNotice] = useState<string | null>(
+    initialTodosLoad.notice ?? null
+  );
   const [initialExamLoad] = useState(() => loadStoredExams(loadedExams.exams));
   const [exams, setExams] = useState<Exam[]>(initialExamLoad.exams);
   const [examStorageNotice, setExamStorageNotice] = useState<string | null>(() =>
@@ -118,14 +139,14 @@ export const App: React.FC = () => {
   const [examSaveFailed, setExamSaveFailed] = useState(false);
   const examsRef = useRef<Exam[]>(initialExamLoad.exams);
   const addExamBtnRef = useRef<HTMLButtonElement>(null);
-  const [overrides, setOverrides] = useState<SessionOverride[]>([]);
-  const [reminders, setReminders] = useState<ReminderSettings>({
-    enabled: true,
-    courseLeadMinutes: 15,
-    todoLeadMinutes: 10,
-    trayResident: true,
-    autoStart: false,
-  });
+  const [initialAdjustmentsLoad] = useState(() => loadStoredAdjustments());
+  const [overrides, setOverrides] = useState<SessionOverride[]>(
+    initialAdjustmentsLoad.overrides
+  );
+  const [initialRemindersLoad] = useState(() => loadStoredReminders(toIsoDate(new Date())));
+  const [reminders, setReminders] = useState<ReminderSettings>(initialRemindersLoad.settings);
+  const firedDateRef = useRef<string>(initialRemindersLoad.firedDate);
+  const firedKeysRef = useRef<Set<string>>(new Set(initialRemindersLoad.firedKeys));
 
   // Cross-region focus timer state (Rule 7 droplet flight target)
   const focusTargetRef = useRef<HTMLDivElement>(null);
@@ -138,6 +159,9 @@ export const App: React.FC = () => {
   const [courseSourceEl, setCourseSourceEl] = useState<HTMLElement | null>(null);
 
   const [newTodoOpen, setNewTodoOpen] = useState(false);
+  const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
+  const [todoInitialDraft, setTodoInitialDraft] = useState<TodoDraft | null>(null);
+  const [todoDefaultGroup, setTodoDefaultGroup] = useState<string | undefined>(undefined);
   const [todoAnchorRect, setTodoAnchorRect] = useState<DOMRect | null>(null);
   const [todoSourceEl, setTodoSourceEl] = useState<HTMLElement | null>(null);
 
@@ -167,11 +191,22 @@ export const App: React.FC = () => {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const showToast = useCallback((text: string, actionLabel?: string, onAction?: () => void) => {
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    setToast({ id: Date.now(), text, actionLabel, onAction });
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3400);
-  }, []);
+  const showToast = useCallback(
+    (
+      text: string,
+      actionLabel?: string,
+      onAction?: () => void,
+      kind: 'default' | 'reminder' = 'default'
+    ) => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      setToast({ id: Date.now(), text, kind, actionLabel, onAction });
+      toastTimerRef.current = window.setTimeout(
+        () => setToast(null),
+        kind === 'reminder' ? 5600 : 3400
+      );
+    },
+    []
+  );
 
   // Theme application
   useEffect(() => {
@@ -331,10 +366,202 @@ export const App: React.FC = () => {
     [retrySaveExams, showToast]
   );
 
-  const handleOpenNewTodo = (el: HTMLElement) => {
+  const persistTodos = useCallback(
+    (nextGroups: string[], nextTodos: TodoItem[]) => {
+      const res = saveStoredTodos({ groups: nextGroups, todos: nextTodos });
+      if (!res.ok) {
+        setTodoStorageNotice(
+          res.error === 'quota'
+            ? '本地存储空间已满，待办更改仅保留在本次会话'
+            : '浏览器本地存储不可用，待办更改仅保留在本次会话'
+        );
+      } else {
+        setTodoStorageNotice(null);
+      }
+      return res.ok;
+    },
+    []
+  );
+
+  const persistAdjustments = useCallback(
+    (nextOverrides: SessionOverride[]) => {
+      const res = saveStoredAdjustments(nextOverrides);
+      if (!res.ok) {
+        showToast('调整已应用到本次会话，但未能写入本地存储');
+      }
+      return res.ok;
+    },
+    [showToast]
+  );
+
+  const handleChangeReminders = useCallback(
+    (next: ReminderSettings) => {
+      setReminders(next);
+      const res = saveStoredReminders(
+        next,
+        firedDateRef.current,
+        Array.from(firedKeysRef.current)
+      );
+      if (!res.ok) {
+        showToast('提醒设置未能保存到本地存储，仅本次会话生效');
+      }
+    },
+    [showToast]
+  );
+
+  const checkReminders = useCallback(
+    (manual = false) => {
+      if (!reminders.enabled) {
+        if (manual) showToast('提醒开关已关闭');
+        return;
+      }
+      const now = new Date();
+      const todayIso = toIsoDate(now);
+      if (firedDateRef.current !== todayIso) {
+        firedDateRef.current = todayIso;
+        firedKeysRef.current = new Set();
+      }
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const effectiveCourses = getEffectiveCoursesForDate(
+        todayIso,
+        activeSemester,
+        semesterCourses,
+        overrides
+      );
+
+      const triggeredMessages: string[] = [];
+
+      for (const course of effectiveCourses) {
+        const rng = formatPeriodRange(course.startPeriod, course.endPeriod, periods);
+        if (rng.start === '--:--') continue;
+        const diff = toMinutes(rng.start) - nowMin;
+        if (diff >= 0 && diff <= reminders.courseLeadMinutes) {
+          const key = `${todayIso}|course|${course.id}|${rng.start}`;
+          if (!firedKeysRef.current.has(key)) {
+            firedKeysRef.current.add(key);
+            triggeredMessages.push(
+              diff === 0 ? `《${course.name}》即将开始` : `《${course.name}》${diff} 分钟后开始`
+            );
+          }
+        }
+      }
+
+      for (const todo of todos) {
+        if (todo.done || todo.date !== todayIso || todo.allDay || !todo.startTime) continue;
+        const diff = toMinutes(todo.startTime) - nowMin;
+        if (diff >= 0 && diff <= reminders.todoLeadMinutes) {
+          const key = `${todayIso}|todo|${todo.id}|${todo.startTime}`;
+          if (!firedKeysRef.current.has(key)) {
+            firedKeysRef.current.add(key);
+            triggeredMessages.push(
+              diff === 0 ? `待办「${todo.title}」即将开始` : `待办「${todo.title}」${diff} 分钟后开始`
+            );
+          }
+        }
+      }
+
+      if (triggeredMessages.length > 0) {
+        saveStoredReminders(
+          reminders,
+          firedDateRef.current,
+          Array.from(firedKeysRef.current)
+        );
+        const message = triggeredMessages.join('；');
+        showToast(message, undefined, undefined, 'reminder');
+        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification('课迹提醒', { body: message });
+          } catch {
+            // ignore notification errors in restricted browser contexts
+          }
+        }
+      } else if (manual) {
+        showToast('当前提前窗口内没有待提醒的课程或待办');
+      }
+    },
+    [reminders, activeSemester, semesterCourses, overrides, periods, todos, showToast]
+  );
+
+  // 30s frontend reminder scheduler (cleaned up on unmount / disable)
+  useEffect(() => {
+    if (!reminders.enabled) return;
+    checkReminders(false);
+    const id = window.setInterval(() => checkReminders(false), 30_000);
+    return () => window.clearInterval(id);
+  }, [reminders.enabled, checkReminders]);
+
+  const handleOpenNewTodo = (el: HTMLElement, defaultGroup?: string) => {
+    setEditingTodo(null);
+    setTodoInitialDraft(null);
+    setTodoDefaultGroup(defaultGroup);
     setTodoAnchorRect(el.getBoundingClientRect());
     setTodoSourceEl(el);
     setNewTodoOpen(true);
+  };
+
+  const handleOpenEditTodo = (todo: TodoItem, el: HTMLElement) => {
+    setEditingTodo(todo);
+    setTodoInitialDraft(null);
+    setTodoDefaultGroup(undefined);
+    setTodoAnchorRect(el.getBoundingClientRect());
+    setTodoSourceEl(el);
+    setNewTodoOpen(true);
+  };
+
+  const handleAddGroup = (name: string): { ok: boolean; error?: string } => {
+    const trimmed = name.trim();
+    if (!trimmed) return { ok: false, error: '请输入分组名称' };
+    if (trimmed === '全部') return { ok: false, error: '分组名称不能为「全部」' };
+    if (todoGroups.includes(trimmed)) return { ok: false, error: '该分组已存在' };
+    const nextGroups = [...todoGroups, trimmed];
+    setTodoGroups(nextGroups);
+    persistTodos(nextGroups, todos);
+    showToast(`已新建分组「${trimmed}」`);
+    return { ok: true };
+  };
+
+  const handleRenameGroup = (oldName: string, newName: string): { ok: boolean; error?: string } => {
+    const trimmed = newName.trim();
+    if (!trimmed) return { ok: false, error: '请输入分组名称' };
+    if (trimmed === '全部') return { ok: false, error: '分组名称不能为「全部」' };
+    if (trimmed === oldName) return { ok: true };
+    if (todoGroups.includes(trimmed)) return { ok: false, error: '目标分组已存在' };
+    const nextGroups = todoGroups.map((g) => (g === oldName ? trimmed : g));
+    const nextTodos = todos.map((t) => (t.group === oldName ? { ...t, group: trimmed } : t));
+    setTodoGroups(nextGroups);
+    setTodos(nextTodos);
+    persistTodos(nextGroups, nextTodos);
+    showToast(`已重命名分组为「${trimmed}」`);
+    return { ok: true };
+  };
+
+  const handleDeleteGroup = (name: string) => {
+    const remaining = todoGroups.filter((g) => g !== name);
+    const affected = todos.filter((t) => t.group === name);
+    let fallbackGroup = DEFAULT_FALLBACK_GROUP;
+    let nextGroups = remaining;
+    if (affected.length > 0) {
+      if (name === DEFAULT_FALLBACK_GROUP) {
+        fallbackGroup = remaining[0] ?? DEFAULT_FALLBACK_GROUP;
+        if (!nextGroups.includes(fallbackGroup)) nextGroups = [fallbackGroup, ...nextGroups];
+      } else if (!nextGroups.includes(DEFAULT_FALLBACK_GROUP)) {
+        nextGroups = [...nextGroups, DEFAULT_FALLBACK_GROUP];
+      }
+    } else if (nextGroups.length === 0) {
+      nextGroups = [DEFAULT_FALLBACK_GROUP];
+    }
+    const nextTodos =
+      affected.length > 0
+        ? todos.map((t) => (t.group === name ? { ...t, group: fallbackGroup } : t))
+        : todos;
+    setTodoGroups(nextGroups);
+    setTodos(nextTodos);
+    persistTodos(nextGroups, nextTodos);
+    showToast(
+      affected.length > 0
+        ? `已删除「${name}」，${affected.length} 条待办归入「${fallbackGroup}」`
+        : `已删除分组「${name}」`
+    );
   };
 
   const handleAddExam = (el: HTMLElement) => {
@@ -397,36 +624,69 @@ export const App: React.FC = () => {
   };
 
   const commitTodo = (draft: TodoDraft) => {
-    const item: TodoItem = {
-      id: `td-${Date.now()}`,
-      title: draft.title,
-      group: draft.group,
-      date: draft.date,
-      allDay: draft.allDay,
-      startTime: draft.startTime,
-      endTime: draft.endTime,
-      note: draft.note,
-      done: false,
-    };
-    setTodos((prev) => [item, ...prev]);
+    let nextGroups = todoGroups;
+    if (draft.group && !todoGroups.includes(draft.group)) {
+      nextGroups = [...todoGroups, draft.group];
+      setTodoGroups(nextGroups);
+    }
+
+    let nextTodos: TodoItem[];
+    if (draft.id) {
+      nextTodos = todos.map((t) =>
+        t.id === draft.id
+          ? {
+              ...t,
+              title: draft.title,
+              group: draft.group,
+              date: draft.date,
+              allDay: draft.allDay,
+              startTime: draft.allDay ? undefined : draft.startTime,
+              endTime: draft.allDay ? undefined : draft.endTime,
+              note: draft.note,
+            }
+          : t
+      );
+      showToast(`已保存「${draft.title}」`);
+    } else {
+      const item: TodoItem = {
+        id: createTodoId(),
+        title: draft.title,
+        group: draft.group,
+        date: draft.date,
+        allDay: draft.allDay,
+        startTime: draft.allDay ? undefined : draft.startTime,
+        endTime: draft.allDay ? undefined : draft.endTime,
+        note: draft.note,
+        done: false,
+      };
+      nextTodos = [item, ...todos];
+      showToast(`已创建「${draft.title}」`);
+    }
+
+    setTodos(nextTodos);
+    persistTodos(nextGroups, nextTodos);
     setNewTodoOpen(false);
+    setEditingTodo(null);
+    setTodoInitialDraft(null);
     setPendingDraft(null);
     setPendingConflicts([]);
-    showToast(`已创建「${draft.title}」`);
   };
 
   const handleSubmitTodoDraft = (draft: TodoDraft) => {
-    const draftDate = parseIsoDate(draft.date);
-    const wd = getIsoWeekday(draftDate);
-    const draftWeek = getWeekNumber(draftDate, activeSemester.firstWeekMonday);
-    const inTerm = draftWeek >= 1 && draftWeek <= activeSemester.totalWeeks;
-    const coursesForDay = inTerm
-      ? semesterCourses.filter(
-          (c) => !c.isUnscheduled && c.dayOfWeek === wd && c.weeks.includes(draftWeek)
-        )
-      : [];
+    const coursesForDay = getEffectiveCoursesForDate(
+      draft.date,
+      activeSemester,
+      semesterCourses,
+      overrides
+    );
     const todosForDay = todos.filter((t) => t.date === draft.date);
-    const conflicts = detectTodoConflicts(draft, coursesForDay, todosForDay, periods);
+    const conflicts = detectTodoConflicts(
+      draft,
+      coursesForDay,
+      todosForDay,
+      periods,
+      draft.id
+    );
 
     if (conflicts.length > 0) {
       setNewTodoOpen(false);
@@ -438,8 +698,8 @@ export const App: React.FC = () => {
   };
 
   const handleToggleTodo = (id: string) => {
-    setTodos((prev) =>
-      prev.map((t) => {
+    setTodos((prev) => {
+      const next = prev.map((t) => {
         if (t.id !== id) return t;
         const nextDone = !t.done;
         return {
@@ -447,16 +707,24 @@ export const App: React.FC = () => {
           done: nextDone,
           doneAt: nextDone ? formatShortTimeNow() : undefined,
         };
-      })
-    );
+      });
+      persistTodos(todoGroups, next);
+      return next;
+    });
   };
 
   const handleDeleteTodo = (id: string) => {
     const removed = todos.find((t) => t.id === id);
     if (!removed) return;
-    setTodos((prev) => prev.filter((t) => t.id !== id));
+    const nextTodos = todos.filter((t) => t.id !== id);
+    setTodos(nextTodos);
+    persistTodos(todoGroups, nextTodos);
     showToast(`已删除「${removed.title}」`, '撤销', () => {
-      setTodos((prev) => [removed, ...prev]);
+      setTodos((prev) => {
+        const restored = [removed, ...prev];
+        persistTodos(todoGroups, restored);
+        return restored;
+      });
     });
   };
 
@@ -472,9 +740,35 @@ export const App: React.FC = () => {
     setThemePref((prev) => (prev === 'system' ? 'light' : prev === 'light' ? 'dark' : 'system'));
   };
 
-  const handleSaveOverride = (override: Omit<SessionOverride, 'id'>) => {
-    setOverrides((prev) => [{ ...override, id: `ov-${Date.now()}` }, ...prev]);
-    showToast(`已记录调整（共 ${overrides.length + 1} 条）`);
+  const handleSaveOverride = (override: Omit<SessionOverride, 'id'>, existingId?: string) => {
+    let nextOverrides: SessionOverride[];
+    if (existingId) {
+      nextOverrides = overrides.map((o) => (o.id === existingId ? { ...override, id: existingId } : o));
+    } else if (override.action === 'cancelled' || override.action === 'moved') {
+      const filtered = overrides.filter(
+        (o) =>
+          !(
+            o.courseId === override.courseId &&
+            o.date === override.date &&
+            (o.action === 'cancelled' || o.action === 'moved')
+          )
+      );
+      nextOverrides = [{ ...override, id: createOverrideId() }, ...filtered];
+    } else {
+      nextOverrides = [{ ...override, id: createOverrideId() }, ...overrides];
+    }
+    setOverrides(nextOverrides);
+    persistAdjustments(nextOverrides);
+    showToast(`已保存${formatOverrideActionLabel(override.action)}调整`);
+  };
+
+  const handleDeleteOverride = (overrideId: string) => {
+    const target = overrides.find((o) => o.id === overrideId);
+    if (!target) return;
+    const nextOverrides = overrides.filter((o) => o.id !== overrideId);
+    setOverrides(nextOverrides);
+    persistAdjustments(nextOverrides);
+    showToast(`已清除${formatOverrideActionLabel(target.action)}调整，已恢复原课表`);
   };
 
   const handleUpdatePeriod = (period: number, field: 'start' | 'end', value: string) => {
@@ -530,6 +824,8 @@ export const App: React.FC = () => {
               <TodayPage
                 semester={activeSemester}
                 courses={semesterCourses}
+                overrides={overrides}
+                onDeleteOverride={handleDeleteOverride}
                 todos={todos}
                 exams={exams}
                 addExamBtnRef={addExamBtnRef}
@@ -553,6 +849,8 @@ export const App: React.FC = () => {
               <CalendarPage
                 semester={activeSemester}
                 courses={semesterCourses}
+                overrides={overrides}
+                onDeleteOverride={handleDeleteOverride}
                 todos={todos}
                 periods={periods}
                 onOpenCourse={handleOpenCourse}
@@ -561,10 +859,16 @@ export const App: React.FC = () => {
             ) : activeTab === 'todos' ? (
               <TodosPage
                 todos={todos}
-                groups={TODO_GROUPS}
+                groups={todoGroups}
+                storageNotice={todoStorageNotice}
+                onDismissNotice={() => setTodoStorageNotice(null)}
                 onToggleTodo={handleToggleTodo}
+                onEditTodo={handleOpenEditTodo}
                 onDeleteTodo={handleDeleteTodo}
                 onOpenNewTodo={handleOpenNewTodo}
+                onAddGroup={handleAddGroup}
+                onRenameGroup={handleRenameGroup}
+                onDeleteGroup={handleDeleteGroup}
               />
             ) : activeTab === 'stats' ? (
               <StatsPage semester={activeSemester} courses={semesterCourses} />
@@ -584,7 +888,8 @@ export const App: React.FC = () => {
                   showToast('已恢复默认 12 节作息');
                 }}
                 reminders={reminders}
-                onChangeReminders={setReminders}
+                onChangeReminders={handleChangeReminders}
+                onCheckRemindersNow={() => checkReminders(true)}
                 onReplaySplash={() => setShowSplash(true)}
                 dataSource={dataSource}
               />
@@ -598,16 +903,25 @@ export const App: React.FC = () => {
         anchorRect={courseAnchorRect}
         sourceEl={courseSourceEl}
         periods={periods}
+        overrides={overrides}
         onClose={() => setSelectedCourse(null)}
         onSaveOverride={handleSaveOverride}
+        onDeleteOverride={handleDeleteOverride}
       />
 
       <CreateTodoModal
         open={newTodoOpen}
         anchorRect={todoAnchorRect}
         sourceEl={todoSourceEl}
-        groups={TODO_GROUPS}
-        onClose={() => setNewTodoOpen(false)}
+        groups={todoGroups}
+        defaultGroup={todoDefaultGroup}
+        editingTodo={editingTodo}
+        initialDraft={todoInitialDraft}
+        onClose={() => {
+          setNewTodoOpen(false);
+          setEditingTodo(null);
+          setTodoInitialDraft(null);
+        }}
         onSubmit={handleSubmitTodoDraft}
       />
 
@@ -615,9 +929,12 @@ export const App: React.FC = () => {
         open={pendingDraft !== null && pendingConflicts.length > 0}
         conflicts={pendingConflicts}
         pendingTitle={pendingDraft?.title ?? ''}
+        mode={pendingDraft?.id ? 'edit' : 'create'}
         onCancel={() => {
+          const draft = pendingDraft;
           setPendingConflicts([]);
           setPendingDraft(null);
+          if (draft) setTodoInitialDraft(draft);
           setNewTodoOpen(true);
         }}
         onConfirm={() => {
