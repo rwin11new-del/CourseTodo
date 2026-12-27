@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, BookOpen, Clock, Edit3, MapPin, Plus, Trash2, X } from '../icons';
+import { AlertTriangle, BookOpen, Clock, MapPin, Plus, X } from '../icons';
 import type { Exam } from '../../data/types';
 import {
-  formatExamCountdown,
+  formatExamCountdownForExam,
   formatExamDateLabel,
+  formatExamTimeRange,
+  isExamOngoing,
   normalizeExamType,
-  parseExamTimestamp,
   partitionAndSortExams,
 } from '../../data/exams';
 
@@ -17,8 +18,8 @@ interface ExamsSectionProps {
   saveFailed: boolean;
   onRetrySave: () => void;
   onAddExam: (triggerEl: HTMLElement) => void;
-  onEditExam: (exam: Exam, triggerEl: HTMLElement) => void;
-  onRequestDeleteExam: (exam: Exam, triggerEl: HTMLElement) => void;
+  onViewExam: (exam: Exam, triggerEl: HTMLElement) => void;
+  onNavigateExams?: () => void;
 }
 
 export const ExamsSection: React.FC<ExamsSectionProps> = ({
@@ -29,8 +30,8 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
   saveFailed,
   onRetrySave,
   onAddExam,
-  onEditExam,
-  onRequestDeleteExam,
+  onViewExam,
+  onNavigateExams,
 }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -47,8 +48,9 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
   );
 
   const otherUpcoming = nextExam ? upcoming.slice(1) : [];
-  const nextTs = nextExam ? parseExamTimestamp(nextExam) : Number.NaN;
-  const nextCountdown = nextExam ? formatExamCountdown(nextTs, nowMs) : '';
+  const allEnded = exams.length > 0 && upcoming.length === 0 && past.length > 0;
+  const nextCountdown = nextExam ? formatExamCountdownForExam(nextExam, nowMs) : '';
+  const nextOngoing = nextExam ? isExamOngoing(nextExam, nowMs) : false;
 
   return (
     <section className="prism-glass-panel exams-panel" aria-label="考试信息">
@@ -64,6 +66,15 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
         </div>
 
         <div className="exams-head-actions">
+          {onNavigateExams ? (
+            <button
+              type="button"
+              className="btn-glass exams-ghost-btn pressable"
+              onClick={onNavigateExams}
+            >
+              <span>管理考试</span>
+            </button>
+          ) : null}
           <button
             ref={addExamBtnRef}
             type="button"
@@ -109,39 +120,39 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
         <div className="prism-glass-panel-inner exams-empty">
           <p>暂无考试安排，点击右上角「添加考试」开始倒计时。</p>
         </div>
+      ) : allEnded ? (
+        <div className="prism-glass-panel-inner exams-empty" data-testid="exams-all-ended">
+          <p>所有考试均已结束，历史记录可在「考试」栏查看。</p>
+        </div>
       ) : (
         <div className="exams-layout">
           {nextExam ? (
-            <article
+            <button
               key={nextExam.id}
-              className="prism-glass-panel-inner exam-hero-card"
+              type="button"
+              className="prism-glass-panel-inner exam-hero-card exam-clickable"
               data-exam-id={nextExam.id}
               data-exam-state="next"
+              aria-label={`查看考试详情：${nextExam.name}`}
+              onClick={(e) => onViewExam(nextExam, e.currentTarget)}
             >
               <div className="exam-hero-top">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span className="tag-pill exam-next-tag">最近一场</span>
+                  <span className={`tag-pill ${nextOngoing ? 'cal-tag-amber' : 'exam-next-tag'}`}>
+                    {nextOngoing ? '进行中' : '最近一场'}
+                  </span>
                   <span className="tag-pill cal-tag-amber">{normalizeExamType(nextExam.type)}</span>
-                </div>
-                <div className="exam-row-actions">
-                  <button
-                    type="button"
-                    className="btn-icon exam-action-btn"
-                    aria-label={`编辑 ${nextExam.name}`}
-                    title="编辑考试"
-                    onClick={(e) => onEditExam(nextExam, e.currentTarget)}
-                  >
-                    <Edit3 size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-icon exam-action-btn exam-delete-btn"
-                    aria-label={`删除 ${nextExam.name}`}
-                    title="删除考试"
-                    onClick={(e) => onRequestDeleteExam(nextExam, e.currentTarget)}
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
+                  {nextExam.seatNumber ? (
+                    <span
+                      className="tag-pill tabular-nums"
+                      style={{
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent-ink)',
+                      }}
+                    >
+                      座号 {nextExam.seatNumber}
+                    </span>
+                  ) : null}
                 </div>
               </div>
 
@@ -154,26 +165,30 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
               <div className="exam-hero-meta tabular-nums">
                 <span className="exam-meta-item">
                   <Clock size={14} aria-hidden="true" />
-                  {formatExamDateLabel(nextExam.date)} {nextExam.startTime}
+                  {formatExamDateLabel(nextExam.date)} {formatExamTimeRange(nextExam)}
                 </span>
                 <span className="exam-meta-item">
                   <MapPin size={14} aria-hidden="true" />
-                  {nextExam.location || '地点待定'}
+                  {[nextExam.campus, nextExam.location].filter(Boolean).join(' · ') || '地点待定'}
                 </span>
               </div>
-            </article>
+            </button>
           ) : null}
 
           {otherUpcoming.length > 0 || past.length > 0 ? (
             <div className="exams-side-list">
               {otherUpcoming.map((exam) => {
-                const cd = formatExamCountdown(parseExamTimestamp(exam), nowMs);
+                const cd = formatExamCountdownForExam(exam, nowMs);
+                const ongoing = isExamOngoing(exam, nowMs);
                 return (
-                  <article
+                  <button
                     key={exam.id}
-                    className="prism-glass-panel-inner exam-row"
+                    type="button"
+                    className="prism-glass-panel-inner exam-row exam-clickable"
                     data-exam-id={exam.id}
                     data-exam-state="upcoming"
+                    aria-label={`查看考试详情：${exam.name}`}
+                    onClick={(e) => onViewExam(exam, e.currentTarget)}
                   >
                     <div className="exam-row-main">
                       <div className="exam-row-title-line">
@@ -181,44 +196,34 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                         <span className="tag-pill cal-tag-amber" style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}>
                           {normalizeExamType(exam.type)}
                         </span>
-                        <span className="tag-pill exam-countdown-pill tabular-nums">{cd}</span>
+                        <span className={`tag-pill tabular-nums ${ongoing ? 'cal-tag-amber' : 'exam-countdown-pill'}`} style={{ height: 22, fontSize: 11.5 }}>
+                          {cd}
+                        </span>
+                        {exam.seatNumber ? (
+                          <span className="tag-pill tabular-nums" style={{ height: 22, padding: '0 8px', fontSize: 11.5, background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}>
+                            座号 {exam.seatNumber}
+                          </span>
+                        ) : null}
                       </div>
                       <div className="exam-row-meta tabular-nums">
-                        <span>{formatExamDateLabel(exam.date)} {exam.startTime}</span>
+                        <span>{formatExamDateLabel(exam.date)} {formatExamTimeRange(exam)}</span>
                         <span className="exam-meta-dot" aria-hidden="true">·</span>
-                        <span>{exam.location || '地点待定'}</span>
+                        <span>{[exam.campus, exam.location].filter(Boolean).join(' · ') || '地点待定'}</span>
                       </div>
                     </div>
-                    <div className="exam-row-actions">
-                      <button
-                        type="button"
-                        className="btn-icon exam-action-btn"
-                        aria-label={`编辑 ${exam.name}`}
-                        title="编辑考试"
-                        onClick={(e) => onEditExam(exam, e.currentTarget)}
-                      >
-                        <Edit3 size={14} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-icon exam-action-btn exam-delete-btn"
-                        aria-label={`删除 ${exam.name}`}
-                        title="删除考试"
-                        onClick={(e) => onRequestDeleteExam(exam, e.currentTarget)}
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </article>
+                  </button>
                 );
               })}
 
               {past.map((exam) => (
-                <article
+                <button
                   key={exam.id}
-                  className="prism-glass-panel-inner exam-row is-past"
+                  type="button"
+                  className="prism-glass-panel-inner exam-row is-past exam-clickable"
                   data-exam-id={exam.id}
                   data-exam-state="past"
+                  aria-label={`查看已结束考试详情：${exam.name}`}
+                  onClick={(e) => onViewExam(exam, e.currentTarget)}
                 >
                   <div className="exam-row-main">
                     <div className="exam-row-title-line">
@@ -229,32 +234,12 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                       <span className="tag-pill exam-ended-pill">已结束</span>
                     </div>
                     <div className="exam-row-meta tabular-nums">
-                      <span>{formatExamDateLabel(exam.date)} {exam.startTime}</span>
+                      <span>{formatExamDateLabel(exam.date)} {formatExamTimeRange(exam)}</span>
                       <span className="exam-meta-dot" aria-hidden="true">·</span>
-                      <span>{exam.location || '地点待定'}</span>
+                      <span>{[exam.campus, exam.location].filter(Boolean).join(' · ') || '地点待定'}</span>
                     </div>
                   </div>
-                  <div className="exam-row-actions">
-                    <button
-                      type="button"
-                      className="btn-icon exam-action-btn"
-                      aria-label={`编辑 ${exam.name}`}
-                      title="编辑考试"
-                      onClick={(e) => onEditExam(exam, e.currentTarget)}
-                    >
-                      <Edit3 size={14} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-icon exam-action-btn exam-delete-btn"
-                      aria-label={`删除 ${exam.name}`}
-                      title="删除考试"
-                      onClick={(e) => onRequestDeleteExam(exam, e.currentTarget)}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                </article>
+                </button>
               ))}
             </div>
           ) : null}

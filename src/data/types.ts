@@ -1,4 +1,11 @@
-export type NavTab = 'today' | 'calendar' | 'todos' | 'stats' | 'settings';
+export type NavTab = 'today' | 'calendar' | 'todos' | 'exams' | 'stats' | 'settings';
+
+export interface CalendarJumpTarget {
+  type: 'todo' | 'exam';
+  id: string;
+  date: string; // YYYY-MM-DD
+  nonce: number;
+}
 
 export type CalendarViewMode = 'month' | 'week' | 'day';
 
@@ -124,10 +131,24 @@ export interface SessionOverride {
 
 export interface Exam {
   id: string;
-  name: string;
-  date: string;      // "YYYY-MM-DD"
-  startTime: string; // "HH:mm"
-  location: string;
+  name: string;             // 课程名称
+  date: string;             // 考试开始日期 "YYYY-MM-DD"
+  startTime: string;        // 开始时间 "HH:mm"
+  location: string;         // 考试地点
   /** Exam category; defaults to "期末考试" when absent in legacy stored data */
   type?: string;
+  endTime?: string;         // 结束时间 "HH:mm"（Excel 时间范围解析）
+  deadlineDate?: string;    // 截止/结束日期 "YYYY-MM-DD"（默认取考试结束日期，可编辑）
+  deadlineTime?: string;    // 截止/结束时间 "HH:mm"（默认取考试结束时间，可编辑）
+  seatNumber?: string;      // 座位号（Excel 考试座号或手动填写）
+  academicYear?: string;    // 学年
+  term?: string;            // 学期
+  courseCode?: string;      // 课程代码
+  examName?: string;        // 原始考试名称（如 2026-2027-1集中考试）
+  campus?: string;          // 考试校区
+  note?: string;            // 备注
+  classInfo?: string;       // 教学班信息（可选）
+  college?: string;         // 开课学院（可选）
+  examMode?: string;        // 考试方式（可选）
+  retakeFlag?: string;      // 重修标记（可选）
 }
