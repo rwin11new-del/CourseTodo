@@ -1,0 +1,289 @@
+import React from 'react';
+import { Bell, RotateCcw } from '../components/icons';
+import type {
+  PeriodTime,
+  ReminderSettings,
+  SemesterOption,
+  ThemePreference,
+} from '../data/types';
+import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
+
+interface SettingsPageProps {
+  themePreference: ThemePreference;
+  onChangeTheme: (next: ThemePreference) => void;
+  semesters: SemesterOption[];
+  activeSemesterId: string;
+  onUpdateSemesterStart: (id: string, firstWeekMonday: string) => void;
+  periods: PeriodTime[];
+  onUpdatePeriod: (period: number, field: 'start' | 'end', value: string) => void;
+  onResetPeriods: () => void;
+  reminders: ReminderSettings;
+  onChangeReminders: (next: ReminderSettings) => void;
+  onReplaySplash: () => void;
+  dataSource: 'domain-mock' | 'local-fallback';
+}
+
+const GlassSwitch: React.FC<{ checked: boolean; label: string; onToggle: () => void }> = ({
+  checked,
+  label,
+  onToggle,
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-label={label}
+    aria-checked={checked}
+    className={`glass-switch ${checked ? 'is-on' : ''}`}
+    onClick={onToggle}
+  >
+    <span
+      className="glass-switch-thumb"
+      style={{
+        transform: checked ? 'translateX(18px)' : 'translateX(0)',
+        transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+    />
+  </button>
+);
+
+export const SettingsPage: React.FC<SettingsPageProps> = ({
+  themePreference,
+  onChangeTheme,
+  semesters,
+  activeSemesterId,
+  onUpdateSemesterStart,
+  periods,
+  onUpdatePeriod,
+  onResetPeriods,
+  reminders,
+  onChangeReminders,
+  onReplaySplash,
+  dataSource,
+}) => {
+  const activeSemester = semesters.find((s) => s.id === activeSemesterId) ?? semesters[0];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* Appearance & term */}
+      <section className="prism-glass-panel">
+        <div className="section-head">
+          <span className="section-title">外观与学期</span>
+          <span className="section-meta">
+            数据源：{dataSource === 'domain-mock' ? 'src/domain/mock.ts' : '本地预览回退'}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 8px 8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>主题模式</div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>默认跟随系统深浅色</div>
+            </div>
+            <SegmentedDroplet<ThemePreference>
+              ariaLabel="选择主题模式"
+              value={themePreference}
+              onChange={onChangeTheme}
+              options={[
+                { value: 'system', label: '自动' },
+                { value: 'light', label: '日光' },
+                { value: 'dark', label: '暗夜' },
+              ]}
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 16,
+              paddingTop: 12,
+              borderTop: '1px solid var(--divider)',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                当前学期首周周一
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                {activeSemester.label}
+              </div>
+            </div>
+            <input
+              type="date"
+              className="form-input tabular-nums"
+              style={{ width: 180, height: 38 }}
+              value={activeSemester.firstWeekMonday}
+              onChange={(e) => onUpdateSemesterStart(activeSemester.id, e.target.value)}
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 16,
+              paddingTop: 12,
+              borderTop: '1px solid var(--divider)',
+            }}
+          >
+            <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+              重播开屏动画
+            </div>
+            <button type="button" className="btn-glass" onClick={onReplaySplash}>
+              <RotateCcw size={14} />
+              <span>重播</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Notifications & desktop integration */}
+      <section className="prism-glass-panel">
+        <div className="section-head">
+          <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <Bell size={16} />
+            提醒与桌面常驻
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 8px 8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <span style={{ fontSize: 14.5, fontWeight: 500 }}>开启课前 / 待办提醒</span>
+            <GlassSwitch
+              checked={reminders.enabled}
+              label="开启提醒"
+              onToggle={() => onChangeReminders({ ...reminders, enabled: !reminders.enabled })}
+            />
+          </div>
+
+          {reminders.enabled ? (
+            <div className="form-row-2" style={{ paddingTop: 4 }}>
+              <label className="form-field">
+                <span className="form-label">课前提前（分钟）</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={120}
+                  className="form-input tabular-nums"
+                  style={{ height: 38 }}
+                  value={reminders.courseLeadMinutes}
+                  onChange={(e) =>
+                    onChangeReminders({
+                      ...reminders,
+                      courseLeadMinutes: Math.max(0, Math.min(120, Number(e.target.value) || 0)),
+                    })
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span className="form-label">待办提前（分钟）</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={120}
+                  className="form-input tabular-nums"
+                  style={{ height: 38 }}
+                  value={reminders.todoLeadMinutes}
+                  onChange={(e) =>
+                    onChangeReminders({
+                      ...reminders,
+                      todoLeadMinutes: Math.max(0, Math.min(120, Number(e.target.value) || 0)),
+                    })
+                  }
+                />
+              </label>
+            </div>
+          ) : null}
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingTop: 12,
+              borderTop: '1px solid var(--divider)',
+            }}
+          >
+            <span style={{ fontSize: 14.5, fontWeight: 500 }}>最小化到系统托盘</span>
+            <GlassSwitch
+              checked={reminders.trayResident}
+              label="系统托盘常驻"
+              onToggle={() => onChangeReminders({ ...reminders, trayResident: !reminders.trayResident })}
+            />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: 14.5, fontWeight: 500 }}>开机自启动</span>
+            <GlassSwitch
+              checked={reminders.autoStart}
+              label="开机自启动"
+              onToggle={() => onChangeReminders({ ...reminders, autoStart: !reminders.autoStart })}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Editable 12-period bell schedule */}
+      <section className="prism-glass-panel">
+        <div className="section-head">
+          <span className="section-title">12 节作息时间</span>
+          <button type="button" className="btn-glass" style={{ height: 32, padding: '0 12px', fontSize: 12.5 }} onClick={onResetPeriods}>
+            <RotateCcw size={13} />
+            <span>恢复默认</span>
+          </button>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+            gap: 8,
+            padding: '2px 4px 6px',
+          }}
+        >
+          {periods.map((p) => (
+            <div
+              key={p.period}
+              className="prism-glass-panel-inner"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 10px',
+                background: 'var(--glass-subtle-bg)',
+                border: '1px solid var(--divider)',
+              }}
+            >
+              <span
+                className="tabular-nums"
+                style={{ width: 28, fontSize: 13, fontWeight: 700, color: 'var(--ink-secondary)' }}
+              >
+                {String(p.period).padStart(2, '0')}
+              </span>
+              <input
+                type="time"
+                aria-label={`第 ${p.period} 节开始时间`}
+                className="form-input tabular-nums"
+                style={{ height: 34, padding: '0 6px', fontSize: 13, flex: 1 }}
+                value={p.start}
+                onChange={(e) => onUpdatePeriod(p.period, 'start', e.target.value)}
+              />
+              <span style={{ color: 'var(--ink-muted)' }}>–</span>
+              <input
+                type="time"
+                aria-label={`第 ${p.period} 节结束时间`}
+                className="form-input tabular-nums"
+                style={{ height: 34, padding: '0 6px', fontSize: 13, flex: 1 }}
+                value={p.end}
+                onChange={(e) => onUpdatePeriod(p.period, 'end', e.target.value)}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+};
