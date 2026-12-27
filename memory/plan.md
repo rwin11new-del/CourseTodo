@@ -56,6 +56,41 @@ flowchart LR
 每个阶段的流程：前端和后端在各自的工作树里并行开发 → 测试工程师自测 → 审查员盲审 → 合并 → 给你预览 → 你确认后清理工作树。
 
 
+## 五、打包与安装（阶段 6，主人审核通过后执行）
+
+> 主人 2026-12-27 要求：产品经主人审核通过后，使用 Inno Setup（ISCC）打包 Windows 安装包；向导允许自行选择安装路径（默认 Program Files，可更改）；安装包自动检测系统缺失的运行依赖（WebView2 Runtime、VC++ 运行库、.NET/其他所需组件等），缺失时自动下载或随包安装，已存在则跳过；先把依赖清单、离线/在线策略、阶段与验收项写入方案；暂不推送 GitHub。
+
+### 运行依赖清单（课迹 Tauri 2 + React + TS + Vite，Windows x64）
+
+| 依赖 | 是否必需 | 说明 / 检测与安装 |
+|---|---|---|
+| WebView2 Runtime | 必需 | Win11 预装，Win10 可能缺失。检测注册表 `HKLM/HKCU\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}` 的 `pv` 非空且非 `0.0.0.0`；缺失时静默安装 Evergreen Bootstrapper（在线约 1.8MB）或离线安装包（约 150MB），已存在则跳过并记录日志。 |
+| Microsoft Visual C++ 2015–2022 x64 运行库 | 必需（默认 MSVC 动态 CRT） | Rust MSVC 目标默认动态链接 CRT；检测 `HKLM\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64`（及 WOW6432Node 视架构）`Installed=1`；缺失时静默运行 `vc_redist.x64.exe /install /quiet /norestart`，已存在跳过。若要完全免装可评估 `-C target-feature=+crt-static`，但须原生构建验证。 |
+| .NET Runtime / Node.js / Java | 不需要 | WebView2 基于 Chromium，不依赖 .NET；Tauri 运行时不依赖 Node.js；前端已本地打包。 |
+| 系统通知 / 托盘 / 开机自启 | 应用实现依赖 | 由 WebView2 + Tauri 插件/原生代码提供，不引入额外第三方运行库。 |
+| 操作系统 | 要求 | Windows 10 1809+ / Windows 11 x64；安装到 Program Files 需管理员权限。 |
+
+### 离线 / 在线安装策略
+
+- **在线精简版（默认）**：安装包随附 WebView2 Evergreen Bootstrapper 与 `vc_redist.x64.exe`（或运行时下载）；安装时先检测，缺失才静默安装并复核，已存在则跳过；需联网但体积小。
+- **离线完整版（可选）**：随包附带 WebView2 离线安装包与 `vc_redist.x64.exe`，无网络可装；体积较大（约 +150MB）。
+- **Inno Setup 脚本**：`installer/course-todo.iss`，Inno Setup 6（`ISCC.exe`）；`DisallowChangeDir=no` 允许更改目录，默认 `{autopf}\课迹`；开始菜单/桌面快捷方式可选；`[Code]` 段做依赖检测、安装与日志，失败时给出明确提示与手动安装说明；卸载保留用户数据（SQLite 数据库/设置）。
+- **兜底说明**：依赖安装失败或不支持的系统版本时，安装程序明确提示缺失项和官方安装链接，不静默继续导致应用打不开。
+
+### 本机工具缺口（2026-12-27 检查）
+
+- 未检测到 `rustc` / `cargo`（需安装 Rust 稳定工具链与 MSVC Build Tools）。
+- 未检测到 Inno Setup（需安装 Inno Setup 6，提供 `ISCC.exe`）。
+- Tauri CLI 可经 npm 安装；上述属系统级工具安装，**待主人确认后再执行实际打包**；当前先完成可预览产品、阶段一复验/合并与累计预览。
+
+### 阶段 6 验收项
+
+1. Rust 工具链/MSVC/Inno Setup 就绪后，`npm run build`、`cargo check`、`tauri build` 成功产出可执行文件与安装资源。
+2. `ISCC installer/course-todo.iss` 产出安装包；向导默认 Program Files 且可自行选择安装路径；安装、覆盖安装与卸载正常。
+3. 干净环境验证：缺 WebView2 时自动安装或引导、缺 VC++ 时自动安装、已存在时跳过并记录；安装后应用可启动并加载五页。
+4. 在线精简版与离线完整版策略分别验证；安装日志、依赖检测结果、静默参数和失败提示可用；卸载不破坏用户数据。
+5. 安装包与构建产物哈希、测试记录写入 board/交付报告；主人确认前不推送 GitHub。
+
 ## 附录：课表 PDF 格式（2026-12-27 读三份样例得出）
 
 - 来源：中国民航大学教务系统导出 PDF（文件名 `袁启尧(学年-学期)课表.pdf`），有文字层，非扫描件。
