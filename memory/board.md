@@ -11,13 +11,13 @@
 | 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase1-ui（rwin11new-del/phase1-ui） |
 | 后端工程师 | Codex · GPT-6.3-Astra | phase1-data（rwin11new-del/phase1-data） |
 | 测试工程师 A（双盲） | Claude · Swift-Qwen4 35B A3B 512K | phase1-test-a（rwin11new-del/phase1-test-a） |
-| 测试工程师 B（双盲） | Copilot（独立测试会话） | phase1-test-b（rwin11new-del/phase1-test-b） |
+| 测试工程师 B（双盲） | Copilot（独立测试会话；主人指定，不使用 Opus） | phase1-test-b（rwin11new-del/phase1-test-b） |
 | 独立代码审查员 | Copilot（默认模型，独立盲审会话） | phase1-review（rwin11new-del/phase1-review） |
 
 ## 现在在做什么
 
 - 候选分支 phase1-candidate 已合并前端 632b15e：樱花拖尾鼠标停下后已生成花瓣继续摆动下落淡出至清空再停帧（覆盖此前停手立即停帧）、InPlaceModal 关闭零重影（源元素保持隐藏至 205ms 定时结束/卸载，关闭内容 0ms 延迟快速淡出，展开保留 95ms 隔离）、桌面侧栏/分段控件选中态钴蓝强调（浅色 5.99:1，深色 6.20:1）；含此前弹窗双向 Tab/焦点恢复、MeniscusCup 双层波浪遮罩（最低 5.12:1）、侧栏连按方向键及 12 组多比例/缩放适配。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
-- 正在只读复验：测试 A（task_868299de3a5e / ctx_defce6c14cb7）、测试 B（task_dfc97841272c / ctx_5385953776c9）；独立盲审已完成并补交报告（审查工作树 rwin11new-del/phase1-review）。
+- 正在只读复验：测试 A 首轮 2327faf 通过（无阻断，2 项 Low：非模态 GlassSelect 末位 Tab 边界、MeniscusCup 端点夹在 4–98%），已追加 2327faf..93a61c2 增量复验；测试 B 改用 Copilot 新会话独立只读复验最终候选 93a61c2 并保持双盲（原 Opus 会话已由上级停止，后续测试 B 只用 Copilot）；独立盲审已完成 2327faf 与增量 93a61c2 两轮，增量通过，唯一保留意见为阶段二范围的前端 SQL 接线/capability，审查工作树 rwin11new-del/phase1-review。
 - 盲审复核结论：4 项 app-craft audit FAIL 为脚本单文件目标误报（总控用候选全套源码组装后本地审计 100/100、0 FAIL/0 WARN），浏览器 9 组视口矩阵五页与弹窗通过；其唯一阻断项“前端未接入可调用的 Tauri SQL 权限/持久化”属阶段二范围（计划阶段一用 mock 数据），记入阶段二待办；原生 Tauri 构建因本机缺 Rust 未测。
 - 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、前端 SQLite 持久化与 capability。总控将自测合并后候选并请 A/B 增量复验，通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
 ## 刚干完什么
