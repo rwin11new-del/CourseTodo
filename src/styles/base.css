@@ -783,7 +783,95 @@ button:focus-visible,
   grid-column: span 6;
 }
 
-/* Narrow desktop / tablet adaptation */
+/* Mobile bottom tab bar (base hidden, shown at <= 720px) */
+.mobile-tab-bar {
+  display: none;
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + var(--sab));
+  height: 62px;
+  padding: 6px;
+  border-radius: var(--r-outer);
+  background: var(--surface-sheet);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1.2px solid var(--glass-rim);
+  box-shadow: var(--glass-bevel), var(--glass-caustic-blue);
+  z-index: 40;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.mobile-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--r-inner);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+.mobile-tab-btn.is-active {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+/* Today / Stats / Calendar responsive helpers */
+.today-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.today-course-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 14px;
+  border: 1px solid;
+  text-align: left;
+  width: 100%;
+}
+
+.stats-course-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 88px;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 12px;
+  background: var(--glass-subtle-bg);
+  border: 1px solid var(--divider);
+}
+
+.calendar-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calendar-month-cell {
+  min-width: 0;
+  min-height: 86px;
+  padding: 8px;
+  border-radius: var(--r-panel-inner);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  overflow: hidden;
+}
+
+/* Narrow desktop / tablet adaptation (covers 920px cleanly) */
 @media (max-width: 1020px) {
   :root {
     --sidebar-w: 76px;
@@ -811,6 +899,7 @@ button:focus-visible,
   }
 }
 
+/* Mobile / narrow window adaptation (covers 390px cleanly) */
 @media (max-width: 720px) {
   .desktop-workbench {
     grid-template-columns: 1fr;
@@ -819,49 +908,84 @@ button:focus-visible,
     display: none;
   }
   .top-toolbar {
-    padding: 0 16px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .toolbar-left {
+    gap: 8px;
+    overflow: hidden;
+  }
+  .page-title {
+    font-size: 17px;
+  }
+  .semester-select {
+    height: 32px;
+    padding: 0 24px 0 9px;
+    font-size: 12px;
+    max-width: 118px;
+  }
+  .semester-chevron {
+    right: 7px;
+  }
+  .toolbar-right {
+    gap: 6px;
+  }
+  .focus-pill {
+    height: 32px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .toolbar-new-btn {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    gap: 4px;
   }
   .content-stage {
-    padding: 16px 16px 96px;
+    padding: 14px 12px 96px;
   }
   .mobile-tab-bar {
     display: flex;
   }
-}
-
-.mobile-tab-bar {
-  display: none;
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: calc(12px + var(--sab));
-  height: 62px;
-  padding: 6px;
-  border-radius: var(--r-outer);
-  background: var(--surface-sheet);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1.2px solid var(--glass-rim);
-  box-shadow: var(--glass-bevel), var(--glass-caustic-blue);
-  z-index: 40;
-  align-items: center;
-  justify-content: space-around;
-}
-
-.mobile-tab-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 52px;
-  min-height: 44px;
-  border-radius: var(--r-inner);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-secondary);
-}
-.mobile-tab-btn.is-active {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
+  .today-course-row {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 11px 11px;
+  }
+  .stats-course-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+  .stats-course-bar {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .calendar-month-grid {
+    gap: 3px;
+  }
+  .calendar-month-cell {
+    min-height: 60px;
+    padding: 4px 3px;
+    gap: 2px;
+  }
+  .calendar-month-tag {
+    font-size: 10px !important;
+    padding: 1px 3px !important;
+  }
+  .toast-region {
+    left: 12px;
+    right: 12px;
+    bottom: 84px;
+    align-items: center;
+  }
+  .form-row-2 {
+    grid-template-columns: 1fr;
+  }
+  .modal-backdrop {
+    padding: 14px;
+  }
+  .modal-sheet {
+    padding: 18px;
+  }
 }

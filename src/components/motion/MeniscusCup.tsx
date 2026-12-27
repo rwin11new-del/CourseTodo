@@ -86,7 +86,7 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
         <rect x="8" y="12" width="4" height="72" rx="2" fill="rgba(255,255,255,0.34)" />
       </svg>
 
-      {/* Center readable value */}
+      {/* Center readable value (lifted slightly when fill sits near the middle band) */}
       <div
         style={{
           position: 'relative',
@@ -95,8 +95,8 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: 'center',
-          padding: 8,
+          justifyContent: clamped >= 24 && clamped <= 52 ? 'flex-start' : 'center',
+          padding: clamped >= 24 && clamped <= 52 ? '16px 8px 8px' : 8,
           textAlign: 'center',
         }}
       >
