@@ -68,6 +68,7 @@
 
 ## 等主人确认
 
+- **首页 mockCourses 标签已按主人最新要求改红色系**：`dataSource==='domain-mock'` 标签改为红色液态玻璃胶囊 + 文案「暂时接入 mockCourses · 未导入课表 · 仅供展示」（浅色 5.14:1、深色 6.22:1），`imported` 的「已导入课表」保持不变；已合并本地 main（`c17dff9` Merge 后看板提交），预览 `http://127.0.0.1:4310/` 已更新（当前为未导入示例状态可直接看到红色标签），截图 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\today-mock-badge-light-1280x800.png`、`today-mock-badge-dark-1280x800.png`。**仍不打包不上传，待主人验收后立即执行最终 Tauri 构建、Inno Setup 打包并推送交付。**
 - **界面修订已完成并合并本地 main（尚未推送 GitHub，待主人再次验收）**：原前端 97e2117 完成 iOS 27 式透明液态玻璃修订——分段滑块/主题切换/待办分组滑块改为高透玻璃胶囊 + 柔和边缘高光 + 轻微阴影、无粗蓝描边；开关 `.glass-switch` 改为透明玻璃胶囊（开启为钴蓝玻璃渐变、关闭为透明玻璃）；桌面侧栏与移动底栏导航改为浮动透明液态玻璃胶囊 + `layoutId` 液态玻璃透镜指示器平滑滑动、带轻微拉伸/回弹（framer-motion spring，可打断）、选中图标钴蓝并轻微弹性放大、未选中次级灰，减少动态效果下停用动画；焦点环改为柔和可见样式；首页「已接入 mockCourses」/设置页数据源标签按主人撤销保持原样未改。总控自测 build/domain/phase34 4/4/pdf 5/5 通过；Orca 浏览器快速冒烟：真实 PDF 2026-2027-1 导入成功（覆盖导入 20 门）、浅/深色桌面与 390px 移动底栏、主题/分组滑块、开关均正常，控制台 0 错误；预览 `http://127.0.0.1:4310/` 已更新，关键截图在 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\`（新增 settings-glass-light、todos-glass-light、mobile-calendar/today-light-390x844、calendar-week-light、today-dark 等）。
 - **阶段 6 实际打包**：Rust 工具链、MSVC、WebView2、Inno Setup 6 与脚本均已就绪，待主人验收预览通过后立即执行。
 - 已知非阻断打磨项（后续阶段处理）：阶段二/三后续待办（前端 SQLite 持久化与 capability、mockComponents/mockSessions 进一步接入、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1、Toast 重试提示等）。
