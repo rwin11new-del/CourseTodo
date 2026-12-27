@@ -26,6 +26,7 @@ interface SettingsPageProps {
   onResetPeriods: () => void;
   reminders: ReminderSettings;
   onChangeReminders: (next: ReminderSettings) => void;
+  onCheckRemindersNow?: () => void;
   onReplaySplash: () => void;
   dataSource: 'domain-mock' | 'local-fallback' | 'imported';
 }
@@ -66,10 +67,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onResetPeriods,
   reminders,
   onChangeReminders,
+  onCheckRemindersNow,
   onReplaySplash,
   dataSource,
 }) => {
   const activeSemester = semesters.find((s) => s.id === activeSemesterId) ?? semesters[0];
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+    return Notification.permission;
+  });
   const [startDateError, setStartDateError] = useState<{
     message: string;
     suggestedMonday?: string;
@@ -248,41 +254,85 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           {reminders.enabled ? (
-            <div className="form-row-2" style={{ paddingTop: 4 }}>
-              <label className="form-field">
-                <span className="form-label">课前提前（分钟）</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={120}
-                  className="form-input tabular-nums"
-                  style={{ height: 38 }}
-                  value={reminders.courseLeadMinutes}
-                  onChange={(e) =>
-                    onChangeReminders({
-                      ...reminders,
-                      courseLeadMinutes: Math.max(0, Math.min(120, Number(e.target.value) || 0)),
-                    })
-                  }
-                />
-              </label>
-              <label className="form-field">
-                <span className="form-label">待办提前（分钟）</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={120}
-                  className="form-input tabular-nums"
-                  style={{ height: 38 }}
-                  value={reminders.todoLeadMinutes}
-                  onChange={(e) =>
-                    onChangeReminders({
-                      ...reminders,
-                      todoLeadMinutes: Math.max(0, Math.min(120, Number(e.target.value) || 0)),
-                    })
-                  }
-                />
-              </label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4 }}>
+              <div className="form-row-2">
+                <label className="form-field">
+                  <span className="form-label">课前提前（分钟）</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1440}
+                    className="form-input tabular-nums"
+                    style={{ height: 38 }}
+                    value={reminders.courseLeadMinutes}
+                    onChange={(e) =>
+                      onChangeReminders({
+                        ...reminders,
+                        courseLeadMinutes: Math.max(0, Math.min(1440, Number(e.target.value) || 0)),
+                      })
+                    }
+                  />
+                </label>
+                <label className="form-field">
+                  <span className="form-label">待办提前（分钟）</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1440}
+                    className="form-input tabular-nums"
+                    style={{ height: 38 }}
+                    value={reminders.todoLeadMinutes}
+                    onChange={(e) =>
+                      onChangeReminders({
+                        ...reminders,
+                        todoLeadMinutes: Math.max(0, Math.min(1440, Number(e.target.value) || 0)),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  每 30 秒检查今日课程与定时待办，同项同日仅提醒一次。
+                  {notifPerm !== 'unsupported'
+                    ? `系统通知：${
+                        notifPerm === 'granted'
+                          ? '已授权'
+                          : notifPerm === 'denied'
+                            ? '已拒绝'
+                            : '未授权'
+                      }`
+                    : '当前环境不支持系统通知，仅显示应用内提醒'}
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {notifPerm === 'default' ? (
+                    <button
+                      type="button"
+                      className="btn-glass"
+                      style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                      onClick={async () => {
+                        if (typeof window !== 'undefined' && 'Notification' in window) {
+                          const res = await Notification.requestPermission();
+                          setNotifPerm(res);
+                        }
+                      }}
+                    >
+                      <span>授权系统通知</span>
+                    </button>
+                  ) : null}
+                  {onCheckRemindersNow ? (
+                    <button
+                      type="button"
+                      className="btn-glass"
+                      style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                      onClick={onCheckRemindersNow}
+                    >
+                      <span>立即检查提醒</span>
+                    </button>
+                  ) : null}
+                </div>
+              </div>
             </div>
           ) : null}
 
@@ -295,7 +345,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               borderTop: '1px solid var(--divider)',
             }}
           >
-            <span style={{ fontSize: 14.5, fontWeight: 500 }}>最小化到系统托盘</span>
+            <div>
+              <div style={{ fontSize: 14.5, fontWeight: 500 }}>最小化到系统托盘</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>浏览器预览仅保存开关状态，桌面端原生生效</div>
+            </div>
             <GlassSwitch
               checked={reminders.trayResident}
               label="系统托盘常驻"
@@ -304,7 +357,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 14.5, fontWeight: 500 }}>开机自启动</span>
+            <div>
+              <div style={{ fontSize: 14.5, fontWeight: 500 }}>开机自启动</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>浏览器预览仅保存开关状态，桌面端原生生效</div>
+            </div>
             <GlassSwitch
               checked={reminders.autoStart}
               label="开机自启动"

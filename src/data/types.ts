@@ -65,6 +65,12 @@ export interface CourseItem {
   teachingClass?: string;
   note?: string;
   isUnscheduled?: boolean;
+  /** Adjustment metadata attached to expanded occurrence instances */
+  sourceCourseId?: string;
+  overrideId?: string;
+  overrideAction?: 'moved' | 'makeup';
+  occurrenceDate?: string;
+  originalDate?: string;
 }
 
 export interface TodoItem {
@@ -99,8 +105,16 @@ export interface ReminderSettings {
 export interface SessionOverride {
   id: string;
   courseId: string;
+  /** Original occurrence date (YYYY-MM-DD) for moved/cancelled; target date for makeup */
   date: string;
   action: 'moved' | 'cancelled' | 'makeup';
+  /** Destination date when action === 'moved' (defaults to date) */
+  newDate?: string;
+  /** Overridden / makeup period range (1..12) */
+  startPeriod?: number;
+  endPeriod?: number;
+  /** Overridden / makeup location */
+  location?: string;
   note: string;
 }
 

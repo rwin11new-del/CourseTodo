@@ -120,7 +120,9 @@ export function mergeConsecutiveCourses(courses: CourseItem[]): CourseItem[] {
       if (
         candidate.name === item.name &&
         candidate.location === item.location &&
-        candidate.endPeriod + 1 === item.startPeriod
+        candidate.endPeriod + 1 === item.startPeriod &&
+        candidate.overrideAction === item.overrideAction &&
+        candidate.overrideId === item.overrideId
       ) {
         matchIdx = i;
         break;
@@ -147,14 +149,39 @@ export function detectTodoConflicts(
   periods: PeriodTime[],
   excludeTodoId?: string
 ): ConflictItem[] {
-  if (candidate.allDay || !candidate.startTime || !candidate.endTime) {
+  const conflicts: ConflictItem[] = [];
+
+  if (candidate.allDay) {
+    for (const course of coursesForDay) {
+      if (course.isUnscheduled) continue;
+      const range = formatPeriodRange(course.startPeriod, course.endPeriod, periods);
+      conflicts.push({
+        id: `course-${course.id}`,
+        kind: 'course',
+        title: course.name,
+        timeRange: `${range.start}–${range.end}`,
+        detail: `${range.label} · ${course.location}`,
+      });
+    }
+    for (const todo of todosForDay) {
+      if (todo.id === excludeTodoId || todo.done) continue;
+      conflicts.push({
+        id: `todo-${todo.id}`,
+        kind: 'todo',
+        title: todo.title,
+        timeRange: todo.allDay ? '全天' : `${todo.startTime ?? '--:--'}–${todo.endTime ?? '--:--'}`,
+        detail: `分组：${todo.group}`,
+      });
+    }
+    return conflicts;
+  }
+
+  if (!candidate.startTime || !candidate.endTime) {
     return [];
   }
   const cStart = toMinutes(candidate.startTime);
   const cEnd = toMinutes(candidate.endTime);
   if (cEnd <= cStart) return [];
-
-  const conflicts: ConflictItem[] = [];
 
   for (const course of coursesForDay) {
     if (course.isUnscheduled) continue;
@@ -173,9 +200,20 @@ export function detectTodoConflicts(
   }
 
   for (const todo of todosForDay) {
-    if (todo.id === excludeTodoId || todo.done || todo.allDay || !todo.startTime || !todo.endTime) {
+    if (todo.id === excludeTodoId || todo.done) {
       continue;
     }
+    if (todo.allDay) {
+      conflicts.push({
+        id: `todo-${todo.id}`,
+        kind: 'todo',
+        title: todo.title,
+        timeRange: '全天',
+        detail: `分组：${todo.group}（全天事项）`,
+      });
+      continue;
+    }
+    if (!todo.startTime || !todo.endTime) continue;
     const s = toMinutes(todo.startTime);
     const e = toMinutes(todo.endTime);
     if (cStart < e && cEnd > s) {

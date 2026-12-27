@@ -1,17 +1,20 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Clock, MapPin, Play, Check, Plus, Sparkles } from '../components/icons';
-import type { CourseItem, Exam, PeriodTime, SemesterOption, TodoItem } from '../data/types';
+import { Clock, MapPin, Play, Check, Plus, Sparkles, RotateCcw } from '../components/icons';
+import type { CourseItem, Exam, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
 import {
   COURSE_TYPE_META,
   formatChineseDateHeader,
   formatPeriodRange,
-  getIsoWeekday,
   getWeekNumber,
-  mergeConsecutiveCourses,
   toIsoDate,
   toMinutes,
 } from '../data/schedule';
+import {
+  formatOverrideActionLabel,
+  getEffectiveCoursesForDate,
+  getOverridesTouchingDates,
+} from '../data/adjustments';
 import { MeniscusCup } from '../components/motion/MeniscusCup';
 import { OdometerNumber } from '../components/motion/OdometerNumber';
 import { RhythmDial } from '../components/motion/RhythmDial';
@@ -22,6 +25,8 @@ import { ExamsSection } from '../components/today/ExamsSection';
 interface TodayPageProps {
   semester: SemesterOption;
   courses: CourseItem[];
+  overrides: SessionOverride[];
+  onDeleteOverride: (overrideId: string) => void;
   todos: TodoItem[];
   exams: Exam[];
   addExamBtnRef?: React.RefObject<HTMLButtonElement>;
@@ -45,6 +50,8 @@ interface TodayPageProps {
 export const TodayPage: React.FC<TodayPageProps> = ({
   semester,
   courses,
+  overrides,
+  onDeleteOverride,
   todos,
   exams,
   addExamBtnRef,
@@ -66,7 +73,6 @@ export const TodayPage: React.FC<TodayPageProps> = ({
 }) => {
   const now = new Date();
   const todayIso = toIsoDate(now);
-  const weekday = getIsoWeekday(now);
   const currentWeekRaw = getWeekNumber(now, semester.firstWeekMonday);
   const inSemester = currentWeekRaw >= 1 && currentWeekRaw <= semester.totalWeeks;
   const weekBadgeText =
@@ -76,16 +82,8 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         ? '已结课'
         : `第 ${currentWeekRaw} 周`;
 
-  const todayCourses = inSemester
-    ? mergeConsecutiveCourses(
-        courses.filter(
-          (c) =>
-            !c.isUnscheduled &&
-            c.dayOfWeek === weekday &&
-            c.weeks.includes(currentWeekRaw)
-        )
-      )
-    : [];
+  const todayCourses = getEffectiveCoursesForDate(todayIso, semester, courses, overrides);
+  const todayOverrides = getOverridesTouchingDates([todayIso], courses, overrides);
   const unscheduled = inSemester
     ? courses.filter(
         (c) =>
@@ -95,6 +93,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
     : [];
   const todayTodos = todos.filter((t) => t.date === todayIso);
   const doneCount = todayTodos.filter((t) => t.done).length;
+  const remainingCount = Math.max(0, todayTodos.length - doneCount);
   const todoProgress = todayTodos.length > 0 ? Math.round((doneCount / todayTodos.length) * 100) : 0;
 
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -271,8 +270,24 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                     </div>
 
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 15.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {course.name}
+                      <div style={{ fontSize: 15.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {course.name}
+                        </span>
+                        {course.overrideAction ? (
+                          <span
+                            className="tag-pill"
+                            style={{
+                              background: 'var(--amber-soft)',
+                              color: 'var(--amber-ink)',
+                              fontSize: 11,
+                              height: 20,
+                              padding: '0 6px',
+                            }}
+                          >
+                            {course.overrideAction === 'moved' ? '已调课' : '补课'}
+                          </span>
+                        ) : null}
                       </div>
                       <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <span>{course.location}</span>
@@ -315,6 +330,47 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             </div>
           )}
 
+          {todayOverrides.length > 0 ? (
+            <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--divider)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                今日课程调整（{todayOverrides.length}）
+              </span>
+              {todayOverrides.map((ov) => (
+                <div
+                  key={ov.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '6px 10px',
+                    borderRadius: 'var(--r-control)',
+                    background: 'var(--glass-subtle-bg)',
+                    border: '1px solid var(--divider)',
+                    fontSize: 12.5,
+                  }}
+                >
+                  <span className="tabular-nums" style={{ color: 'var(--ink-secondary)', minWidth: 0 }}>
+                    <strong>{formatOverrideActionLabel(ov.action)}</strong> · {ov.courseName}
+                    {ov.action === 'moved' && ov.newDate && ov.newDate !== ov.date
+                      ? ` (${ov.date} → ${ov.newDate})`
+                      : ''}
+                    {ov.note ? ` · ${ov.note}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-glass"
+                    style={{ height: 26, padding: '0 8px', fontSize: 11.5, flexShrink: 0 }}
+                    onClick={() => onDeleteOverride(ov.id)}
+                  >
+                    <RotateCcw size={11} />
+                    <span>恢复</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
           {unscheduled.length > 0 ? (
             <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--divider)' }}>
               <div className="section-head" style={{ paddingTop: 0, paddingBottom: 8 }}>
@@ -344,7 +400,12 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <section className="prism-glass-panel">
             <div className="section-head">
-              <span className="section-title">今日待办</span>
+              <div>
+                <span className="section-title">今日待办</span>
+                <div className="section-meta tabular-nums" style={{ marginTop: 2 }}>
+                  全部 {todayTodos.length} · 已完成 {doneCount} · 剩余 {remainingCount}
+                </div>
+              </div>
               <button
                 type="button"
                 className="btn-glass"

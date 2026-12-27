@@ -3,8 +3,10 @@ import { InPlaceModal } from '../motion/InPlaceModal';
 import { GlassSelect } from '../ui/GlassSelect';
 import { GlassDatePicker } from '../ui/GlassDatePicker';
 import { toIsoDate } from '../../data/schedule';
+import type { TodoItem } from '../../data/types';
 
 export interface TodoDraft {
+  id?: string;
   title: string;
   group: string;
   date: string;
@@ -20,6 +22,9 @@ interface CreateTodoModalProps {
   sourceEl: HTMLElement | null;
   groups: string[];
   defaultDate?: string;
+  defaultGroup?: string;
+  editingTodo?: TodoItem | null;
+  initialDraft?: TodoDraft | null;
   onClose: () => void;
   onSubmit: (draft: TodoDraft) => void;
 }
@@ -30,12 +35,17 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
   sourceEl,
   groups,
   defaultDate,
+  defaultGroup,
+  editingTodo,
+  initialDraft,
   onClose,
   onSubmit,
 }) => {
   const usableGroups = groups.filter((g) => g !== '全部');
+  const fallbackGroup =
+    (defaultGroup && usableGroups.includes(defaultGroup) ? defaultGroup : usableGroups[0]) ?? '未分组';
   const [title, setTitle] = useState('');
-  const [group, setGroup] = useState(usableGroups[0] ?? '课程作业');
+  const [group, setGroup] = useState(fallbackGroup);
   const [date, setDate] = useState(defaultDate ?? toIsoDate(new Date()));
   const [allDay, setAllDay] = useState(false);
   const [startTime, setStartTime] = useState('08:30');
@@ -44,17 +54,42 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (open) {
-      setTitle('');
-      setGroup(usableGroups[0] ?? '课程作业');
-      setDate(defaultDate ?? toIsoDate(new Date()));
-      setAllDay(false);
-      setStartTime('08:30');
-      setEndTime('09:30');
-      setNote('');
+    if (!open) return;
+    if (initialDraft) {
+      setTitle(initialDraft.title);
+      setGroup(
+        usableGroups.includes(initialDraft.group) ? initialDraft.group : fallbackGroup
+      );
+      setDate(initialDraft.date);
+      setAllDay(initialDraft.allDay);
+      setStartTime(initialDraft.startTime ?? '08:30');
+      setEndTime(initialDraft.endTime ?? '09:30');
+      setNote(initialDraft.note ?? '');
       setError('');
+      return;
     }
-  }, [open, defaultDate]);
+    if (editingTodo) {
+      setTitle(editingTodo.title);
+      setGroup(
+        usableGroups.includes(editingTodo.group) ? editingTodo.group : fallbackGroup
+      );
+      setDate(editingTodo.date);
+      setAllDay(editingTodo.allDay);
+      setStartTime(editingTodo.startTime ?? '08:30');
+      setEndTime(editingTodo.endTime ?? '09:30');
+      setNote(editingTodo.note ?? '');
+      setError('');
+      return;
+    }
+    setTitle('');
+    setGroup(fallbackGroup);
+    setDate(defaultDate ?? toIsoDate(new Date()));
+    setAllDay(false);
+    setStartTime('08:30');
+    setEndTime('09:30');
+    setNote('');
+    setError('');
+  }, [open, editingTodo, initialDraft, defaultDate, fallbackGroup]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,7 +101,9 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
       setError('结束时间需晚于开始时间');
       return;
     }
+    const targetId = initialDraft?.id ?? editingTodo?.id;
     onSubmit({
+      ...(targetId ? { id: targetId } : {}),
       title: title.trim(),
       group,
       date,
@@ -77,10 +114,12 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
     });
   };
 
+  const isEditing = Boolean(initialDraft?.id ?? editingTodo?.id);
+
   return (
     <InPlaceModal
       open={open}
-      title="新建待办"
+      title={isEditing ? '编辑待办' : '新建待办'}
       anchorRect={anchorRect}
       sourceEl={sourceEl}
       onClose={onClose}
@@ -165,7 +204,10 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
                 type="time"
                 className="form-input tabular-nums"
                 value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
+                onChange={(e) => {
+                  setStartTime(e.target.value);
+                  if (error) setError('');
+                }}
               />
             </label>
             <label className="form-field">
@@ -174,7 +216,10 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
                 type="time"
                 className="form-input tabular-nums"
                 value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
+                onChange={(e) => {
+                  setEndTime(e.target.value);
+                  if (error) setError('');
+                }}
               />
             </label>
           </div>
@@ -201,7 +246,7 @@ export const CreateTodoModal: React.FC<CreateTodoModalProps> = ({
             <span>取消</span>
           </button>
           <button type="submit" className="btn-primary">
-            <span>保存待办</span>
+            <span>{isEditing ? '保存修改' : '保存待办'}</span>
           </button>
         </div>
       </form>

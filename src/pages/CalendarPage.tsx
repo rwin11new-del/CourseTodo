@@ -1,18 +1,21 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertTriangle, ChevronLeft, ChevronRight, CalendarDays } from '../components/icons';
-import type { CalendarViewMode, CourseItem, PeriodTime, SemesterOption, TodoItem } from '../data/types';
+import { AlertTriangle, ChevronLeft, ChevronRight, CalendarDays, RotateCcw } from '../components/icons';
+import type { CalendarViewMode, CourseItem, PeriodTime, SemesterOption, SessionOverride, TodoItem } from '../data/types';
 import {
   COURSE_TYPE_META,
   WEEKDAY_SHORT,
   addDays,
   formatPeriodRange,
-  getIsoWeekday,
   getMondayOfWeek,
   getWeekNumber,
-  mergeConsecutiveCourses,
   toIsoDate,
 } from '../data/schedule';
+import {
+  formatOverrideActionLabel,
+  getEffectiveCoursesForDate,
+  getOverridesTouchingDates,
+} from '../data/adjustments';
 import type { ParseTimetableResult } from '../data/pdfImport';
 import { PdfImportButton, type PdfImportButtonHandle } from '../components/import/PdfImportControl';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
@@ -21,6 +24,8 @@ import { PAGE_SWITCH_TRANSITION } from '../components/motion/springs';
 interface CalendarPageProps {
   semester: SemesterOption;
   courses: CourseItem[];
+  overrides: SessionOverride[];
+  onDeleteOverride: (overrideId: string) => void;
   todos: TodoItem[];
   periods: PeriodTime[];
   onOpenCourse: (course: CourseItem, el: HTMLElement) => void;
@@ -30,6 +35,8 @@ interface CalendarPageProps {
 export const CalendarPage: React.FC<CalendarPageProps> = ({
   semester,
   courses,
+  overrides,
+  onDeleteOverride,
   todos,
   periods,
   onOpenCourse,
@@ -41,22 +48,30 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const pdfImportRef = useRef<PdfImportButtonHandle>(null);
 
   const allUnscheduled = useMemo(() => courses.filter((c) => c.isUnscheduled), [courses]);
-  const scheduled = useMemo(() => courses.filter((c) => !c.isUnscheduled), [courses]);
 
   const weekStart = getMondayOfWeek(anchorDate);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekDateIsos = useMemo(() => weekDays.map((d) => toIsoDate(d)), [weekStart.getTime()]);
   const weekNumberRaw = getWeekNumber(weekStart, semester.firstWeekMonday);
   const weekInSemester = weekNumberRaw >= 1 && weekNumberRaw <= semester.totalWeeks;
 
-  const weekMergedCourses = useMemo(() => {
-    if (!weekInSemester) return [];
-    const active = scheduled.filter((c) => c.weeks.includes(weekNumberRaw));
-    return mergeConsecutiveCourses(active);
-  }, [scheduled, weekInSemester, weekNumberRaw]);
+  const weekCoursesByDate = useMemo(() => {
+    const map = new Map<string, CourseItem[]>();
+    for (const iso of weekDateIsos) {
+      map.set(iso, getEffectiveCoursesForDate(iso, semester, courses, overrides));
+    }
+    return map;
+  }, [weekDateIsos, semester, courses, overrides]);
+
+  const weekHasAnyCourse = useMemo(() => {
+    for (const list of weekCoursesByDate.values()) {
+      if (list.length > 0) return true;
+    }
+    return false;
+  }, [weekCoursesByDate]);
 
   const dayWeekRaw = getWeekNumber(anchorDate, semester.firstWeekMonday);
   const dayInSemester = dayWeekRaw >= 1 && dayWeekRaw <= semester.totalWeeks;
-  const dayWeekday = getIsoWeekday(anchorDate);
   const dayIso = toIsoDate(anchorDate);
 
   const activeWeekRaw = mode === 'week' ? weekNumberRaw : dayWeekRaw;
@@ -69,13 +84,10 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     );
   }, [allUnscheduled, activeWeekInSemester, activeWeekRaw]);
 
-  const dayCourses = useMemo(() => {
-    if (!dayInSemester) return [];
-    const active = scheduled.filter(
-      (c) => c.dayOfWeek === dayWeekday && c.weeks.includes(dayWeekRaw)
-    );
-    return mergeConsecutiveCourses(active);
-  }, [scheduled, dayInSemester, dayWeekday, dayWeekRaw]);
+  const dayCourses = useMemo(
+    () => getEffectiveCoursesForDate(dayIso, semester, courses, overrides),
+    [dayIso, semester, courses, overrides]
+  );
 
   const dayTodos = todos.filter((t) => t.date === dayIso);
   const todayIso = toIsoDate(new Date());
@@ -85,6 +97,16 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     const start = getMondayOfWeek(first);
     return Array.from({ length: 42 }, (_, i) => addDays(start, i));
   }, [anchorDate]);
+
+  const visibleOverrides = useMemo(() => {
+    const dates =
+      mode === 'day'
+        ? [dayIso]
+        : mode === 'week'
+          ? weekDateIsos
+          : monthCells.map((d) => toIsoDate(d));
+    return getOverridesTouchingDates(dates, courses, overrides);
+  }, [mode, dayIso, weekDateIsos, monthCells, courses, overrides]);
 
   const shiftAnchor = (dir: -1 | 1) => {
     setAnchorDate((prev) => {
@@ -209,7 +231,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             transition={PAGE_SWITCH_TRANSITION}
             style={{ overflowX: 'auto', padding: 12 }}
           >
-            {!weekInSemester ? (
+            {!weekInSemester && !weekHasAnyCourse ? (
               <div className="calendar-week-notice" role="status">
                 <CalendarDays size={15} aria-hidden="true" />
                 <span>
@@ -218,7 +240,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     : `所选周已超出本学期总周数（共 ${semester.totalWeeks} 周），请向前切换周次。`}
                 </span>
               </div>
-            ) : weekMergedCourses.length === 0 ? (
+            ) : !weekHasAnyCourse ? (
               <div className="calendar-week-notice" role="status">
                 <CalendarDays size={15} aria-hidden="true" />
                 <span>第 {weekNumberRaw} 周暂无固定时段课程。</span>
@@ -300,10 +322,9 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 </div>
 
                 {/* 7 day columns */}
-                {weekDays.map((d, idx) => {
-                  const wd = idx + 1;
+                {weekDays.map((d) => {
                   const iso = toIsoDate(d);
-                  const colCourses = weekMergedCourses.filter((c) => c.dayOfWeek === wd);
+                  const colCourses = weekCoursesByDate.get(iso) ?? [];
                   return (
                     <div
                       key={iso}
@@ -347,7 +368,10 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                               height,
                             }}
                           >
-                            <span className="calendar-week-block-title">{c.name}</span>
+                            <span className="calendar-week-block-title">
+                              {c.overrideAction ? `[${c.overrideAction === 'moved' ? '调' : '补'}] ` : ''}
+                              {c.name}
+                            </span>
                             <span className="calendar-week-block-meta">{c.location}</span>
                             {span >= 2 ? (
                               <span className="calendar-week-block-meta">{c.teacher}</span>
@@ -392,14 +416,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 const iso = toIsoDate(d);
                 const inMonth = d.getMonth() === anchorDate.getMonth();
                 const isToday = iso === todayIso;
-                const wd = getIsoWeekday(d);
-                const cellWeek = getWeekNumber(d, semester.firstWeekMonday);
-                const cellInSemester = cellWeek >= 1 && cellWeek <= semester.totalWeeks;
-                const cellCourses = cellInSemester
-                  ? mergeConsecutiveCourses(
-                      scheduled.filter((c) => c.dayOfWeek === wd && c.weeks.includes(cellWeek))
-                    )
-                  : [];
+                const cellCourses = getEffectiveCoursesForDate(iso, semester, courses, overrides);
                 return (
                   <button
                     key={iso}
@@ -503,7 +520,23 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: 16, fontWeight: 700 }}>{c.name}</div>
+                      <div style={{ fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span>{c.name}</span>
+                        {c.overrideAction ? (
+                          <span
+                            className="tag-pill"
+                            style={{
+                              background: 'var(--amber-soft)',
+                              color: 'var(--amber-ink)',
+                              fontSize: 11,
+                              height: 20,
+                              padding: '0 6px',
+                            }}
+                          >
+                            {c.overrideAction === 'moved' ? '已调课' : '补课'}
+                          </span>
+                        ) : null}
+                      </div>
                       <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2 }}>
                         {c.location} · {c.teacher} · {meta.label}
                       </div>
@@ -549,6 +582,59 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           </motion.section>
         )}
       </AnimatePresence>
+
+      {/* Adjustments affecting current view (makes restoring cancelled sessions 1-click) */}
+      {visibleOverrides.length > 0 ? (
+        <section className="prism-glass-panel" aria-label="当前周期课程调整">
+          <div className="section-head">
+            <span className="section-title">本周期已调整</span>
+            <span className="section-meta tabular-nums">{visibleOverrides.length} 条记录</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {visibleOverrides.map((ov) => (
+              <div
+                key={ov.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '8px 12px',
+                  borderRadius: 'var(--r-control)',
+                  background: 'var(--glass-subtle-bg)',
+                  border: '1px solid var(--divider)',
+                  fontSize: 13,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span className="tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
+                  <strong style={{ color: 'var(--amber-ink)' }}>
+                    {formatOverrideActionLabel(ov.action)}
+                  </strong>{' '}
+                  · {ov.courseName} · {ov.date}
+                  {ov.action === 'moved' && ov.newDate && ov.newDate !== ov.date
+                    ? ` → ${ov.newDate}`
+                    : ''}
+                  {(ov.action === 'moved' || ov.action === 'makeup') && ov.startPeriod && ov.endPeriod
+                    ? ` · 第 ${ov.startPeriod}-${ov.endPeriod} 节`
+                    : ''}
+                  {ov.location ? ` · ${ov.location}` : ''}
+                  {ov.note ? ` · ${ov.note}` : ''}
+                </span>
+                <button
+                  type="button"
+                  className="btn-glass"
+                  style={{ height: 28, padding: '0 10px', fontSize: 12 }}
+                  onClick={() => onDeleteOverride(ov.id)}
+                >
+                  <RotateCcw size={12} />
+                  <span>清除 / 恢复</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* Unscheduled practice / online / other courses */}
       <section className="prism-glass-panel" aria-label="无固定时段课程">
