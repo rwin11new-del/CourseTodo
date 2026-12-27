@@ -1,9 +1,10 @@
 import type { Exam } from './types'
 
-export type ExamInput = Omit<Exam, 'id'>
+export type ExamInput = Omit<Exam, 'id' | 'type'> & { type?: string }
 
 export function validateExamInput(input: ExamInput): boolean {
-  const { name, date, startTime, location } = input
+  const { name, date, startTime, location, type = '期末考试' } = input
+  if (typeof type !== 'string' || !type.trim()) return false
   if (typeof name !== 'string' || !name.trim() || typeof location !== 'string') return false
   if (typeof startTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) return false
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
@@ -16,10 +17,10 @@ export function sortExamsByTime(exams: readonly Exam[]): Exam[] {
   return [...exams].sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime))
 }
 
-export function createExam(exams: readonly Exam[], exam: Exam): Exam[] {
+export function createExam(exams: readonly Exam[], exam: ExamInput & { id: string }): Exam[] {
   if (!validateExamInput(exam)) throw new Error('考试信息无效')
   if (exams.some(item => item.id === exam.id)) throw new Error('考试 ID 重复')
-  return [...exams, { ...exam }]
+  return [...exams, { ...exam, type: exam.type ?? '期末考试' }]
 }
 
 export function updateExam(exams: readonly Exam[], id: string, changes: Partial<ExamInput>): Exam[] {
@@ -27,7 +28,7 @@ export function updateExam(exams: readonly Exam[], id: string, changes: Partial<
     if (exam.id !== id) return exam
     const updated = { ...exam, ...changes, id }
     if (!validateExamInput(updated)) throw new Error('考试信息无效')
-    return updated
+    return { ...updated, type: updated.type ?? '期末考试' }
   })
 }
 

@@ -8,7 +8,7 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成本轮全部修改与追加项：今天页徽标重整（周次仅 `第 N 周`/灰 `未开学`、统一单状态胶囊 `学期中`/`加课`琥珀/`调休`琥珀/假期绿）、今日课程结束后切 `明日课程`、修复调/停课与合并连堂课程隐藏持久化；考试类型管理（内置 `半期考试`/`期末考试` + `course-todo.exam-types.v1` 自定义）、默认假期仅按期末考试估算、今天页假期已放假/还剩天数胶囊；`AdjustDaysModal` 多天区间/星期筛选/行内编辑删除且调休与加课统一黄色系；桌面侧栏折叠（72px 窄图标栏）与 390px 移动底栏隐藏/恢复（`course-todo.nav-ui.v1` 持久化）。`npm run build`、`git diff --check`、Playwright 24/24（0 控制台/页面错误，6 张截图复核）通过。未改 `src-tauri` 与 `src/domain`。 |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui） |
 | 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |

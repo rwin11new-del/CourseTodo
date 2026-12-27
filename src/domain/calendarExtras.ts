@@ -36,7 +36,8 @@ export function computeDefaultHolidayRange(semesters: readonly Semester[], exams
   const next = semesters.filter(s => s.firstMonday > term.firstMonday)
     .sort((a, b) => a.firstMonday.localeCompare(b.firstMonday))[0]
   const termEnd = shift(term.firstMonday, '00:00', term.weeks * 7 * 24)
-  const last = exams.filter(e => e.date >= term.firstMonday && e.date < (next?.firstMonday ?? termEnd.date))
+  const last = exams.filter(e => (e.type ?? '期末考试') === '期末考试' &&
+    e.date >= term.firstMonday && e.date < (next?.firstMonday ?? termEnd.date))
     .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime))[0]
   const start = last ? shift(last.date, last.startTime, 2) : termEnd
   const endDate = next?.firstMonday ?? shift(start.date, start.time, 60 * 24).date
@@ -55,4 +56,28 @@ export function applyAdjustDays<T extends { dayOfWeek: number }>(dateIso: string
   const weekday = new Date(dateIso + 'T00:00:00Z').getUTCDay() || 7
   const effectiveDay = type === 'makeup' ? adjustment?.sourceWeekday ?? weekday : weekday
   return { type, courses: type === 'rest' ? [] : weekdayCourses.filter(c => c.dayOfWeek === effectiveDay) }
+}
+
+export function expandAdjustDayRange({ startDate, endDate, weekdays, kind, name = '', followWeekday = null }: {
+  startDate: string
+  endDate: string
+  weekdays?: readonly number[]
+  kind: AdjustDay['type']
+  name?: string
+  followWeekday?: number | null
+}): AdjustDay[] {
+  if (!validDate(startDate) || !validDate(endDate) || endDate < startDate ||
+    weekdays?.some(d => !Number.isInteger(d) || d < 1 || d > 7))
+    throw new Error('调休日期范围或星期无效')
+  const base = { type: kind, name, sourceWeekday: kind === 'makeup' ? followWeekday : null }
+  if (!validateAdjustDay({ ...base, id: startDate, date: startDate })) throw new Error('调休信息无效')
+  const result: AdjustDay[] = []
+  const end = Date.parse(endDate)
+  for (let t = Date.parse(startDate); t <= end; t += 86400000) {
+    const day = new Date(t)
+    if (weekdays?.length && !weekdays.includes(day.getUTCDay() || 7)) continue
+    const date = day.toISOString().slice(0, 10)
+    result.push({ ...base, id: 'adjust:' + date, date })
+  }
+  return result
 }
