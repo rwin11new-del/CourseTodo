@@ -9,7 +9,7 @@
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
 | 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成今天页「假期倒计时 / 即将到来的假期」区块：`getUpcomingHolidays`（汇总全部学期寒暑假/覆盖假期 + 未来 365 天法定节假日并合并同名连续日，进行中优先再按开始日期升序）、`UpcomingHolidaysSection`（每 30s 刷新，主卡突出下一个/进行中假期 + 其余紧凑两列卡片，390px 自适应单列，空态友好）、深浅主题高对比翡翠玻璃样式。`npm run build`、`git diff --check`、Playwright 11/11（0 控制台/页面错误，4 张截图复核）通过。未改 `src-tauri` 与 `src/domain`。 |
-| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
+| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data）1978603 完成迁移 005、旧假期继承、预计日期与冲突选择签名，移除学期末和 60 天回退。domain、calendar 7/7、phase34 4/4、PDF 5/5、tsc、cargo check 通过。未测桌面实库升级与前端联调。 |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
 
