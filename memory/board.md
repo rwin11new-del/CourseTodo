@@ -20,8 +20,7 @@
 - **阶段二开发已完成并合并候选**：后端 `bcd1c3e`（pdfjs-dist 按坐标解析三份真实 PDF：课程/固定/无固定/课次分别 24/22/2/226、20/18/2/122、28/25/3/178，0 警告；周次解析、课次展开、`tests/pdf.test.mjs` 5/5）与前端 `a314c74`（PDF 导入入口、预览确认与行内单课编辑、学期/首周/总周设置、localStorage 课表持久化、今天/日历周月日/统计按学期与周次过滤并合并连续节次、无固定时段课程分区、previewAdapter 读取 mockSemesters）已合并为 `phase2-candidate`（产品候选 `4075622`）。
 - 总控自测候选：`npm run build`、`node tests/domain.mjs`、`node tests/pdf.test.mjs`（三份真实 PDF 5/5）通过；Orca 浏览器实测真实 PDF 2026-2027-1 端到端导入（20 门：18 固定 + 2 无固定；首周默认 2026/09/07；日历第 16 周显示合并后的课程块与无固定时段网课）、2026-2027-2（28 门）深色导入预览与取消、2026-2025-2 编辑单课流程、导入后今天/日历/统计数据联动；控制台 0 错误。截图在 `C:\Users\Qwaoyin\Desktop\课迹阶段二预览\`（导入预览深浅、日历周/月深浅、今天深浅、统计深浅、设置、390×844）。
 - **阶段二已完成并交付**：main 已合并 `b9734e4` 并推送 GitHub（`https://github.com/rwin11new-del/CourseTodo`）。阶段二成果：PDF 课表按坐标解析（三份真实 PDF 课程/课次 24/22/2/226、20/18/2/122、28/25/3/178，0 警告）、导入预览与单课编辑、首周周一强制校验、重复导入幂等覆盖、localStorage 持久化与修复提示、学期切换、今天/日历周月日/统计按周次过滤与连续节次合并、无固定时段课程按周过滤；测试 A/B 最终增量均通过、独立盲审阻断已修复；累计预览 `http://127.0.0.1:4310/`，截图 `C:\Users\Qwaoyin\Desktop\课迹阶段二预览\`。
-- **阶段三+四已合并到本地 main（`783d021`，尚未推送 GitHub，遵守验收前不上传）**：合并后端 8f5567d（待办/调课/提醒领域逻辑与测试、Tauri 通知/自启插件与托盘，cargo check 通过）、前端 7baf067（待办分组/全天或时段/冲突弹窗、调课/停课/补课与恢复、提醒设置与 30 秒 toast/系统通知、localStorage 持久化；Playwright 28/28 通过）与打包脚本 dcc2da9（`installer/course-todo.iss`、`installer/build.ps1`，支持自选安装路径 `DisableDirPage=no`、WebView2/VC++ 检测自动安装、快捷方式/卸载/x64，ISCC 语法/编译验证通过但未发布）。总控自测 `npm run build`、`node tests/domain.mjs`、`node tests/phase34.test.mjs` 4/4、`node tests/pdf.test.mjs` 5/5、`cargo check` 通过；累计可交互预览 `http://127.0.0.1:4310/`（阶段一至四全部成果），关键截图 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\`（含 today 深浅、todos、冲突弹窗、课程详情调课、日历调整、设置提醒等 9 张）。
-- 当前正在进行 1 次 Copilot 快速只读冒烟（phase34-test，task_2af6b54b3015 / ctx_86154c974096）与 1 次 Copilot 轻量盲审（phase34-review，task_9b34b1b07433 / ctx_9e185c3dd259，只报阻断）；完成后即向主人交付预览等待验收。**主人验收通过前不执行最终 Tauri/Inno Setup 打包、不推送/上传提交与安装包；验收通过后立即用 installer/build.ps1 重建最新 release、生成安装包并推送 GitHub/上传交付。**
+- **阶段三+四已完成并合并到本地 main（`ee0880f`，尚未推送 GitHub，遵守验收前不上传）**：待办分组/全天与时段/冲突弹窗（含编辑保留草稿、确认仍保存）、调课/停课/补课与恢复、提醒设置与 30 秒提醒（含全天待办按本地 09:00 提醒）、原生接线（前端 `src/data/native.ts` 调用 Rust 命令 `set_autostart`/`set_tray_resident`/`send_desktop_notification`，窗口关闭隐藏到托盘/禁用常驻退出）；打包脚本 `installer/course-todo.iss`、`installer/build.ps1` 已准备（自选路径、WebView2/VC++ 检测自动安装、快捷方式/卸载/x64，ISCC 编译验证通过）。测试：`npm run build`、`node tests/domain.mjs`、`node tests/phase34.test.mjs` 4/4、`node tests/pdf.test.mjs` 5/5、`cargo check` 全部通过；1 次 Copilot 快速冒烟发现的全天提醒缺失与 1 次轻量盲审指出的原生接线阻断均已一次修复。累计可交互预览 `http://127.0.0.1:4310/`（阶段一至四全部成果），关键截图 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\`（9 张）。
 - 阶段一工作树（phase1-ui、phase1-data、phase1-test-a、phase1-test-b、phase1-review）已按主人确认清理完毕，主仓库与 memory 报告证据（review 报告在 memory/evidence/phase1/）保留。
 - GitHub 私有仓库已创建并推送 main：`https://github.com/rwin11new-del/CourseTodo`（仅 main 分支，未推送阶段工作树分支）。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话的历史报告与结论全部作废、不计入验收，不得引用。**
@@ -64,6 +63,6 @@
 
 ## 等主人确认
 
-- **阶段二累计预览确认**（待复验/盲审/合并 main 后提供地址与截图）：课表 PDF 导入、预览确认与单课编辑、日历/今天/统计课程显示、无固定时段课程。
-- **阶段 6 实际打包**：Rust 工具链、MSVC、WebView2、Inno Setup 6 已就绪，待阶段二及后续阶段完成并经主人确认后执行原生构建与打包。
+- **阶段一至四累计可交互预览验收**：地址 `http://127.0.0.1:4310/`，关键截图 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\`（阶段二截图另存 `课迹阶段二预览\`）。请主人验收：五页/主题/考试/课表 PDF 导入/待办分组与冲突/调课停课补课/提醒设置。**验收通过后立即执行最终 Tauri 构建与 Inno Setup 打包（installer/build.ps1），并推送剩余提交到 GitHub、上传/交付安装包；验收通过前不打包不上传。**
+- **阶段 6 实际打包**：Rust 工具链、MSVC、WebView2、Inno Setup 6 与脚本均已就绪，待主人验收预览通过后立即执行。
 - 已知非阻断打磨项（后续阶段处理）：阶段二/三后续待办（前端 SQLite 持久化与 capability、mockComponents/mockSessions 进一步接入、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1、Toast 重试提示等）。
