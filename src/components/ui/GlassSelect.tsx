@@ -168,11 +168,16 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
       return;
     }
     if (e.key === 'Tab') {
-      e.preventDefault();
-      e.stopPropagation();
       const direction: 1 | -1 = e.shiftKey ? -1 : 1;
+      const moved = focusRelativeToTrigger(triggerRef.current, direction);
       setOpen(false);
-      focusRelativeToTrigger(triggerRef.current, direction);
+      if (moved) {
+        e.preventDefault();
+        e.stopPropagation();
+      } else {
+        // Non-modal document boundary: restore focus to trigger and let browser Tab proceed
+        triggerRef.current?.focus();
+      }
     }
   };
 
