@@ -9,7 +9,7 @@
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
 | 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成全局液态玻璃时间选择器与下拉圆角复核：新增 `GlassTimePicker`（两列 00–23 / 00–59 圆形透明液态玻璃选项，零方形黑框，选中项居中滚动），替换 `CreateTodoModal` 与 `SettingsPage` 全部 5 处原生 `input[type="time"]`（全局清零），复核 `GlassSelect`（999px 胶囊）与 `GlassDatePicker`（34×34 圆形）。`npm run build`、`git diff --check`、Playwright 9/9 通过（0 控制台/页面错误，4 张截图）。未改 `src-tauri` 与 `src/domain`。 |
-| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
+| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data）da4cdf1 完成考试类型迁移 004、仅计期末考试及多天调休。domain 含旧记录升级、calendar 6/6、phase34 4/4、PDF 5/5、tsc、cargo check 通过。未测桌面实库升级与前端联调。 |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
 
