@@ -294,7 +294,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                  每 30 秒检查今日课程与定时待办，同项同日仅提醒一次。
+                  每 30 秒检查今日课程与待办（全天按 09:00），同项同日仅提醒一次。
                   {notifPerm !== 'unsupported'
                     ? `系统通知：${
                         notifPerm === 'granted'
@@ -347,7 +347,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           >
             <div>
               <div style={{ fontSize: 14.5, fontWeight: 500 }}>最小化到系统托盘</div>
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>浏览器预览仅保存开关状态，桌面端原生生效</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>桌面端原生生效（托盘常驻/开机自启）</div>
             </div>
             <GlassSwitch
               checked={reminders.trayResident}
@@ -359,7 +359,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
               <div style={{ fontSize: 14.5, fontWeight: 500 }}>开机自启动</div>
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>浏览器预览仅保存开关状态，桌面端原生生效</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>桌面端原生生效（托盘常驻/开机自启）</div>
             </div>
             <GlassSwitch
               checked={reminders.autoStart}

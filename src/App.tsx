@@ -39,6 +39,12 @@ import {
   saveStoredAdjustments,
 } from './data/adjustments';
 import { loadStoredReminders, saveStoredReminders } from './data/reminders';
+import {
+  isTauriRuntime,
+  sendDesktopNotification,
+  syncAutostartNative,
+  syncTrayResidentNative,
+} from './data/native';
 import type { ParseTimetableResult } from './data/pdfImport';
 import {
   applyImportedTimetable,
@@ -396,6 +402,7 @@ export const App: React.FC = () => {
 
   const handleChangeReminders = useCallback(
     (next: ReminderSettings) => {
+      const prev = reminders;
       setReminders(next);
       const res = saveStoredReminders(
         next,
@@ -405,9 +412,28 @@ export const App: React.FC = () => {
       if (!res.ok) {
         showToast('提醒设置未能保存到本地存储，仅本次会话生效');
       }
+      if (isTauriRuntime()) {
+        if (next.autoStart !== prev.autoStart) {
+          void syncAutostartNative(next.autoStart).then((ok) => {
+            if (!ok) showToast('开机自启状态已保存，但原生同步失败');
+          });
+        }
+        if (next.trayResident !== prev.trayResident) {
+          void syncTrayResidentNative(next.trayResident).then((ok) => {
+            if (!ok) showToast('托盘常驻状态已保存，但原生同步失败');
+          });
+        }
+      }
     },
-    [showToast]
+    [reminders, showToast]
   );
+
+  // Sync persisted desktop integration settings to Tauri runtime once on startup
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    void syncAutostartNative(initialRemindersLoad.settings.autoStart);
+    void syncTrayResidentNative(initialRemindersLoad.settings.trayResident);
+  }, [initialRemindersLoad.settings.autoStart, initialRemindersLoad.settings.trayResident]);
 
   const checkReminders = useCallback(
     (manual = false) => {
@@ -447,14 +473,17 @@ export const App: React.FC = () => {
       }
 
       for (const todo of todos) {
-        if (todo.done || todo.date !== todayIso || todo.allDay || !todo.startTime) continue;
-        const diff = toMinutes(todo.startTime) - nowMin;
+        if (todo.done || todo.date !== todayIso) continue;
+        const plannedStart = todo.allDay ? '09:00' : todo.startTime;
+        if (!plannedStart) continue;
+        const diff = toMinutes(plannedStart) - nowMin;
         if (diff >= 0 && diff <= reminders.todoLeadMinutes) {
-          const key = `${todayIso}|todo|${todo.id}|${todo.startTime}`;
+          const key = `${todayIso}|todo|${todo.id}|${plannedStart}`;
           if (!firedKeysRef.current.has(key)) {
             firedKeysRef.current.add(key);
+            const label = todo.allDay ? `全天待办「${todo.title}」` : `待办「${todo.title}」`;
             triggeredMessages.push(
-              diff === 0 ? `待办「${todo.title}」即将开始` : `待办「${todo.title}」${diff} 分钟后开始`
+              diff === 0 ? `${label}即将开始` : `${label}${diff} 分钟后开始`
             );
           }
         }
@@ -468,13 +497,7 @@ export const App: React.FC = () => {
         );
         const message = triggeredMessages.join('；');
         showToast(message, undefined, undefined, 'reminder');
-        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-          try {
-            new Notification('课迹提醒', { body: message });
-          } catch {
-            // ignore notification errors in restricted browser contexts
-          }
-        }
+        void sendDesktopNotification('课迹提醒', message);
       } else if (manual) {
         showToast('当前提前窗口内没有待提醒的课程或待办');
       }
