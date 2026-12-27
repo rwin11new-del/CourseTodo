@@ -40,3 +40,20 @@ assert.equal(rows('reminders').length, 1)
 assert.equal(rows('todos')[0].groupId, null)
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
 db.close()
+
+// SQLx wraps migrations in a transaction. A PRAGMA inside BEGIN cannot
+// repair a misconfigured connection, so the migration must reject it.
+const migration = readFileSync(new URL('../src-tauri/migrations/001_initial.sql', import.meta.url), 'utf8')
+for (const enabled of [false, true]) {
+  const connection = new DatabaseSync(':memory:', { enableForeignKeyConstraints: enabled })
+  connection.exec('BEGIN')
+  if (enabled) {
+    connection.exec(migration)
+    connection.exec('COMMIT')
+    assert.equal(connection.prepare('SELECT count(*) AS n FROM periods').get().n, 12)
+  } else {
+    assert.throws(() => connection.exec(migration), /CHECK constraint failed/)
+    connection.exec('ROLLBACK')
+  }
+  connection.close()
+}

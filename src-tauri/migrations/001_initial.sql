@@ -1,6 +1,12 @@
 -- Enable foreign_keys on every connection before starting a transaction.
 PRAGMA foreign_keys = ON;
 
+-- Inside a migration transaction the PRAGMA above cannot change the setting.
+-- Abort if the driver did not enable enforcement before BEGIN.
+CREATE TEMP TABLE check_fk (enabled INTEGER NOT NULL CHECK (enabled = 1));
+INSERT INTO check_fk VALUES ((SELECT * FROM pragma_foreign_keys));
+DROP TABLE temp.check_fk;
+
 CREATE TABLE periods (
   number INTEGER PRIMARY KEY CHECK (number BETWEEN 1 AND 12),
   startTime TEXT NOT NULL CHECK (startTime GLOB '[01][0-9]:[0-5][0-9]' OR startTime GLOB '2[0-3]:[0-5][0-9]'),
