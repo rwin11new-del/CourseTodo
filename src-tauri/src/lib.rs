@@ -76,6 +76,12 @@ pub fn run() {
         sql: include_str!("../migrations/002_exams.sql"),
         kind: MigrationKind::Up,
     };
+    let calendar = Migration {
+        version: 3,
+        description: "calendar extras",
+        sql: include_str!("../migrations/003_calendar_extras.sql"),
+        kind: MigrationKind::Up,
+    };
     tauri::Builder::default()
         .manage(TrayState(AtomicBool::new(true)))
         .invoke_handler(tauri::generate_handler![
@@ -131,7 +137,7 @@ pub fn run() {
         })
         .plugin(
             tauri_plugin_sql::Builder::default()
-                .add_migrations(DATABASE, vec![initial, exams])
+                .add_migrations(DATABASE, vec![initial, exams, calendar])
                 .build(),
         )
         .run(tauri::generate_context!())

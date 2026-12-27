@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import test from 'node:test'
+import { validateHolidayOverride, validateAnniversary, validateAdjustDay,
+  computeDefaultHolidayRange, applyAdjustDays } from '../src/domain/calendarExtras.ts'
+
+test('迁移、读写、约束与学期级联删除', () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec('PRAGMA foreign_keys = ON')
+  for (const name of ['001_initial', '002_exams', '003_calendar_extras'])
+    db.exec(readFileSync(new URL('../src-tauri/migrations/' + name + '.sql', import.meta.url), 'utf8'))
+  db.exec(`
+    INSERT INTO semesters VALUES ('s','秋季','2026-09-07',18);
+    INSERT INTO holiday_overrides VALUES ('s','寒假','2027-01-20','2027-03-01',NULL);
+    INSERT INTO anniversaries (id,name,date) VALUES ('a','生日','02-29');
+    INSERT INTO adjust_days (id,date,type) VALUES ('d','2027-01-10','rest');
+  `)
+  for (const [table, changes] of [
+    ['holiday_overrides', ["endDate='2027-01-01'", "startDate='2026-02-29'", "startTime='24:00'", "semesterId='x'"]],
+    ['anniversaries', ["date='02-30'", "date='2027-02-29'", "name=' '", 'repeatYearly=2']],
+    ['adjust_days', ["type='other'", "date='2027-13-01'", 'sourceWeekday=8']],
+  ]) {
+    for (const change of changes)
+      assert.throws(() => db.exec('UPDATE ' + table + ' SET ' + change), /constraint/i)
+    db.exec("UPDATE " + table + " SET name='新名称'")
+    assert.equal(db.prepare('SELECT name FROM ' + table).get().name, '新名称')
+    db.exec('DELETE FROM ' + (table === 'holiday_overrides' ? 'semesters' : table))
+    assert.equal(db.prepare('SELECT * FROM ' + table).get(), undefined)
+  }
+  db.close()
+})
+
+const date = '2027-01-10'
+const day = { id: 'd', date, type: 'makeup', name: '', sourceWeekday: 1 }
+test('日历校验', () => {
+  const holiday = { semesterId: 's', name: '寒假', startDate: date, endDate: date }
+  assert.ok(validateHolidayOverride(holiday))
+  for (const patch of [{ semesterId: ' ' }, { name: '' }, { startTime: '23:60' }, { endDate: '2027-01-09' }])
+    assert.equal(validateHolidayOverride({ ...holiday, ...patch }), false)
+  const anniversary = { id: 'a', name: '生日', date: '02-29', repeatYearly: true }
+  assert.ok(validateAnniversary(anniversary))
+  assert.ok(validateAnniversary({ ...anniversary, date: '2024-02-29' }))
+  for (const patch of [{ date: '02-30' }, { name: '' }, { repeatYearly: 1 }])
+    assert.equal(validateAnniversary({ ...anniversary, ...patch }), false)
+  assert.ok(validateAdjustDay(day))
+  assert.ok(validateAdjustDay({ ...day, sourceWeekday: null }))
+  for (const patch of [{ sourceWeekday: 0 }, { sourceWeekday: 2.5 }, { type: 'x' }, { date: '01-10' }])
+    assert.equal(validateAdjustDay({ ...day, ...patch }), false)
+})
+
+test('跨年寒假、最后一场跨午夜、暑假和缺省范围', () => {
+  const fall = { id: 'f', firstMonday: '2026-09-07', weeks: 18 }
+  const spring = { id: 's', firstMonday: '2027-03-01', weeks: 18 }
+  const next = { id: 'n', firstMonday: '2027-09-06', weeks: 18 }
+  const terms = [fall, next, spring]
+  const exams = [{ date, startTime: '23:15' }, { date, startTime: '11:00' },
+    { date: '2027-06-30', startTime: '14:00' }]
+  assert.deepEqual(computeDefaultHolidayRange(terms, exams), {
+    semesterId: 'f', name: '寒假', startDate: '2027-01-11', startTime: '01:15',
+    endDate: spring.firstMonday, estimated: true,
+  })
+  const summer = computeDefaultHolidayRange(terms, exams, 's')
+  assert.equal(summer.name, '暑假')
+  assert.equal(summer.startTime, '16:00')
+  assert.equal(summer.endDate, next.firstMonday)
+  assert.equal(computeDefaultHolidayRange(terms, []).startDate, '2027-01-11')
+  assert.equal(computeDefaultHolidayRange([fall], []).endDate, '2027-03-12')
+  assert.equal(computeDefaultHolidayRange([], []), null)
+})
+
+test('普通周日、调休、按星期补课和仅标记补课', () => {
+  const courses = [{ dayOfWeek: 1 }, { dayOfWeek: 7 }]
+  const apply = changes => applyAdjustDays(date, courses, changes)
+  assert.deepEqual(apply([]), { type: 'normal', courses: [courses[1]] })
+  assert.deepEqual(apply([{ ...day, type: 'rest' }]), { type: 'rest', courses: [] })
+  assert.deepEqual(apply([day]), { type: 'makeup', courses: [courses[0]] })
+  assert.deepEqual(apply([{ ...day, sourceWeekday: null }]), { type: 'makeup', courses: [courses[1]] })
+})
