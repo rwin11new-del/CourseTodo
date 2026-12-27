@@ -9,7 +9,7 @@
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
 | 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成首页 `domain-mock` 警示标签修改：`暂时接入 mockCourses · 未导入课表 · 仅供展示`（专用液态玻璃红系 `.tag-pill-mock-warn`，浅色实测 5.14:1、深色 6.22:1），`imported` 保持「已导入课表」。`npm run build`、`git diff --check`、Playwright 浅/深核对通过（0 控制台/页面错误）。 |
-| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
+| 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data）f322a69 已完成迁移 003、假期估算、纪念日校验与调休加课。calendar 4/4、domain、phase34 4/4、PDF 5/5、tsc 和 cargo check 通过。未测桌面旧库升级与前端联调。 |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
 

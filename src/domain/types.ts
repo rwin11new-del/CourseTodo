@@ -97,3 +97,26 @@ export interface ParsedTimetable {
   courses: ParsedCourse[]
   warnings: string[]
 }
+
+export interface HolidayOverride {
+  semesterId: string
+  name: string
+  startDate: LocalDate
+  endDate: LocalDate
+  startTime?: LocalTime | null
+}
+
+export interface Anniversary {
+  id: string
+  name: string
+  date: string // YYYY-MM-DD or MM-DD
+  repeatYearly: boolean
+}
+
+export interface AdjustDay {
+  id: string
+  date: LocalDate
+  type: 'rest' | 'makeup'
+  name: string
+  sourceWeekday?: number | null
+}
