@@ -700,3 +700,183 @@ export function getAnniversaryTiming(
     repeatLabel: '一次性',
   };
 }
+
+export interface UpcomingHolidayItem {
+  id: string;
+  name: string;
+  source: 'vacation' | 'legal';
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+  startTime?: string; // HH:mm (optional, e.g. vacation start after final exam)
+  inProgress: boolean;
+  countdownLabel: string;
+  dateRangeLabel: string;
+}
+
+function formatSlashDate(iso: string): string {
+  return iso.replace(/-/g, '/');
+}
+
+function parseLocalDateTimeMs(dateIso: string, hhmm: string): number {
+  const d = parseIsoDate(dateIso);
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Number.parseInt(hStr ?? '0', 10) || 0;
+  const m = Number.parseInt(mStr ?? '0', 10) || 0;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0).getTime();
+}
+
+function formatHolidayStartCountdown(targetMs: number, nowMs: number): string {
+  const diffMs = targetMs - nowMs;
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return '即将开始';
+  const totalMinutes = Math.max(1, Math.ceil(diffMs / 60_000));
+  const totalHours = Math.floor(totalMinutes / 60);
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  const remMinutes = totalMinutes % 60;
+  if (days >= 1) return `还剩 ${days} 天 ${remHours} 小时`;
+  if (totalHours >= 1) return `还剩 ${totalHours} 小时 ${remMinutes} 分钟`;
+  return `还剩 ${totalMinutes} 分钟`;
+}
+
+/**
+ * Collects ongoing and upcoming holidays from:
+ * 1) All semesters' vacations (user override takes priority over default final-exam calculation)
+ * 2) Legal holidays within the next `horizonDays` days (default 365), merging consecutive same-name days
+ *
+ * Filters to endDate >= todayIso; sorts ongoing first, then startDate ascending, then name.
+ */
+export function getUpcomingHolidays(
+  now: Date,
+  allSemesters: SemesterOption[],
+  exams: Exam[],
+  holidayOverrides: Record<string, HolidayOverride>,
+  horizonDays = 365
+): UpcomingHolidayItem[] {
+  const nowMs = now.getTime();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayIso = toIsoDate(today);
+
+  interface RawHoliday {
+    id: string;
+    name: string;
+    source: 'vacation' | 'legal';
+    startDate: string;
+    endDate: string;
+    startTime?: string;
+  }
+
+  const raw: RawHoliday[] = [];
+  const seenKeys = new Set<string>();
+
+  const pushUnique = (item: RawHoliday) => {
+    if (!item.name || !item.startDate || !item.endDate || item.endDate < item.startDate) return;
+    if (item.endDate < todayIso) return;
+    const key = `${item.source}|${item.name}|${item.startDate}|${item.endDate}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    raw.push(item);
+  };
+
+  // 1) All semesters' vacations
+  for (const sem of allSemesters) {
+    const resolved = resolveVacationForSemester(
+      sem,
+      allSemesters,
+      exams,
+      holidayOverrides[sem.id]
+    );
+    pushUnique({
+      id: `vac-${sem.id}-${resolved.startDate}`,
+      name: resolved.name,
+      source: 'vacation',
+      startDate: resolved.startDate,
+      endDate: resolved.endDate,
+      startTime: resolved.startTime,
+    });
+  }
+
+  // 2) Legal holidays over the next horizonDays (merge consecutive same-name days)
+  let currentLegal: { name: string; startDate: string; endDate: string } | null = null;
+  const maxDays = Math.max(0, Math.floor(horizonDays));
+  for (let i = 0; i <= maxDays; i += 1) {
+    const iso = toIsoDate(addDays(today, i));
+    const hName = getLunarInfo(iso).holiday;
+    if (hName) {
+      if (currentLegal && currentLegal.name === hName) {
+        currentLegal.endDate = iso;
+      } else {
+        if (currentLegal) {
+          pushUnique({
+            id: `legal-${currentLegal.name}-${currentLegal.startDate}`,
+            name: currentLegal.name,
+            source: 'legal',
+            startDate: currentLegal.startDate,
+            endDate: currentLegal.endDate,
+          });
+        }
+        currentLegal = { name: hName, startDate: iso, endDate: iso };
+      }
+    } else if (currentLegal) {
+      pushUnique({
+        id: `legal-${currentLegal.name}-${currentLegal.startDate}`,
+        name: currentLegal.name,
+        source: 'legal',
+        startDate: currentLegal.startDate,
+        endDate: currentLegal.endDate,
+      });
+      currentLegal = null;
+    }
+  }
+  if (currentLegal) {
+    pushUnique({
+      id: `legal-${currentLegal.name}-${currentLegal.startDate}`,
+      name: currentLegal.name,
+      source: 'legal',
+      startDate: currentLegal.startDate,
+      endDate: currentLegal.endDate,
+    });
+  }
+
+  const enriched: Array<UpcomingHolidayItem & { sortStartMs: number }> = raw.map((item) => {
+    const startMs = parseLocalDateTimeMs(item.startDate, item.startTime || '00:00');
+    const inProgress = startMs <= nowMs && item.endDate >= todayIso;
+    let countdownLabel: string;
+    if (inProgress) {
+      if (item.endDate === todayIso) {
+        countdownLabel = '进行中 · 最后一天';
+      } else {
+        const remDays = Math.max(0, daysBetweenCivil(today, parseIsoDate(item.endDate)));
+        countdownLabel = `进行中 · 还剩 ${remDays} 天`;
+      }
+    } else {
+      countdownLabel = formatHolidayStartCountdown(startMs, nowMs);
+    }
+
+    const dateRangeLabel =
+      item.startDate === item.endDate
+        ? formatSlashDate(item.startDate)
+        : `${formatSlashDate(item.startDate)} – ${formatSlashDate(item.endDate)}`;
+
+    return {
+      id: item.id,
+      name: item.name,
+      source: item.source,
+      startDate: item.startDate,
+      endDate: item.endDate,
+      startTime: item.startTime,
+      inProgress,
+      countdownLabel,
+      dateRangeLabel,
+      sortStartMs: startMs,
+    };
+  });
+
+  enriched.sort((a, b) => {
+    if (a.inProgress !== b.inProgress) return a.inProgress ? -1 : 1;
+    if (a.startDate !== b.startDate) return a.startDate.localeCompare(b.startDate);
+    if (a.sortStartMs !== b.sortStartMs) return a.sortStartMs - b.sortStartMs;
+    return a.name.localeCompare(b.name, 'zh-CN');
+  });
+
+  return enriched.map(({ sortStartMs: _ignored, ...rest }) => rest);
+}
