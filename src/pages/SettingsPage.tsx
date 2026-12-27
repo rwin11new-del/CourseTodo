@@ -20,6 +20,7 @@ import type { ParseTimetableResult } from '../data/pdfImport';
 import { PdfImportButton } from '../components/import/PdfImportControl';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { GlassDatePicker } from '../components/ui/GlassDatePicker';
+import { GlassTimePicker } from '../components/ui/GlassTimePicker';
 import { GlassSelect } from '../components/ui/GlassSelect';
 
 interface SettingsPageProps {
@@ -583,16 +584,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 }}
               />
             </label>
-            <label className="form-field">
+            <div className="form-field">
               <span className="form-label">开始时间（选填）</span>
-              <input
-                type="time"
-                className="form-input tabular-nums period-time-input"
-                style={{ height: 38 }}
+              <GlassTimePicker
+                ariaLabel="假期开始时间"
                 value={vacStartTime}
-                onChange={(e) => setVacStartTime(e.target.value)}
+                placeholder="可选"
+                allowClear
+                style={{ height: 38 }}
+                onChange={setVacStartTime}
               />
-            </label>
+            </div>
           </div>
 
           <div className="form-row-2">
@@ -822,20 +824,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               >
                 {String(p.period).padStart(2, '0')}
               </span>
-              <input
-                type="time"
-                aria-label={`第 ${p.period} 节开始时间`}
-                className="form-input tabular-nums period-time-input"
+              <GlassTimePicker
+                ariaLabel={`第 ${p.period} 节开始时间`}
+                className="period-time-input"
                 value={p.start}
-                onChange={(e) => onUpdatePeriod(p.period, 'start', e.target.value)}
+                onChange={(v) => onUpdatePeriod(p.period, 'start', v)}
               />
               <span style={{ color: 'var(--ink-muted)', flexShrink: 0 }}>–</span>
-              <input
-                type="time"
-                aria-label={`第 ${p.period} 节结束时间`}
-                className="form-input tabular-nums period-time-input"
+              <GlassTimePicker
+                ariaLabel={`第 ${p.period} 节结束时间`}
+                className="period-time-input"
                 value={p.end}
-                onChange={(e) => onUpdatePeriod(p.period, 'end', e.target.value)}
+                onChange={(v) => onUpdatePeriod(p.period, 'end', v)}
               />
             </div>
           ))}

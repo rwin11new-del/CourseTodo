@@ -1021,24 +1021,137 @@ button:focus-visible,
   max-width: 100%;
 }
 
-/* Period time inputs: full HH:mm visibility without clock icon clipping */
+/* Period time inputs: full HH:mm visibility with GlassTimePicker */
 .period-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(276px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr));
   gap: 8px;
   padding: 2px 4px 6px;
 }
 .period-time-input {
-  height: 36px;
-  padding: 0 6px 0 8px !important;
+  height: 36px !important;
+  padding: 0 9px !important;
   font-size: 13.5px !important;
-  flex: 1 1 104px;
-  min-width: 98px;
+  flex: 1 1 92px;
+  min-width: 88px;
 }
-.period-time-input::-webkit-calendar-picker-indicator {
-  margin-left: 2px;
-  padding: 1px;
-  opacity: 0.78;
+
+/* Custom Liquid Glass Time Picker (2 circular scrollable columns: HH / mm) */
+.glass-time-trigger:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.glass-timepicker-pop {
+  width: min(188px, calc(100vw - 24px));
+  padding: 10px 8px 8px;
+}
+.glass-tp-head {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--divider);
+}
+.glass-tp-head > span:last-child {
+  grid-column: 3;
+}
+.glass-tp-columns {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  gap: 4px;
+  height: 204px;
+  align-items: stretch;
+}
+.glass-tp-divider {
+  background: var(--divider);
+  margin: 4px 0;
+}
+.glass-tp-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  overflow-y: auto;
+  padding: 4px 2px;
+  scrollbar-width: none;
+}
+.glass-tp-col::-webkit-scrollbar {
+  display: none;
+}
+.glass-tp-item {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease;
+}
+.glass-tp-item:hover {
+  background: var(--popover-item-hover);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+[data-theme="dark"] .glass-tp-item:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.glass-tp-item.is-selected {
+  color: var(--accent-ink);
+  font-weight: 700;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(232, 240, 255, 0.72) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 8px -2px rgba(55, 101, 246, 0.24);
+}
+[data-theme="dark"] .glass-tp-item.is-selected {
+  color: var(--accent-ink);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(196, 214, 255, 0.11) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 3px 10px -3px rgba(0, 0, 0, 0.42);
+}
+.glass-tp-item:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1.2px var(--focus-ring-soft),
+    0 0 0 3px var(--focus-ring-glow);
+}
+.glass-tp-footer {
+  padding-top: 8px;
+  margin-top: 6px;
+}
+.glass-tp-preview {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  padding-left: 6px;
 }
 
 .done-stamp-pill {
