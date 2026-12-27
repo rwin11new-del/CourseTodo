@@ -14,7 +14,7 @@ import {
   isValidAnniversaryDate,
   resolveVacationForSemester,
 } from '../data/calendarExtras';
-import { isValidIsoDate } from '../data/exams';
+import { BUILT_IN_EXAM_TYPES, isValidIsoDate } from '../data/exams';
 import { isMondayIso, snapToMondayIso } from '../data/timetable';
 import type { ParseTimetableResult } from '../data/pdfImport';
 import { PdfImportButton } from '../components/import/PdfImportControl';
@@ -37,6 +37,9 @@ interface SettingsPageProps {
   onUpdatePeriod: (period: number, field: 'start' | 'end', value: string) => void;
   onResetPeriods: () => void;
   exams: Exam[];
+  customExamTypes: string[];
+  onAddExamType: (typeName: string) => { ok: boolean; error?: string };
+  onDeleteExamType: (typeName: string) => void;
   holidayOverrides: Record<string, HolidayOverride>;
   onSaveHolidayOverride: (semesterId: string, override: HolidayOverride) => void;
   onClearHolidayOverride: (semesterId: string) => void;
@@ -87,6 +90,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onUpdatePeriod,
   onResetPeriods,
   exams,
+  customExamTypes,
+  onAddExamType,
+  onDeleteExamType,
   holidayOverrides,
   onSaveHolidayOverride,
   onClearHolidayOverride,
@@ -131,6 +137,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [annDate, setAnnDate] = useState('01-01');
   const [annRepeat, setAnnRepeat] = useState(true);
   const [annError, setAnnError] = useState('');
+
+  const [newExamType, setNewExamType] = useState('');
+  const [examTypeError, setExamTypeError] = useState('');
 
   const [semLabelDraft, setSemLabelDraft] = useState(activeSemester.label);
   const [semWeeksDraft, setSemWeeksDraft] = useState(String(activeSemester.totalWeeks));
@@ -534,6 +543,92 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               label="开机自启动"
               onToggle={() => onChangeReminders({ ...reminders, autoStart: !reminders.autoStart })}
             />
+          </div>
+        </div>
+      </section>
+
+      {/* Exam types management */}
+      <section className="prism-glass-panel" aria-label="考试类型管理">
+        <div className="section-head">
+          <span className="section-title">考试类型管理</span>
+          <span className="section-meta tabular-nums">
+            内置 {BUILT_IN_EXAM_TYPES.length} · 自定义 {customExamTypes.length}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 8px 8px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {BUILT_IN_EXAM_TYPES.map((t) => (
+              <span
+                key={t}
+                className="tag-pill"
+                style={{
+                  height: 30,
+                  padding: '0 12px',
+                  background: 'var(--accent-soft)',
+                  color: 'var(--accent-ink)',
+                }}
+              >
+                {t}（内置）
+              </span>
+            ))}
+            {customExamTypes.map((t) => (
+              <span
+                key={t}
+                className="tag-pill cal-tag-amber"
+                style={{ height: 30, padding: '0 6px 0 12px', gap: 6 }}
+              >
+                <span>{t}</span>
+                <button
+                  type="button"
+                  aria-label={`删除考试类型 ${t}`}
+                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 20, height: 20, borderRadius: 999 }}
+                  onClick={() => onDeleteExamType(t)}
+                >
+                  <Trash2 size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+
+          <form
+            style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const res = onAddExamType(newExamType);
+              if (!res.ok) {
+                setExamTypeError(res.error ?? '添加失败');
+                return;
+              }
+              setNewExamType('');
+              setExamTypeError('');
+            }}
+          >
+            <input
+              className="form-input"
+              style={{ height: 36, flex: '1 1 180px', minWidth: 140 }}
+              placeholder="输入自定义考试类型，如：月考 / 随堂测"
+              aria-label="自定义考试类型名称"
+              value={newExamType}
+              onChange={(e) => {
+                setNewExamType(e.target.value);
+                if (examTypeError) setExamTypeError('');
+              }}
+            />
+            <button type="submit" className="btn-primary" style={{ height: 36, padding: '0 14px', fontSize: 13 }}>
+              <Plus size={14} strokeWidth={2.2} />
+              <span>添加类型</span>
+            </button>
+          </form>
+
+          {examTypeError ? (
+            <p role="alert" style={{ fontSize: 12.5, color: 'var(--rose)', fontWeight: 500 }}>
+              {examTypeError}
+            </p>
+          ) : null}
+
+          <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+            默认假期开始时间仅按最后一场「期末考试」结束估算（+2 小时）；半期考试及自定义类型不计入。
           </div>
         </div>
       </section>

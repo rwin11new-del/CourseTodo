@@ -130,12 +130,20 @@ export function mergeConsecutiveCourses(courses: CourseItem[]): CourseItem[] {
     }
     if (matchIdx !== -1) {
       const prev = merged[matchIdx];
+      const prevIds = prev.mergedSourceIds ?? [prev.sourceCourseId ?? prev.id];
+      const nextId = item.sourceCourseId ?? item.id;
+      const combinedIds = prevIds.includes(nextId) ? prevIds : [...prevIds, nextId];
       merged[matchIdx] = {
         ...prev,
         endPeriod: safeEnd,
+        mergedSourceIds: combinedIds,
       };
     } else {
-      merged.push({ ...item, endPeriod: safeEnd });
+      merged.push({
+        ...item,
+        endPeriod: safeEnd,
+        mergedSourceIds: item.mergedSourceIds ?? [item.sourceCourseId ?? item.id],
+      });
     }
   }
   return merged;

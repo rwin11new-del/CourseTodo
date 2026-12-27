@@ -1,8 +1,12 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Clock,
   CheckSquare,
   BarChart3,
@@ -44,6 +48,35 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
+const NAV_UI_STORAGE_KEY = 'course-todo.nav-ui.v1';
+
+function loadNavUiState(): { sidebarCollapsed: boolean; mobileNavHidden: boolean } {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { sidebarCollapsed: false, mobileNavHidden: false };
+    }
+    const raw = window.localStorage.getItem(NAV_UI_STORAGE_KEY);
+    if (!raw) return { sidebarCollapsed: false, mobileNavHidden: false };
+    const parsed = JSON.parse(raw) as { sidebarCollapsed?: unknown; mobileNavHidden?: unknown };
+    return {
+      sidebarCollapsed: Boolean(parsed?.sidebarCollapsed),
+      mobileNavHidden: Boolean(parsed?.mobileNavHidden),
+    };
+  } catch {
+    return { sidebarCollapsed: false, mobileNavHidden: false };
+  }
+}
+
+function saveNavUiState(state: { sidebarCollapsed: boolean; mobileNavHidden: boolean }) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(NAV_UI_STORAGE_KEY, JSON.stringify(state));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export const AppShell: React.FC<AppShellProps> = ({
   activeTab,
   onSelectTab,
@@ -60,6 +93,17 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const sidebarTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [navUi, setNavUi] = useState(loadNavUiState);
+  const { sidebarCollapsed, mobileNavHidden } = navUi;
+
+  useEffect(() => {
+    saveNavUiState(navUi);
+  }, [navUi]);
+
+  const toggleSidebar = () =>
+    setNavUi((prev) => ({ ...prev, sidebarCollapsed: !prev.sidebarCollapsed }));
+  const toggleMobileNav = () =>
+    setNavUi((prev) => ({ ...prev, mobileNavHidden: !prev.mobileNavHidden }));
   const prefersReduced = useReducedMotion();
   const navLensTransition = prefersReduced
     ? { duration: 0 }
@@ -106,7 +150,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   return (
-    <div className="desktop-workbench">
+    <div
+      className={`desktop-workbench ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${mobileNavHidden ? 'is-mobile-nav-hidden' : ''}`}
+    >
       {/* Left glass sidebar */}
       <aside className="sidebar-rail" aria-label="主导航">
         <div className="brand-row">
@@ -114,6 +160,16 @@ export const AppShell: React.FC<AppShellProps> = ({
             <PrismMark size={20} />
           </div>
           <span className="brand-name">课迹</span>
+          <button
+            type="button"
+            className="btn-icon sidebar-collapse-btn pressable"
+            aria-label={sidebarCollapsed ? '展开导航栏' : '折叠导航栏'}
+            aria-expanded={!sidebarCollapsed}
+            title={sidebarCollapsed ? '展开导航栏' : '折叠导航栏'}
+            onClick={toggleSidebar}
+          >
+            {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+          </button>
         </div>
 
         <nav
@@ -245,38 +301,62 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {/* Responsive floating liquid glass bottom bar for narrow windows */}
-      <nav className="mobile-tab-bar" aria-label="底部导航">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = item.id === activeTab;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={active ? 'page' : undefined}
-              className={`mobile-tab-btn ${active ? 'is-active' : ''}`}
-              onClick={() => onSelectTab(item.id)}
-            >
-              {active && (
-                <motion.span
-                  layoutId="mobile-active-pill"
-                  className="mobile-active-pill"
-                  aria-hidden="true"
-                  transition={navLensTransition}
-                />
-              )}
-              <motion.span
-                className="nav-item-icon"
-                animate={{ scale: active && !prefersReduced ? 1.08 : 1 }}
-                transition={navIconTransition}
+      {!mobileNavHidden ? (
+        <nav className="mobile-tab-bar" aria-label="底部导航">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = item.id === activeTab;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                className={`mobile-tab-btn ${active ? 'is-active' : ''}`}
+                onClick={() => onSelectTab(item.id)}
               >
-                <Icon size={18} strokeWidth={active ? 2.15 : 1.75} />
-              </motion.span>
-              <span className="mobile-tab-label">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+                {active && (
+                  <motion.span
+                    layoutId="mobile-active-pill"
+                    className="mobile-active-pill"
+                    aria-hidden="true"
+                    transition={navLensTransition}
+                  />
+                )}
+                <motion.span
+                  className="nav-item-icon"
+                  animate={{ scale: active && !prefersReduced ? 1.08 : 1 }}
+                  transition={navIconTransition}
+                >
+                  <Icon size={18} strokeWidth={active ? 2.15 : 1.75} />
+                </motion.span>
+                <span className="mobile-tab-label">{item.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="mobile-nav-hide-btn"
+            aria-label="隐藏底栏"
+            aria-expanded="true"
+            title="隐藏底栏"
+            onClick={toggleMobileNav}
+          >
+            <ChevronDown size={15} />
+          </button>
+        </nav>
+      ) : (
+        <button
+          type="button"
+          className="mobile-nav-restore-btn pressable"
+          aria-label="展开底栏"
+          aria-expanded="false"
+          title="展开底栏"
+          onClick={toggleMobileNav}
+        >
+          <ChevronUp size={15} />
+          <span>导航</span>
+        </button>
+      )}
     </div>
   );
 };

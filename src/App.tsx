@@ -24,7 +24,14 @@ import {
 } from './data/schedule';
 import { DEFAULT_TODOS, TODO_GROUPS } from './data/fallbackPreview';
 import { loadPreviewCourses, loadPreviewExams, loadPreviewSemesters } from './data/previewAdapter';
-import { createExamId, loadStoredExams, saveStoredExams } from './data/exams';
+import {
+  BUILT_IN_EXAM_TYPES,
+  createExamId,
+  loadStoredExamTypes,
+  loadStoredExams,
+  saveStoredExamTypes,
+  saveStoredExams,
+} from './data/exams';
 import {
   DEFAULT_FALLBACK_GROUP,
   createTodoId,
@@ -146,6 +153,11 @@ export const App: React.FC = () => {
   );
   const [initialExamLoad] = useState(() => loadStoredExams(loadedExams.exams));
   const [exams, setExams] = useState<Exam[]>(initialExamLoad.exams);
+  const [customExamTypes, setCustomExamTypes] = useState<string[]>(() => loadStoredExamTypes());
+  const allExamTypes = useMemo(
+    () => [...BUILT_IN_EXAM_TYPES, ...customExamTypes],
+    [customExamTypes]
+  );
   const [examStorageNotice, setExamStorageNotice] = useState<string | null>(() =>
     initialExamLoad.repaired
       ? '本地考试数据已修复，部分无效或重复记录已忽略'
@@ -498,12 +510,43 @@ export const App: React.FC = () => {
     showToast('已删除纪念日');
   };
 
-  const handleAddAdjustDay = (item: AdjustDayItem) => {
+  const handleAddExamType = (raw: string): { ok: boolean; error?: string } => {
+    const trimmed = raw.trim();
+    if (!trimmed) return { ok: false, error: '请输入考试类型名称' };
+    if (allExamTypes.includes(trimmed)) return { ok: false, error: '该考试类型已存在' };
+    const next = [...customExamTypes, trimmed];
+    setCustomExamTypes(next);
+    const ok = saveStoredExamTypes(next);
+    showToast(ok ? `已添加考试类型「${trimmed}」` : `已添加「${trimmed}」（未能写入本地存储）`);
+    return { ok: true };
+  };
+
+  const handleDeleteExamType = (name: string) => {
+    if ((BUILT_IN_EXAM_TYPES as readonly string[]).includes(name)) return;
+    const next = customExamTypes.filter((t) => t !== name);
+    setCustomExamTypes(next);
+    saveStoredExamTypes(next);
+    showToast(`已删除考试类型「${name}」`);
+  };
+
+  const handleAddAdjustDays = (items: AdjustDayItem[]) => {
     persistCalendarExtras({
       ...calendarExtras,
-      adjustDays: [...calendarExtras.adjustDays, item],
+      adjustDays: [...calendarExtras.adjustDays, ...items],
     });
-    showToast(`已添加${item.kind === 'rest' ? '调休' : '加课'}「${item.name}」`);
+    showToast(
+      items.length > 1
+        ? `已批量添加 ${items.length} 条调休/加课记录`
+        : `已添加${items[0]?.kind === 'rest' ? '调休' : '加课'}「${items[0]?.name ?? ''}」`
+    );
+  };
+
+  const handleUpdateAdjustDay = (item: AdjustDayItem) => {
+    persistCalendarExtras({
+      ...calendarExtras,
+      adjustDays: calendarExtras.adjustDays.map((a) => (a.id === item.id ? item : a)),
+    });
+    showToast(`已保存「${item.name}」`);
   };
 
   const handleDeleteAdjustDay = (id: string) => {
@@ -693,6 +736,7 @@ export const App: React.FC = () => {
               date: draft.date,
               startTime: draft.startTime,
               location: draft.location,
+              type: draft.type,
             }
           : item
       );
@@ -704,6 +748,7 @@ export const App: React.FC = () => {
         date: draft.date,
         startTime: draft.startTime,
         location: draft.location,
+        type: draft.type,
       };
       persistExams([...examsRef.current, next], `已添加「${draft.name}」`);
     }
@@ -1102,6 +1147,9 @@ export const App: React.FC = () => {
                   showToast('已恢复默认 12 节作息');
                 }}
                 exams={exams}
+                customExamTypes={customExamTypes}
+                onAddExamType={handleAddExamType}
+                onDeleteExamType={handleDeleteExamType}
                 holidayOverrides={calendarExtras.holidayOverrides}
                 onSaveHolidayOverride={handleSaveHolidayOverride}
                 onClearHolidayOverride={handleClearHolidayOverride}
@@ -1180,6 +1228,7 @@ export const App: React.FC = () => {
       <ExamModal
         open={examModalOpen}
         editingExam={editingExam}
+        examTypes={allExamTypes}
         anchorRect={examAnchorRect}
         sourceEl={examSourceEl}
         onClose={() => {
@@ -1219,7 +1268,8 @@ export const App: React.FC = () => {
         sourceEl={adjustDaysSourceEl}
         adjustDays={calendarExtras.adjustDays}
         onClose={() => setAdjustDaysOpen(false)}
-        onAddAdjustDay={handleAddAdjustDay}
+        onAddAdjustDays={handleAddAdjustDays}
+        onUpdateAdjustDay={handleUpdateAdjustDay}
         onDeleteAdjustDay={handleDeleteAdjustDay}
       />
 

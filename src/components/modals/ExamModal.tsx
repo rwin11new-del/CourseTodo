@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle } from '../icons';
 import type { Exam } from '../../data/types';
-import { isValidExamTime, isValidIsoDate, formatExamDateLabel } from '../../data/exams';
+import { isValidExamTime, isValidIsoDate, formatExamDateLabel, DEFAULT_EXAM_TYPE, normalizeExamType } from '../../data/exams';
 import { toIsoDate, addDays } from '../../data/schedule';
 import { InPlaceModal } from '../motion/InPlaceModal';
 import { GlassDatePicker } from '../ui/GlassDatePicker';
+import { GlassSelect } from '../ui/GlassSelect';
 
 export interface ExamDraft {
   id?: string;
@@ -12,11 +13,13 @@ export interface ExamDraft {
   date: string;
   startTime: string;
   location: string;
+  type: string;
 }
 
 interface ExamModalProps {
   open: boolean;
   editingExam: Exam | null;
+  examTypes: string[];
   anchorRect: DOMRect | null;
   sourceEl: HTMLElement | null;
   onClose: () => void;
@@ -26,6 +29,7 @@ interface ExamModalProps {
 export const ExamModal: React.FC<ExamModalProps> = ({
   open,
   editingExam,
+  examTypes,
   anchorRect,
   sourceEl,
   onClose,
@@ -33,20 +37,29 @@ export const ExamModal: React.FC<ExamModalProps> = ({
 }) => {
   const defaultDate = () => toIsoDate(addDays(new Date(), 3));
   const [name, setName] = useState('');
+  const [type, setType] = useState(DEFAULT_EXAM_TYPE);
   const [date, setDate] = useState(defaultDate);
   const [startTime, setStartTime] = useState('09:00');
   const [location, setLocation] = useState('');
   const [error, setError] = useState('');
 
+  const typeOptions = React.useMemo(() => {
+    const base = examTypes.length > 0 ? [...examTypes] : ['半期考试', '期末考试'];
+    if (type && !base.includes(type)) base.push(type);
+    return base.map((t) => ({ value: t, label: t }));
+  }, [examTypes, type]);
+
   useEffect(() => {
     if (!open) return;
     if (editingExam) {
       setName(editingExam.name);
+      setType(normalizeExamType(editingExam.type));
       setDate(editingExam.date);
       setStartTime(editingExam.startTime);
       setLocation(editingExam.location);
     } else {
       setName('');
+      setType(DEFAULT_EXAM_TYPE);
       setDate(defaultDate());
       setStartTime('09:00');
       setLocation('');
@@ -80,6 +93,7 @@ export const ExamModal: React.FC<ExamModalProps> = ({
       date: cleanDate,
       startTime: cleanTime,
       location: cleanLocation,
+      type: normalizeExamType(type),
     });
   };
 
@@ -92,19 +106,30 @@ export const ExamModal: React.FC<ExamModalProps> = ({
       onClose={onClose}
     >
       <form className="form-grid" onSubmit={handleSubmit} noValidate>
-        <label className="form-field">
-          <span className="form-label">考试科目</span>
-          <input
-            className="form-input"
-            placeholder="例如：空气动力学基础"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (error) setError('');
-            }}
-            autoFocus
-          />
-        </label>
+        <div className="form-row-2">
+          <label className="form-field">
+            <span className="form-label">考试科目</span>
+            <input
+              className="form-input"
+              placeholder="例如：空气动力学基础"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (error) setError('');
+              }}
+              autoFocus
+            />
+          </label>
+          <div className="form-field">
+            <span className="form-label">考试类型</span>
+            <GlassSelect
+              ariaLabel="考试类型"
+              value={type}
+              onChange={setType}
+              options={typeOptions}
+            />
+          </div>
+        </div>
 
         <div className="form-row-2">
           <div className="form-field">

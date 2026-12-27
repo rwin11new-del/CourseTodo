@@ -14,6 +14,7 @@ export {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  ChevronUp,
   Clock,
   MapPin,
   User,

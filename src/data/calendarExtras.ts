@@ -321,19 +321,23 @@ export function resolveVacationForSemester(
     (s) => s.id !== semester.id && s.firstWeekMonday > semester.firstWeekMonday
   );
 
-  // Default start: latest exam end (startTime + 2h), else semester end date
-  const validExams = [...exams]
-    .filter((e) => isValidIsoDate(e.date))
+  // Default start: latest FINAL exam ('期末考试', or missing type treated as '期末考试') end (startTime + 2h)
+  const finalExams = [...exams]
+    .filter(
+      (e) =>
+        isValidIsoDate(e.date) &&
+        (!e.type || e.type.trim() === '' || e.type.trim() === '期末考试')
+    )
     .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
-  const lastExam = validExams[validExams.length - 1];
+  const lastExam = finalExams[finalExams.length - 1];
 
   const defaultStartDate = lastExam
     ? lastExam.date
     : toIsoDate(addDays(parseIsoDate(semester.firstWeekMonday), semester.totalWeeks * 7));
   const defaultStartTime = lastExam ? addTwoHoursHHMM(lastExam.startTime || '09:00') : undefined;
   const startBasis = lastExam
-    ? `按最后一门考试「${lastExam.name}」结束估算（${lastExam.startTime} + 2 小时）`
-    : '当前无考试记录，按学期结束推算';
+    ? `按最后一场期末考试「${lastExam.name}」结束估算（${lastExam.startTime} + 2 小时）`
+    : '当前无期末考试记录，按学期结束推算';
 
   // Default end: next semester first Monday, else defaultStart + 60 days
   const defaultEndDate = nextSemester
@@ -417,21 +421,84 @@ export function getSemesterStatusBadge(
     };
   }
 
-  // Default computed vacation range (e.g. after last exam even if within totalWeeks)
-  if (!override && resolved.startDate && resolved.endDate && dateIso >= resolved.startDate && dateIso <= resolved.endDate) {
-    return {
-      kind: 'vacation',
-      label: resolved.name,
-      weekNumber: weekNum,
-      inSemester: true,
-    };
-  }
-
   return {
     kind: 'week',
     label: `第 ${weekNum} 周`,
     weekNumber: weekNum,
     inSemester,
+  };
+}
+
+export interface VacationProgress {
+  name: string;
+  startDate: string;
+  endDate: string;
+  elapsedDays: number;
+  remainingDays: number;
+  label: string;
+}
+
+/**
+ * Returns vacation day progress when `dateIso` falls inside the resolved/overridden
+ * vacation range (startDate <= dateIso <= endDate); returns null outside vacation.
+ */
+export function getVacationDayProgress(
+  dateIso: string,
+  semester: SemesterOption,
+  allSemesters: SemesterOption[],
+  exams: Exam[],
+  holidayOverrides: Record<string, HolidayOverride>
+): VacationProgress | null {
+  const override = holidayOverrides[semester.id];
+  const dateObj = parseIsoDate(dateIso);
+  const weekNum = getWeekNumber(dateObj, semester.firstWeekMonday);
+  const inSemester = weekNum >= 1 && weekNum <= semester.totalWeeks;
+
+  // Do not show a default-computed vacation progress pill during active teaching weeks
+  // unless the user explicitly overrode the holiday range to include this date.
+  const inOverrideRange = Boolean(
+    override && dateIso >= override.startDate && dateIso <= override.endDate
+  );
+  if (inSemester && !inOverrideRange) {
+    return null;
+  }
+
+  const resolved = resolveVacationForSemester(
+    semester,
+    allSemesters,
+    exams,
+    override
+  );
+  if (!resolved.startDate || !resolved.endDate || resolved.endDate < resolved.startDate) {
+    return null;
+  }
+  if (dateIso < resolved.startDate || dateIso > resolved.endDate) {
+    return null;
+  }
+  const cur = parseIsoDate(dateIso);
+  const start = parseIsoDate(resolved.startDate);
+  const end = parseIsoDate(resolved.endDate);
+  const elapsedDays = Math.max(0, daysBetweenCivil(start, cur));
+  const remainingDays = Math.max(0, daysBetweenCivil(cur, end));
+
+  let label: string;
+  if (elapsedDays === 0 && remainingDays === 0) {
+    label = `${resolved.name} · 今天`;
+  } else if (elapsedDays === 0) {
+    label = `${resolved.name} · 今天开始 · 还剩 ${remainingDays} 天`;
+  } else if (remainingDays === 0) {
+    label = `${resolved.name} · 已放假 ${elapsedDays} 天 · 最后一天`;
+  } else {
+    label = `${resolved.name} · 已放假 ${elapsedDays} 天 · 还剩 ${remainingDays} 天`;
+  }
+
+  return {
+    name: resolved.name,
+    startDate: resolved.startDate,
+    endDate: resolved.endDate,
+    elapsedDays,
+    remainingDays,
+    label,
   };
 }
 

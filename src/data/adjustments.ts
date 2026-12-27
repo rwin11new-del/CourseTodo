@@ -111,9 +111,13 @@ export function loadStoredAdjustments(): LoadedAdjustmentsResult {
         item.endPeriod !== undefined && startPeriod !== undefined
           ? Math.max(startPeriod, item.endPeriod)
           : item.endPeriod;
+      const extraCourseIds = Array.isArray(item.extraCourseIds)
+        ? item.extraCourseIds.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim())
+        : undefined;
       valid.push({
         id: item.id.trim(),
         courseId: item.courseId.trim(),
+        ...(extraCourseIds && extraCourseIds.length > 0 ? { extraCourseIds } : {}),
         date: item.date.trim(),
         action: item.action,
         newDate: item.newDate?.trim() || undefined,
@@ -167,6 +171,25 @@ export function getCourseBaseId(course: CourseItem): string {
   return course.sourceCourseId ?? course.id;
 }
 
+export function getCourseAllBaseIds(course: CourseItem): string[] {
+  const base = getCourseBaseId(course);
+  const extras = course.mergedSourceIds ?? [];
+  return Array.from(new Set([base, ...extras]));
+}
+
+function isCourseHiddenOnDate(
+  courseId: string,
+  dateIso: string,
+  overrides: SessionOverride[]
+): boolean {
+  return overrides.some(
+    (o) =>
+      o.date === dateIso &&
+      (o.action === 'cancelled' || o.action === 'moved') &&
+      (o.courseId === courseId || (o.extraCourseIds?.includes(courseId) ?? false))
+  );
+}
+
 export function formatOverrideActionLabel(action: SessionOverride['action']): string {
   if (action === 'cancelled') return '停课';
   if (action === 'moved') return '调课';
@@ -211,13 +234,7 @@ export function getEffectiveCoursesForDate(
   const result: CourseItem[] = [];
 
   for (const c of baseForDay) {
-    const hidden = overrides.some(
-      (o) =>
-        o.courseId === c.id &&
-        o.date === dateIso &&
-        (o.action === 'cancelled' || o.action === 'moved')
-    );
-    if (!hidden) {
+    if (!isCourseHiddenOnDate(c.id, dateIso, overrides)) {
       result.push({
         ...c,
         sourceCourseId: c.id,
@@ -226,7 +243,7 @@ export function getEffectiveCoursesForDate(
     }
   }
 
-  // Apply adjust-day makeup weekday course substitution
+  // Apply adjust-day makeup weekday course substitution (still honoring cancelled/moved overrides!)
   for (const adj of makeupFollowWeekdays) {
     const refWeek = inSemester ? weekNum : 1;
     const followed = courses.filter(
@@ -236,6 +253,7 @@ export function getEffectiveCoursesForDate(
         (c.weeks.length === 0 || c.weeks.includes(refWeek) || !inSemester)
     );
     for (const c of followed) {
+      if (isCourseHiddenOnDate(c.id, dateIso, overrides)) continue;
       result.push({
         ...c,
         id: `${c.id}__adj_${adj.id}`,

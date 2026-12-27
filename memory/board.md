@@ -8,7 +8,7 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成全局液态玻璃时间选择器与下拉圆角复核：新增 `GlassTimePicker`（两列 00–23 / 00–59 圆形透明液态玻璃选项，零方形黑框，选中项居中滚动），替换 `CreateTodoModal` 与 `SettingsPage` 全部 5 处原生 `input[type="time"]`（全局清零），复核 `GlassSelect`（999px 胶囊）与 `GlassDatePicker`（34×34 圆形）。`npm run build`、`git diff --check`、Playwright 9/9 通过（0 控制台/页面错误，4 张截图）。未改 `src-tauri` 与 `src/domain`。 |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase34-ui（rwin11new-del/phase34-ui）已完成本轮全部修改与追加项：今天页徽标重整（周次仅 `第 N 周`/灰 `未开学`、统一单状态胶囊 `学期中`/`加课`琥珀/`调休`琥珀/假期绿）、今日课程结束后切 `明日课程`、修复调/停课与合并连堂课程隐藏持久化；考试类型管理（内置 `半期考试`/`期末考试` + `course-todo.exam-types.v1` 自定义）、默认假期仅按期末考试估算、今天页假期已放假/还剩天数胶囊；`AdjustDaysModal` 多天区间/星期筛选/行内编辑删除且调休与加课统一黄色系；桌面侧栏折叠（72px 窄图标栏）与 390px 移动底栏隐藏/恢复（`course-todo.nav-ui.v1` 持久化）。`npm run build`、`git diff --check`、Playwright 24/24（0 控制台/页面错误，6 张截图复核）通过。未改 `src-tauri` 与 `src/domain`。 |
 | 后端工程师 | Codex · GPT-6.3-Astra | phase34-data（rwin11new-del/phase34-data） |
 | 测试工程师（简化后单人） | Copilot（独立测试会话；主人指定，不使用 Opus；阶段二后不再 A/B 双盲多轮） | 阶段三起每阶段新建 |
 | 独立代码审查员（轻量盲审） | Copilot（默认模型，独立会话；只报阻断性功能/数据丢失/安全问题） | 阶段三起每阶段新建 |
@@ -28,6 +28,8 @@
 - 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 - **主人界面修订已完成并合并本地 main（`64ab41f`，尚未推送，待主人再次验收）**：透明液态玻璃分段滑块/开关、桌面侧栏与 390px 移动底栏浮动玻璃导航胶囊 + 滑动透镜指示器动画（拉伸/回弹、可打断、减少动态效果降级）、柔和焦点环；首页 mockCourses 标签按主人撤销保持原样。预览 `http://127.0.0.1:4310/` 与截图 `C:\Users\Qwaoyin\Desktop\课迹阶段三四预览\` 已更新，快速冒烟通过（真实 PDF 导入 20 门、深浅/移动/滑块/开关正常，0 控制台错误）；验收通过后再最终打包与推送。
 ## 刚干完什么
+
+- 2026-12-27 前端（phase34-ui，今天页徽标/明日课程/调停课修复 + 考试类型/假期天数/多天调休黄标 + 导航折叠）：① 今天页徽标：周次固定 `第 N 周`（蓝）或 `未开学`（灰），移除后置假期名与重复「加课 · 加课」；统一单一状态胶囊（`学期中` / `加课`琥珀 / `调休`琥珀 / 假期绿）；② 今日课程为空或已结束时，主展示区与列表切换为 `明日课程`（`明天 · M 月 D 日 周X`），保留徽标/考试/纪念日/待办基于当天；③ 修复调/停课原课仍显示：`adjustments.ts` 让 `makeupFollowWeekdays` 遵守取消/调课覆盖，合并连堂课记录 `mergedSourceIds` / `extraCourseIds` 确保整块隐藏与恢复；④ 考试类型管理（`Exam.type` 缺省兼容 `期末考试`、内置 `半期考试`/`期末考试` 不可删、自定义存 `course-todo.exam-types.v1`、`ExamModal` 用 `GlassSelect`、设置页增删管理）；⑤ 默认假期开始仅按最后一场 `期末考试` 估算（+2h），忽略半期/自定义；`getVacationDayProgress` 在 active teaching week 且无用户覆盖时不显示重叠默认假期；⑥ 今天页假期期间显示「假期名 · 已放假 X 天 · 还剩 Y 天」；⑦ `AdjustDaysModal` 支持多天起止区间 + 可选星期筛选批量添加、行内编辑与删除，调休与加课在弹窗/今天页/日历统一黄色系（`cal-tag-amber`）；⑧ 桌面侧栏折叠为 72px 窄图标栏与 390px 移动底栏隐藏/悬浮恢复按钮（`course-todo.nav-ui.v1` 持久化，适配 `prefers-reduced-motion`）。已补齐 `icons.tsx` 的 `ChevronUp` 导出；通过 `npm run build`、`git diff --check`、Playwright 24/24（0 控制台/页面错误，6 张截图复核）；未改 `src-tauri` 与 `src/domain`。
 
 - 2026-12-27 前端（phase34-ui，全局自定义液态玻璃时间选择器）：① 新增 `src/components/ui/GlassTimePicker.tsx`（portal + 视口 clamp + 两列 00–23/00–59 圆形 `34×34` `50%` 透明液态玻璃按钮 + 柔和边缘高光与阴影 + 选中项居中滚动 + 方向键/Home/End/Tab/Escape/外点关闭）；② 替换 `CreateTodoModal.tsx`（普通/批量起止时间）与 `SettingsPage.tsx`（假期可选开始时间 + 12 节作息 24 个时间框）全部 5 处原生 `input[type="time"]`，全局搜索确认 0 残留；③ 复核 `GlassSelect` 胶囊项（`999px`）与 `GlassDatePicker` 圆形日格（`999px`、`34×34`）及 `.glass-dp-link`（`999px`）均无方形黑框。已通过 `npm run build`、`git diff --check`、Playwright 9/9（0 控制台/页面错误，4 张截图复核）；未改 `src-tauri` 与 `src/domain`。
 
