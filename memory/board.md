@@ -8,22 +8,24 @@
 | 部分 | Agent · 模型 | 工作树 |
 |---|---|---|
 | 项目总控 | DeepSeek · DeepSeek-V4.1-Flash | 主仓库（只改 memory/、合并分支，不写业务代码） |
-| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase1-ui（rwin11new-del/phase1-ui） |
-| 后端工程师 | Codex · GPT-6.3-Astra | phase1-data（rwin11new-del/phase1-data） |
-| 测试工程师 A（双盲） | Claude · Swift-Qwen4 35B A3B 512K | phase1-test-a（rwin11new-del/phase1-test-a） |
-| 测试工程师 B（双盲） | Copilot（独立测试会话；主人指定，不使用 Opus） | phase1-test-b（rwin11new-del/phase1-test-b） |
-| 独立代码审查员 | Copilot（默认模型，独立盲审会话） | phase1-review（rwin11new-del/phase1-review） |
+| 前端工程师（含 UI 美化） | Antigravity · Gemini Helium | phase2-ui（rwin11new-del/phase2-ui） |
+| 后端工程师 | Codex · GPT-6.3-Astra | phase2-data（rwin11new-del/phase2-data） |
+| 测试工程师 A（双盲） | Claude · Swift-Qwen4 35B A3B 512K | phase2-test-a（待建） |
+| 测试工程师 B（双盲） | Copilot（独立测试会话；主人指定，不使用 Opus） | phase2-test-b（待建） |
+| 独立代码审查员 | Copilot（默认模型，独立盲审会话） | phase2-review（待建） |
 
 ## 现在在做什么
 
-- 候选分支 phase1-candidate 已合入考试信息前后端及盲审修复：后端 19bd5ea（exams 表/迁移 v2/类型/mockExams/exams.ts 辅助/领域测试）、前端 ed5c6f3（今天页考试卡片、最近考试突出大卡与 30 秒倒计时、过去标已结束并弱化、新增/编辑/两步删除、localStorage 持久化）与 e9051c8（写入失败明确警示并可重试、载入按 id 去重/过滤无效/挂载不覆盖原 key 并提示修复、UUID 防撞号、删除后焦点回退到「添加考试」、深色焦点环 `--focus-ring` 6.32:1、错误横幅 10.42:1/5.29:1、单点 aria-live）；含前端 1b3991e、632b15e 与后端 f2afa63。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
-- **阶段一已完成并合并 main**：最终候选 c700619 已通过全部验收（总控 `npm run build`、`node tests/domain.mjs`、全套源码 app-craft 审计 100/100；测试 A 全部通过 0 阻断；Copilot 测试 B 通过仅余非阻断打磨项；独立审查员盲审通过、原 3 项阻断确认修复）。main 分支从 fa8c18d 快进合并到阶段一完整成果；各阶段工作树保留，未推送 GitHub。
-- **阶段一累计可交互预览**：`http://127.0.0.1:4310/`（Vite preview，来自 main 构建，当前由 keep-open 终端「课迹阶段一预览」提供服务，含五页、深浅主题、考试信息增删改、焦点/动效/比例自适应）。截图目录：`C:\Users\Qwaoyin\Desktop\课迹阶段一预览\`（today/calendar/todos/stats/settings 深浅各一组，exam-modal 深浅，390×844、1720×720 21:9、1024×768 4:3 比例截图）。
-- 已向代码项目总工汇报阶段一成果、预览地址、截图与待主人确认项；等主人确认后再清理工作树，不推送 GitHub。
-- 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话（ctx_5385953776c9 / task_dfc97841272c）的 2327faf 及 93a61c2 任何报告与结论全部作废、不计入验收，不得引用；Opus 会话已停止并禁用。**
-- 主人新增【打包与安装】要求，已写入 memory/plan.md 第五节（阶段 6，主人审核通过后执行）：Inno Setup（ISCC）Windows 安装包、向导可选安装路径（默认 Program Files）、自动检测并安装 WebView2 Runtime 与 VC++ 2015–2022 x64 运行库（已存在跳过；在线精简版默认、离线完整版可选）。主人已确认安装 Inno Setup（ISCC：`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`，已核实存在）；本机仍缺 rustc/cargo，打包前需补齐 Rust 工具链或使用已有构建产物，暂等主人审核通过后再实际打包；不推送 GitHub。
-- 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、提醒全局设置（提前量/托盘/自启）持久化、前端 SQLite 持久化与 capability。
+- **阶段二已启动**（主人已确认阶段一通过、同意推送 GitHub、批准安装 Rust 工具链）：范围见 memory/plan.md「阶段二：课表导入与日历课程」——后端用 pdfjs-dist 按坐标解析三份真实课表 PDF、周次解析、课次展开、类型与测试；前端做 PDF 导入入口、预览确认页与单课编辑、学期/首周设置、localStorage 持久化、今天/日历/统计按学期与周次显示真实课程并合并连续节次、单独列出无固定时段课程；累计保留考试信息与阶段一全部成果。已派前端（phase2-ui）与后端（phase2-data）并行开发。
+- 阶段一工作树（phase1-ui、phase1-data、phase1-test-a、phase1-test-b、phase1-review）已按主人确认清理完毕，主仓库与 memory 报告证据（review 报告在 memory/evidence/phase1/）保留。
+- GitHub 私有仓库已创建并推送 main：`https://github.com/rwin11new-del/CourseTodo`（仅 main 分支，未推送阶段工作树分支）。
+- 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话的历史报告与结论全部作废、不计入验收，不得引用。**
+- 阶段 6 打包：本机已有 Inno Setup 6（`C:\Users\Qwaoyin\AppData\Local\Programs\Inno Setup 6\ISCC.exe`）；主人正在安装 Rust 工具链，完成后将告知总控；实际打包待 Rust/MSVC 就绪并经主人确认后实施。
+- 阶段二/三后续待办：前端 SQLite 持久化与 capability（原生联调）、previewAdapter 接入 mockComponents/mockSessions、全天待办参与冲突检测、全局提醒设置表、深色侧栏浅色胶囊 5.38:1 等非阻断打磨。
 ## 刚干完什么
+
+- 2026-12-27 阶段一收尾与阶段二启动：保留盲审报告证据（`2b7279b`）；创建 GitHub 私有仓库 `rwin11new-del/CourseTodo` 并推送 main；清理 phase1 五个工作树与工作树分支；更新 plan.md 写入阶段二契约与验收；派发 phase2-ui / phase2-data。
+
 
 - 阶段一最终完成（2026-12-27）：main 合并 c700619 全部成果（五页骨架与设计系统、玻璃动效/零重影/樱花停帧、键盘焦点无障碍、比例自适应与深浅主题、考试信息前后端、SQLite 数据层与迁移 v2、Tauri 配置、app-craft 审计 100/100），双盲测试 A/B 与独立盲审通过；累计预览 `http://127.0.0.1:4310/` 与 15 张截图已交付。
 

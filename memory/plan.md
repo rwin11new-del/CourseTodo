@@ -49,12 +49,37 @@ flowchart LR
   P4 --> P5["5 全量测试 + 审查 + 打包安装包"]
 ```
 
-项目总控使用 Codex · GPT-6.2-Astra。测试 A 使用 Claude · Swift-Qwen4 35B A3B 512K，测试 B 使用 Copilot。A、B 在各自工作树独立测试，同一阶段的独立盲审另开 Copilot 会话。
+项目总控使用 DeepSeek · DeepSeek-V4.1-Flash。测试 A 使用 Claude · Swift-Qwen4 35B A3B 512K，测试 B 使用 Copilot（不使用 Opus）。A、B 在各自工作树独立测试，同一阶段的独立盲审另开 Copilot 会话。
 
 测试 A/B 只能读取文件、执行确认无写盘的检查。使用可用的只读权限，禁止创建、修改或删除任何文件，包括测试脚本、报告、快照、缓存、数据库及看板。需要写盘的项目在各自会话说明未测项和原因。两人独立通过会话报告，总控更新看板，修复交实现者。
 
 每个阶段的流程：前端和后端在各自的工作树里并行开发 → 测试工程师自测 → 审查员盲审 → 合并 → 给你预览 → 你确认后清理工作树。
 
+
+## 阶段二：课表导入与日历课程（主人 2026-12-27 确认进入）
+
+> 目标：PDF 课件按坐标解析 → 导入预览确认页（可改单门课、设学期与首周日期）→ 确认导入 → 今天/日历/统计按学期与周次显示真实课程；累计包含阶段一与考试信息功能。三份真实 PDF 只复制到各工作树 gitignore 的 `fixtures-private/`，不提交。
+
+### 前后端契约
+
+- 后端模块 `src/domain/pdfParser.ts`（依赖 `pdfjs-dist@4.10.38`）导出：
+  - `parseTimetablePdf(data: ArrayBuffer | Uint8Array, options?: { filename?: string; workerSrc?: string }): Promise<ParsedTimetable>`
+  - `parseWeeks(text: string): number[]`（支持 `3-16周`、`第1周`、`1-8周,10-17周`、`11-13周,16周`、`2-4周(双),8-16周(双)`、`3-15周(单)`、中文/全角逗号与括号等）
+  - `expandSessions(courses, firstWeekMonday, totalWeeks?)`（按周次与星期展开课次日期，供测试/后续 SQLite 落库）
+- 类型（`src/domain/types.ts` 与前端 `src/data/types.ts` 对齐）：
+  - `ParsedCourse { name; type: 'theory'|'lab'|'computer'|'practice'|'online'|'other'; teacher; location; campus; dayOfWeek (1-7，无固定时段为 0); startPeriod; endPeriod (1-12，无固定时段为 0); weeksText; weeks: number[]; credits; hours; teachingClass?; note?; isUnscheduled }`
+  - `ParsedTimetable { semesterName: string; courses: ParsedCourse[]; warnings: string[] }`
+- 前端读取文件（`<input type="file" accept="application/pdf">`）→ `file.arrayBuffer()` → 通过 Vite `import.meta.glob('../domain/pdfParser.ts', { eager: true })` 动态接入后端解析器（独立前端工作树缺失时可回退到内置示例解析供 UI 自测），浏览器端传入 pdfjs worker URL。
+- 预览确认页：展示解析摘要与课程列表；可改单门课（名称/类型/教师/地点/校区/星期/节次/周次/学分/学时）、可剔除课程；可改学期名、首周周一日期（GlassDatePicker）、总周数；警告统一列出；取消不落库；确认后保存学期与课程并切换为当前学期。
+- 存储：浏览器预览用 localStorage（如 `course-todo.timetable.v1`）保存导入的学期与课程、当前学期；无存储时回落默认 mock 数据。SQLite 持久化入口与 capability 留在后续原生联调阶段。
+- 显示：
+  - 今天页：按当前学期与今天日期的周次/星期/周次范围过滤课程，合并连续节次，显示今日课程块（时间、地点、教师、类型）。
+  - 日历页：周/月/日视图按当前学期首周与周次显示课程块；连续节次合并为一块；可切换周/今天；显示周次；无固定时段课程（实践/其他/网课）单独列出。
+  - 统计页：基于当前学期课程计算总学分、学时、类型汇总、本周课数与学期进度。
+  - 顶部学期切换器包含默认学期与所有导入学期；切换后今天/日历/统计同步更新。
+- 后端交付：解析器、周次解析、课次展开、类型、真实 PDF 测试（`fixtures-private/` 三份课表 PDF：按坐标归格、多课同格、跨行课名、类型符号、底部实践/其他课程、周次写法）与领域测试；不提交真实 PDF。
+- 前端交付：PDF 导入入口（日历页工具栏与设置页课表导入区）、预览确认页与单课编辑、存储与学期切换、今天/日历/统计接入真实课程、周次过滤、无固定时段课程展示；保留既有考试信息、玻璃风格、比例自适应、深浅对比度、键盘焦点/动效。
+- 测试与审查：前端/后端各自自测 → 测试 A（Claude Swift-Qwen4 35B）与测试 B（Copilot，双盲只读）→ Copilot 独立盲审 → 合并 main → 累计预览（含 PDF 导入真实解析交互）→ 汇报等主人确认 → 清理阶段二工作树。
 
 ## 五、打包与安装（阶段 6，主人审核通过后执行）
 
