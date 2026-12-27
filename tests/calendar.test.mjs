@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { validateHolidayOverride, validateAnniversary, validateAdjustDay,
-  computeDefaultHolidayRange, applyAdjustDays, expandAdjustDayRange } from '../src/domain/calendarExtras.ts'
+  computeDefaultHolidayRange, resolveVacationForSemester, applyAdjustDays, expandAdjustDayRange } from '../src/domain/calendarExtras.ts'
 
 test('迁移、读写、约束与学期级联删除', () => {
   const db = new DatabaseSync(':memory:')
@@ -16,6 +16,14 @@ test('迁移、读写、约束与学期级联删除', () => {
     INSERT INTO anniversaries (id,name,date) VALUES ('a','生日','02-29');
     INSERT INTO adjust_days (id,date,type) VALUES ('d','2027-01-10','rest');
   `)
+  db.exec(readFileSync(new URL('../src-tauri/migrations/005_holiday_predictions.sql', import.meta.url), 'utf8'))
+  assert.equal(db.prepare('SELECT predictedStartDate FROM holiday_predictions').get().predictedStartDate, '2027-01-20')
+  for (const change of ["resolution='invalid'", "predictedStartDate='2027-02-29'",
+    "predictedEndDate='2027-01-01'", "predictedEndDate='2027-02-30'", "startTime='24:00'"])
+    assert.throws(() => db.exec('UPDATE holiday_predictions SET ' + change), /constraint/i)
+  db.exec("UPDATE holiday_predictions SET predictedStartDate=NULL, predictedEndDate=NULL, resolution='exam-end'")
+  db.exec("DELETE FROM holiday_predictions")
+  db.exec("INSERT INTO holiday_predictions(semesterId,resolution) VALUES ('s','next-semester')")
   for (const [table, changes] of [
     ['holiday_overrides', ["endDate='2027-01-01'", "startDate='2026-02-29'", "startTime='24:00'", "semesterId='x'"]],
     ['anniversaries', ["date='02-30'", "date='2027-02-29'", "name=' '", 'repeatYearly=2']],
@@ -28,6 +36,7 @@ test('迁移、读写、约束与学期级联删除', () => {
     db.exec('DELETE FROM ' + (table === 'holiday_overrides' ? 'semesters' : table))
     assert.equal(db.prepare('SELECT * FROM ' + table).get(), undefined)
   }
+  assert.equal(db.prepare('SELECT * FROM holiday_predictions').get(), undefined)
   db.close()
 })
 
@@ -36,6 +45,8 @@ const day = { id: 'd', date, type: 'makeup', name: '', sourceWeekday: 1 }
 test('日历校验', () => {
   const holiday = { semesterId: 's', name: '寒假', startDate: date, endDate: date }
   assert.ok(validateHolidayOverride(holiday))
+  assert.ok(validateHolidayOverride({ semesterId: 's', name: null, startDate: null, endDate: null }))
+  assert.equal(validateHolidayOverride({ ...holiday, resolution: 'bad' }), false)
   for (const patch of [{ semesterId: ' ' }, { name: '' }, { startTime: '23:60' }, { endDate: '2027-01-09' }])
     assert.equal(validateHolidayOverride({ ...holiday, ...patch }), false)
   const anniversary = { id: 'a', name: '生日', date: '02-29', repeatYearly: true }
@@ -58,14 +69,16 @@ test('跨年寒假、最后一场跨午夜、暑假和缺省范围', () => {
     { date: '2027-06-30', startTime: '14:00' }]
   assert.deepEqual(computeDefaultHolidayRange(terms, exams), {
     semesterId: 'f', name: '寒假', startDate: '2027-01-11', startTime: '01:15',
-    endDate: spring.firstMonday, estimated: true,
+    endDate: spring.firstMonday, estimated: false, available: true,
+    anchors: { examAnchor: { date: '2027-01-11', time: '01:15' }, nextSemesterStart: spring.firstMonday },
   })
   const summer = computeDefaultHolidayRange(terms, exams, 's')
   assert.equal(summer.name, '暑假')
   assert.equal(summer.startTime, '16:00')
   assert.equal(summer.endDate, next.firstMonday)
-  assert.equal(computeDefaultHolidayRange(terms, []).startDate, '2027-01-11')
-  assert.equal(computeDefaultHolidayRange([fall], []).endDate, '2027-03-12')
+  assert.equal(computeDefaultHolidayRange(terms, []).available, false)
+  assert.equal(computeDefaultHolidayRange([fall], exams).startDate, '2027-01-11')
+  assert.equal(computeDefaultHolidayRange([fall], exams).endDate, null)
   assert.equal(computeDefaultHolidayRange([], []), null)
 })
 
@@ -98,4 +111,37 @@ test('多天补课按星期筛选并包含首尾', () => {
   const courses = [{ dayOfWeek: 2 }]
   for (const d of days) assert.deepEqual(applyAdjustDays(d.date, courses, days).courses, courses)
   assert.throws(() => expandAdjustDayRange({ ...input, followWeekday: 8 }))
+})
+
+test('预计日期、同日自动确认、两种冲突选择及签名失效', () => {
+  const fall = { id: 'f', firstMonday: '2026-09-07', weeks: 18 }
+  const terms = [fall, { id: 's', firstMonday: '2027-03-01', weeks: 18 }]
+  const exams = [{ date, startTime: '08:30', type: '期末考试' }]
+  const p = { semesterId: 'f', startDate: '2027-01-15', endDate: '2027-02-28', startTime: '09:00' }
+  assert.equal(resolveVacationForSemester(terms, []).available, false)
+  const manual = resolveVacationForSemester([fall], [], p)
+  assert.equal(manual.available, true)
+  assert.equal(manual.estimated, true)
+  assert.equal(manual.needsResolution, false)
+  const resolve = patch => resolveVacationForSemester(terms, exams, { ...p, ...patch })
+  const same = resolve({ startDate: date, endDate: terms[1].firstMonday })
+  assert.equal(same.estimated, false)
+  assert.equal(same.needsResolution, false)
+  const pending = resolve({})
+  assert.equal(pending.needsResolution, true)
+  assert.equal(pending.startDate, p.startDate)
+  assert.equal(pending.signature, resolve({ startTime: '12:00' }).signature)
+  const saved = { resolution: 'exam-end', resolutionSignature: pending.signature }
+  const exam = resolve(saved)
+  assert.equal(exam.startDate, date)
+  assert.equal(exam.startTime, '10:30')
+  assert.equal(exam.endDate, p.endDate)
+  assert.equal(exam.estimated, false)
+  assert.equal(exam.needsResolution, false)
+  assert.equal(resolve({ ...saved, startDate: '2027-01-16' }).needsResolution, true)
+  const next = resolve({ resolution: 'next-semester' })
+  assert.equal(next.startDate, p.startDate)
+  assert.equal(next.endDate, terms[1].firstMonday)
+  assert.equal(next.estimated, false)
+  assert.equal(next.needsResolution, false)
 })

@@ -105,10 +105,12 @@ export interface ParsedTimetable {
 
 export interface HolidayOverride {
   semesterId: string
-  name: string
-  startDate: LocalDate
-  endDate: LocalDate
+  name?: string | null
+  startDate?: LocalDate | null
+  endDate?: LocalDate | null
   startTime?: LocalTime | null
+  resolution?: 'exam-end' | 'next-semester' | null
+  resolutionSignature?: string | null
 }
 
 export interface Anniversary {

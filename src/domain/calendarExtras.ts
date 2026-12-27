@@ -6,8 +6,11 @@ function nonblank(value: string) {
 }
 
 export function validateHolidayOverride(h: HolidayOverride) {
-  return nonblank(h.semesterId) && nonblank(h.name) && validDate(h.startDate) &&
-    validDate(h.endDate) && h.endDate >= h.startDate &&
+  return nonblank(h.semesterId) && (h.name == null || nonblank(h.name)) &&
+    (h.startDate == null || validDate(h.startDate)) && (h.endDate == null || validDate(h.endDate)) &&
+    (h.startDate == null || h.endDate == null || h.endDate >= h.startDate) &&
+    (h.resolution == null || h.resolution === 'exam-end' || h.resolution === 'next-semester') &&
+    (h.resolutionSignature == null || typeof h.resolutionSignature === 'string') &&
     (h.startTime == null || (typeof h.startTime === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(h.startTime)))
 }
 
@@ -39,13 +42,39 @@ export function computeDefaultHolidayRange(semesters: readonly Semester[], exams
   const last = exams.filter(e => (e.type ?? '期末考试') === '期末考试' &&
     e.date >= term.firstMonday && e.date < (next?.firstMonday ?? termEnd.date))
     .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime))[0]
-  const start = last ? shift(last.date, last.startTime, 2) : termEnd
-  const endDate = next?.firstMonday ?? shift(start.date, start.time, 60 * 24).date
-  if (endDate < start.date) return null
+  const examAnchor = last ? shift(last.date, last.startTime, 2) : null
+  const endDate = next?.firstMonday ?? null
+  const winter = endDate ? Number(endDate.slice(5, 7)) <= 6 : Number(term.firstMonday.slice(5, 7)) > 6
   return {
-    semesterId: term.id, name: Number(endDate.slice(5, 7)) <= 6 ? '寒假' : '暑假',
-    startDate: start.date, startTime: start.time, endDate,
-    estimated: true, // Exam durations and fallback dates are inferred.
+    semesterId: term.id, name: winter ? '寒假' : '暑假',
+    available: !!examAnchor, estimated: false,
+    startDate: examAnchor?.date ?? null, startTime: examAnchor?.time ?? null, endDate,
+    anchors: { examAnchor, nextSemesterStart: endDate },
+  }
+}
+
+export function resolveVacationForSemester(semesters: readonly Semester[], exams: readonly Exam[],
+  prediction?: HolidayOverride | null, semesterId = prediction?.semesterId ?? semesters[0]?.id) {
+  const base = computeDefaultHolidayRange(semesters, exams, semesterId)
+  if (!base) return null
+  const p = prediction?.semesterId === semesterId ? prediction : null
+  const start = p?.startDate ?? null
+  const end = p?.endDate ?? null
+  const signature = [start, end, base.startDate, base.endDate].join('|')
+  const conflict = (start !== null && base.startDate !== null && start !== base.startDate) ||
+    (end !== null && base.endDate !== null && end !== base.endDate)
+  // A fresh choice can be unsigned. Persist it with the returned date-only signature.
+  const choice = conflict && (p?.resolutionSignature == null || p.resolutionSignature === signature)
+    ? p?.resolution : null
+  const useExam = choice === 'exam-end' && base.startDate !== null
+  const startDate = useExam ? base.startDate : start ?? base.startDate
+  const endDate = choice === 'next-semester' ? base.endDate ?? end : end ?? base.endDate
+  return {
+    ...base, name: p?.name ?? base.name, startDate, endDate, signature,
+    startTime: startDate === base.startDate ? base.startTime : p?.startTime ?? '00:00',
+    available: startDate !== null && (endDate === null || startDate <= endDate),
+    needsResolution: conflict && !choice,
+    estimated: !choice && ((start !== null && start !== base.startDate) || (end !== null && end !== base.endDate)),
   }
 }
 
