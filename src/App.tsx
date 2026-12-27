@@ -28,6 +28,7 @@ import { createExamId, loadStoredExams, saveStoredExams } from './data/exams';
 import type { ParseTimetableResult } from './data/pdfImport';
 import {
   buildImportedSemesterAndCourses,
+  isMondayIso,
   loadStoredTimetable,
   saveStoredTimetable,
 } from './data/timetable';
@@ -270,6 +271,10 @@ export const App: React.FC = () => {
     totalWeeks: number;
     courses: ParsedCourse[];
   }) => {
+    if (!isMondayIso(payload.firstWeekMonday)) {
+      showToast('首周周一必须是星期一，未能导入');
+      return;
+    }
     const built = buildImportedSemesterAndCourses(semesters, payload);
     const nextSemesters = [...semesters, built.semester];
     const nextCourses = [...courses, ...built.courses];
@@ -477,6 +482,10 @@ export const App: React.FC = () => {
   };
 
   const handleUpdateSemesterStart = (id: string, firstWeekMonday: string) => {
+    if (!isMondayIso(firstWeekMonday)) {
+      showToast('首周周一必须是星期一，已保留原日期');
+      return;
+    }
     const nextSemesters = semesters.map((s) => (s.id === id ? { ...s, firstWeekMonday } : s));
     setSemesters(nextSemesters);
     if (nextSemesters.some((s) => s.id.startsWith('imp-'))) {

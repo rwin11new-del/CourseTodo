@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Bell, FileText, RotateCcw } from '../components/icons';
 import type {
   PeriodTime,
@@ -6,6 +6,8 @@ import type {
   SemesterOption,
   ThemePreference,
 } from '../data/types';
+import { isValidIsoDate } from '../data/exams';
+import { isMondayIso, snapToMondayIso } from '../data/timetable';
 import type { ParseTimetableResult } from '../data/pdfImport';
 import { PdfImportButton } from '../components/import/PdfImportControl';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
@@ -70,6 +72,33 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   dataSource,
 }) => {
   const activeSemester = semesters.find((s) => s.id === activeSemesterId) ?? semesters[0];
+  const [startDateError, setStartDateError] = useState<{
+    message: string;
+    suggestedMonday?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setStartDateError(null);
+  }, [activeSemester.id]);
+
+  const handleSemesterStartChange = (iso: string) => {
+    if (!isValidIsoDate(iso)) {
+      setStartDateError({
+        message: `日期格式无效，已保留原日期 ${activeSemester.firstWeekMonday}`,
+      });
+      return;
+    }
+    if (!isMondayIso(iso)) {
+      const monday = snapToMondayIso(iso);
+      setStartDateError({
+        message: `首周周一必须是星期一（所选 ${iso} 非周一，已保留原日期 ${activeSemester.firstWeekMonday}）`,
+        suggestedMonday: monday,
+      });
+      return;
+    }
+    setStartDateError(null);
+    onUpdateSemesterStart(activeSemester.id, iso);
+  };
   const sourceLabel =
     dataSource === 'imported'
       ? '已导入课表（本地存储）'
@@ -139,28 +168,52 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div
             style={{
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 16,
+              flexDirection: 'column',
+              gap: 8,
               paddingTop: 12,
               borderTop: '1px solid var(--divider)',
-              flexWrap: 'wrap',
             }}
           >
-            <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
-                当前学期首周周一
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                  当前学期首周周一
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  {activeSemester.label}
+                </div>
               </div>
-              <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                {activeSemester.label}
-              </div>
+              <GlassDatePicker
+                ariaLabel="当前学期首周周一"
+                style={{ width: 'min(180px, 100%)', height: 38 }}
+                value={activeSemester.firstWeekMonday}
+                onChange={handleSemesterStartChange}
+              />
             </div>
-            <GlassDatePicker
-              ariaLabel="当前学期首周周一"
-              style={{ width: 'min(180px, 100%)', height: 38 }}
-              value={activeSemester.firstWeekMonday}
-              onChange={(iso) => onUpdateSemesterStart(activeSemester.id, iso)}
-            />
+
+            {startDateError ? (
+              <div className="form-error-banner import-date-error" role="alert">
+                <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+                <span className="import-date-error-text">{startDateError.message}</span>
+                {startDateError.suggestedMonday ? (
+                  <button
+                    type="button"
+                    className="btn-glass exams-retry-btn"
+                    onClick={() => handleSemesterStartChange(startDateError.suggestedMonday!)}
+                  >
+                    <span>设为该周周一（{startDateError.suggestedMonday}）</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div

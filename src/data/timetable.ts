@@ -1,7 +1,7 @@
 import type { CourseItem, CourseType, ParsedCourse, SemesterOption } from './types';
 import { isValidIsoDate } from './exams';
 import { deriveSemesterLabel } from './pdfImport';
-import { parseIsoDate } from './schedule';
+import { getMondayOfWeek, parseIsoDate, toIsoDate } from './schedule';
 
 export const TIMETABLE_STORAGE_KEY = 'course-todo.timetable.v1';
 
@@ -27,6 +27,12 @@ function makeId(prefix: string): string {
 export function isMondayIso(iso: string): boolean {
   if (!isValidIsoDate(iso)) return false;
   return parseIsoDate(iso).getDay() === 1;
+}
+
+/** Returns the local civil Monday (YYYY-MM-DD) of the week containing `iso`. */
+export function snapToMondayIso(iso: string): string {
+  if (!isValidIsoDate(iso)) return iso;
+  return toIsoDate(getMondayOfWeek(parseIsoDate(iso)));
 }
 
 export interface StoredTimetableState {

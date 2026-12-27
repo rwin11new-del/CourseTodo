@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, ChevronRight, CalendarDays } from '../components/icons';
+import { AlertTriangle, ChevronLeft, ChevronRight, CalendarDays } from '../components/icons';
 import type { CalendarViewMode, CourseItem, PeriodTime, SemesterOption, TodoItem } from '../data/types';
 import {
   COURSE_TYPE_META,
@@ -14,7 +14,7 @@ import {
   toIsoDate,
 } from '../data/schedule';
 import type { ParseTimetableResult } from '../data/pdfImport';
-import { PdfImportButton } from '../components/import/PdfImportControl';
+import { PdfImportButton, type PdfImportButtonHandle } from '../components/import/PdfImportControl';
 import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { PAGE_SWITCH_TRANSITION } from '../components/motion/springs';
 
@@ -38,6 +38,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   const [mode, setMode] = useState<CalendarViewMode>('week');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [importError, setImportError] = useState<string | null>(null);
+  const pdfImportRef = useRef<PdfImportButtonHandle>(null);
 
   const unscheduled = useMemo(() => courses.filter((c) => c.isUnscheduled), [courses]);
   const scheduled = useMemo(() => courses.filter((c) => !c.isUnscheduled), [courses]);
@@ -145,6 +146,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
           <div className="calendar-toolbar-actions">
             <PdfImportButton
+              ref={pdfImportRef}
               compact
               showInlineError={false}
               onParsed={onPdfParsed}
@@ -165,7 +167,15 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
         {importError ? (
           <div className="form-error-banner calendar-import-error" role="alert">
-            <span>{importError}</span>
+            <AlertTriangle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span className="pdf-import-error-text">{importError}</span>
+            <button
+              type="button"
+              className="btn-glass exams-retry-btn"
+              onClick={() => pdfImportRef.current?.openPicker()}
+            >
+              <span>重试</span>
+            </button>
             <button
               type="button"
               className="btn-glass exams-retry-btn"
