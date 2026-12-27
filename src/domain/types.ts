@@ -73,3 +73,27 @@ export type Reminder = {
   | { sessionId: string; todoId: null }
   | { sessionId: null; todoId: string }
 )
+
+export interface ParsedCourse {
+  name: string
+  type: 'theory' | 'lab' | 'computer' | 'practice' | 'online' | 'other'
+  teacher: string
+  location: string
+  campus: string
+  dayOfWeek: number // 1–7, or 0 for unscheduled courses
+  startPeriod: number // 1–12, or 0
+  endPeriod: number
+  weeksText: string
+  weeks: number[]
+  credits: number
+  hours: number
+  teachingClass?: string
+  note?: string
+  isUnscheduled: boolean
+}
+
+export interface ParsedTimetable {
+  semesterName: string
+  courses: ParsedCourse[]
+  warnings: string[]
+}
