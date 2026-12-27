@@ -18,7 +18,7 @@
 
 - 候选分支 phase1-candidate 已合入考试信息前后端：后端 19bd5ea（exams 迁移表/索引、Migration v2 注册、Exam 类型、mockExams、exams.ts 校验/排序/增删改辅助、领域测试）与前端 ed5c6f3（今天页考试卡片、最近考试突出大卡与 30 秒倒计时、过去标已结束并弱化、新增/编辑/两步删除确认、localStorage 持久化与 4 条 fallback、响应式与对比度实测）；含前端 1b3991e（深色分段控件深钴蓝玻璃 thumb 6.69–6.71:1、MeniscusCup 真实 0%–100% 端点、非模态 Tab 放行）、632b15e（樱花自然下落停帧、关闭零重影、导航钴蓝选中）与后端 f2afa63（原生窗口最小尺寸 390×450）。main 仍为 fa8c18d，所有工作树保留；由 DeepSeek-V4.1-Flash 总控会话 1634bf7b 唯一收尾。
 - 71509b7 的最终增量复验均通过：测试 A（0 阻断，2 非阻断）、Copilot 测试 B（0 阻断，1 项 P2：深色焦点环对比度 <3:1）、独立审查员增量盲审通过（保留意见为阶段二范围前端 SQL 接线/capability，原生 Tauri 因本机缺 Rust 未测）。
-- 下一步：总控在合并考试功能后的候选自测构建/领域测试/审计，再交测试 A、Copilot 测试 B 与独立审查员对考试功能增量做最终只读复验/盲审；通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
+- 产品候选为 37a8bdd（phase1-candidate），总控自测 `npm run build`、`node tests/domain.mjs` 与全套源码 app-craft 审计 100/100 通过。已交测试 A、Copilot 测试 B 对 71509b7..37a8bdd 考试功能增量做最终只读复验，并交独立审查员增量盲审；通过后合并 main → 从 main 启动 Vite 累计可交互预览与同页深浅主题截图 → 向代码项目总工汇报，等主人确认后再清理工作树。不推送 GitHub。
 - 测试 B 固定只用 Copilot 独立会话；**Opus 5.6 测试 B 会话（ctx_5385953776c9 / task_dfc97841272c）的 2327faf 及 93a61c2 任何报告与结论全部作废、不计入验收，不得引用；Opus 会话已停止并禁用。**
 - 主人新增【打包与安装】要求，已写入 memory/plan.md 第五节（阶段 6，主人审核通过后执行）：Inno Setup（ISCC）Windows 安装包、向导可选安装路径（默认 Program Files）、自动检测并安装 WebView2 Runtime 与 VC++ 2015–2022 x64 运行库（已存在跳过；在线精简版默认、离线完整版可选）。本机当前缺 rustc/cargo 与 Inno Setup，需待主人确认后安装工具再实际打包；暂不推送 GitHub。
 - 阶段二/三待办记录：全天待办参与冲突检测、课程按学期周次过滤、previewAdapter 接入 mockComponents/mockSessions、提醒全局设置（提前量/托盘/自启）持久化、前端 SQLite 持久化与 capability、深色焦点环对比度提升至 ≥3:1（P2）。
