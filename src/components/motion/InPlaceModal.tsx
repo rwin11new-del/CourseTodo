@@ -14,6 +14,37 @@ interface InPlaceModalProps {
   children: React.ReactNode;
 }
 
+const SMOOTH_EXPAND_MS = 380;
+const SMOOTH_CLOSE_FALLBACK_MS = 700;
+const SMOOTH_COLLAPSE_EASING = 'cubic-bezier(0.7, 0, 0.75, 0.4)';
+const SMOOTH_SHELL_COLLAPSE = `transform ${SMOOTH_EXPAND_MS}ms ${SMOOTH_COLLAPSE_EASING}, opacity ${SMOOTH_EXPAND_MS}ms ${SMOOTH_COLLAPSE_EASING}`;
+
+/**
+ * Returns the shell's layout box without its current CSS transform applied.
+ * The expand transition scales/translates the shell about its top-left corner,
+ * so this lets the close path measure the fully expanded box even if the close
+ * starts while the expand animation is still in flight.
+ */
+const getLayoutRect = (el: HTMLElement): DOMRect => {
+  const rect = el.getBoundingClientRect();
+  const raw = window.getComputedStyle(el).transform;
+  if (!raw || raw === 'none') return rect;
+  try {
+    const matrix = new DOMMatrixReadOnly(raw);
+    if (Math.abs(matrix.a) > 1e-4 && Math.abs(matrix.d) > 1e-4) {
+      return new DOMRect(
+        rect.left - matrix.e,
+        rect.top - matrix.f,
+        rect.width / Math.abs(matrix.a),
+        rect.height / Math.abs(matrix.d)
+      );
+    }
+  } catch {
+    // Fall back to the transformed rect when DOMMatrixReadOnly is unavailable.
+  }
+  return rect;
+};
+
 export const InPlaceModal: React.FC<InPlaceModalProps> = ({
   open,
   title,
@@ -33,6 +64,16 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const hiddenSourceElRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
+  const lastChildrenRef = useRef<React.ReactNode>(children);
+  const lastTitleRef = useRef(title);
+  const shellTransitionEndRef = useRef<((e: TransitionEvent) => void) | null>(null);
+
+  // Keep the last open content/title so the symmetric close animation can fade
+  // the real detail content back out instead of snapping to an empty shell.
+  if (open) {
+    lastChildrenRef.current = children;
+    lastTitleRef.current = title;
+  }
 
   const revealHiddenSource = () => {
     hiddenSourceElRef.current?.classList.remove('source-row-ghost-out');
@@ -112,8 +153,58 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
 
       setIsOpenVisual(false);
 
+      let settled = false;
+      const finishClose = () => {
+        if (settled) return;
+        settled = true;
+        revealHiddenSource();
+        setRendered(false);
+        const restoreEl = lastFocusedRef.current;
+        if (restoreEl && document.contains(restoreEl)) {
+          restoreEl.focus();
+        } else if (fallbackFocusRef?.current && document.contains(fallbackFocusRef.current)) {
+          fallbackFocusRef.current.focus();
+        }
+        if (closeTimerRef.current) {
+          window.clearTimeout(closeTimerRef.current);
+          closeTimerRef.current = null;
+        }
+        if (shell && shellTransitionEndRef.current) {
+          shell.removeEventListener('transitionend', shellTransitionEndRef.current);
+          shellTransitionEndRef.current = null;
+        }
+      };
+
+      let closeDelay = reduced ? 100 : 205;
       if (shell && !reduced) {
-        if (targetRect) {
+        if (smoothExpand) {
+          // Exact reverse of the expand path: same 380ms duration, reversed
+          // easing curve, and the same scale/translate/opacity endpoints.
+          // Unmount on the shell's own transitionend so the 380ms retract is
+          // never cut short by timer/paint drift; the timeout is a safety net.
+          const base = getLayoutRect(shell);
+          shell.style.transition = SMOOTH_SHELL_COLLAPSE;
+          if (targetRect) {
+            const dx = targetRect.left - base.left;
+            const dy = targetRect.top - base.top;
+            const sx = Math.max(0.18, targetRect.width / Math.max(1, base.width));
+            const sy = Math.max(0.18, targetRect.height / Math.max(1, base.height));
+            shell.style.transformOrigin = 'top left';
+            shell.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
+            shell.style.opacity = '0.88';
+          } else {
+            shell.style.transformOrigin = 'center center';
+            shell.style.transform = 'scale(0.94)';
+            shell.style.opacity = '0.4';
+          }
+          const onTransitionEnd = (e: TransitionEvent) => {
+            if (e.target !== shell || e.propertyName !== 'transform') return;
+            finishClose();
+          };
+          shellTransitionEndRef.current = onTransitionEnd;
+          shell.addEventListener('transitionend', onTransitionEnd);
+          closeDelay = SMOOTH_CLOSE_FALLBACK_MS;
+        } else if (targetRect) {
           const to = shell.getBoundingClientRect();
           const dx = targetRect.left - to.left;
           const dy = targetRect.top - to.top;
@@ -131,22 +222,17 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
         }
       }
 
-      closeTimerRef.current = window.setTimeout(() => {
-        revealHiddenSource();
-        setRendered(false);
-        const restoreEl = lastFocusedRef.current;
-        if (restoreEl && document.contains(restoreEl)) {
-          restoreEl.focus();
-        } else if (fallbackFocusRef?.current && document.contains(fallbackFocusRef.current)) {
-          fallbackFocusRef.current.focus();
-        }
-        closeTimerRef.current = null;
-      }, reduced ? 100 : 205);
+      closeTimerRef.current = window.setTimeout(finishClose, closeDelay);
     }
     return () => {
       if (closeTimerRef.current) {
         window.clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
+      }
+      const shell = shellRef.current;
+      if (shell && shellTransitionEndRef.current) {
+        shell.removeEventListener('transitionend', shellTransitionEndRef.current);
+        shellTransitionEndRef.current = null;
       }
     };
   }, [open]);
@@ -230,29 +316,32 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
 
   if (!rendered) return null;
 
+  const isClosing = !open;
+  const displayTitle = smoothExpand && isClosing ? lastTitleRef.current : title;
+  const displayChildren = smoothExpand && isClosing ? lastChildrenRef.current : children;
+
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop ${smoothExpand && isClosing ? 'smooth-closing' : ''}`}
       style={{
         opacity: isOpenVisual ? 1 : 0,
-        transition: 'opacity 180ms ease',
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={displayTitle}
     >
       <div
         ref={shellRef}
-        className={`modal-sheet detail-morph-shell ${smoothExpand ? 'smooth-expand' : ''} scroll-contain ${wide ? 'modal-sheet-wide' : ''} ${className} ${
+        className={`modal-sheet detail-morph-shell ${smoothExpand ? 'smooth-expand' : ''} ${isClosing ? 'is-closing' : ''} scroll-contain ${wide ? 'modal-sheet-wide' : ''} ${className} ${
           open && isOpenVisual ? 'is-open' : ''
         }`}
       >
         <div className="detail-inner-content">
           <div className="modal-header">
-            <h2 className="modal-title">{title}</h2>
+            <h2 className="modal-title">{displayTitle}</h2>
             <button
               type="button"
               className="btn-icon tap-target"
@@ -263,7 +352,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
               <X size={17} strokeWidth={1.9} />
             </button>
           </div>
-          {children}
+          {displayChildren}
         </div>
       </div>
     </div>

@@ -11,14 +11,40 @@
 
 .detail-morph-shell.smooth-expand {
   --detail-expand: 380ms cubic-bezier(0.25, 0.6, 0.3, 1);
+  /* Exact time-reverse of the expand curve: close is expand played backwards. */
+  --detail-collapse: 380ms cubic-bezier(0.7, 0, 0.75, 0.4);
 }
 
 .detail-morph-shell.smooth-expand.is-open .detail-inner-content {
   transition: transform var(--detail-expand), opacity var(--detail-expand);
 }
 
+.detail-morph-shell.smooth-expand.is-closing .detail-inner-content {
+  transition: transform var(--detail-collapse), opacity var(--detail-collapse);
+}
+
+.detail-morph-shell.is-closing {
+  pointer-events: none;
+}
+
+.modal-backdrop {
+  transition: opacity 180ms ease;
+}
+
+/* Reverse of the smooth-expand backdrop fade: wait 200ms, then fade out for
+   the remaining 180ms with the time-reversed ease curve. */
+.modal-backdrop.smooth-closing {
+  transition: opacity 180ms cubic-bezier(0.75, 0, 0.75, 0.9) 200ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .detail-morph-shell.smooth-expand { --detail-expand: 0ms linear; }
+  .detail-morph-shell.smooth-expand {
+    --detail-expand: 0ms linear;
+    --detail-collapse: 0ms linear;
+  }
+  .modal-backdrop.smooth-closing {
+    transition-delay: 0ms !important;
+  }
 }
 
 .source-row-ghost-out {
