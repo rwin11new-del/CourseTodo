@@ -38,6 +38,7 @@ import { SegmentedDroplet } from '../components/motion/SegmentedDroplet';
 import { GlassDatePicker } from '../components/ui/GlassDatePicker';
 import { GlassTimePicker } from '../components/ui/GlassTimePicker';
 import { GlassSelect } from '../components/ui/GlassSelect';
+import { APP_DISPLAY_VERSION, APP_EDITION_LABEL, APP_NAME } from '../data/appInfo';
 
 interface SettingsPageProps {
   themePreference: ThemePreference;
@@ -1552,6 +1553,43 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               />
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* About & version */}
+      <section className="prism-glass-panel" aria-label="关于与版本">
+        <div className="section-head">
+          <span className="section-title">关于与版本</span>
+          <span
+            className="tag-pill tabular-nums"
+            data-app-version={APP_DISPLAY_VERSION}
+            style={{
+              background: 'var(--accent-soft)',
+              color: 'var(--accent-ink)',
+              border: '1px solid var(--course-theory-border)',
+            }}
+          >
+            v{APP_DISPLAY_VERSION}
+          </span>
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            padding: '4px 8px 8px',
+            flexWrap: 'wrap',
+            fontSize: 13.5,
+            color: 'var(--ink-secondary)',
+          }}
+        >
+          <span>
+            {APP_NAME} · {APP_EDITION_LABEL}（本地离线版）
+          </span>
+          <span className="tabular-nums" style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+            创作者：rwin11new-del
+          </span>
         </div>
       </section>
     </div>

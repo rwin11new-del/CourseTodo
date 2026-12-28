@@ -1,7 +1,8 @@
 {
   "name": "course-todo",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
+  "author": "rwin11new-del",
   "description": "课迹 · 本地离线课程待办统计器",
   "type": "module",
   "scripts": {

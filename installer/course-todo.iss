@@ -6,18 +6,25 @@
 [Setup]
 AppId=com.coursetodo.app
 AppName=课迹
-AppVersion=0.2.0
-AppPublisher=CourseTodo
+AppVersion=1.0.0
+AppPublisher=rwin11new-del
+AppPublisherURL=https://github.com/rwin11new-del/CourseTodo
+VersionInfoVersion=1.0.0.0
+VersionInfoTextVersion=1.0.0
+VersionInfoProductName=课迹
+VersionInfoProductVersion=1.0.0.0
+VersionInfoProductTextVersion=1.0.0
 DefaultDirName={autopf}\课迹
 ; Inno Setup 6 equivalent of DisallowChangeDir=no
 DisableDirPage=no
 PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 WizardStyle=modern
 OutputDir=output
-OutputBaseFilename=CourseTodo-Setup-0.2.0-basic
+OutputBaseFilename=CourseTodo-Setup-1.0.0-basic
 SetupIconFile=..\src-tauri\icons\icon.ico
 UninstallDisplayIcon={app}\course-todo.exe
 SetupLogging=yes
@@ -72,8 +79,8 @@ Source: "redist\vc_redist.x64.exe"; DestDir: "{tmp}\redist"; Flags: skipifsource
 Source: "..\src-tauri\target\release\course-todo.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{commonprograms}\课迹"; Filename: "{app}\course-todo.exe"
-Name: "{commondesktop}\课迹"; Filename: "{app}\course-todo.exe"; Tasks: desktopicon
+Name: "{autoprograms}\课迹"; Filename: "{app}\course-todo.exe"
+Name: "{autodesktop}\课迹"; Filename: "{app}\course-todo.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\course-todo.exe"; Description: "启动课迹"; Flags: nowait postinstall skipifsilent

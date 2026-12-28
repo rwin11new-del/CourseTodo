@@ -40,9 +40,17 @@ try {
     }
     & $compiler installer\course-todo.iss
     if ($LASTEXITCODE) { throw 'ISCC failed' }
-    $setup = Get-Item installer\output\CourseTodo-Setup-0.2.0-basic.exe
+    $setup = Get-Item installer\output\CourseTodo-Setup-1.0.0-basic.exe
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $fs = [System.IO.File]::OpenRead($setup.FullName)
+    try {
+        $hash = ([BitConverter]::ToString($sha.ComputeHash($fs))).Replace('-', '')
+    } finally {
+        $fs.Dispose()
+        $sha.Dispose()
+    }
     Write-Output "$($setup.FullName) ($($setup.Length) bytes)"
-    Write-Output "SHA256 $((Get-FileHash $setup.FullName -Algorithm SHA256).Hash)"
+    Write-Output "SHA256 $hash"
 } finally {
     Pop-Location
 }
