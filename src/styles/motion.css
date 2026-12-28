@@ -45,11 +45,27 @@
   .modal-backdrop.smooth-closing {
     transition-delay: 0ms !important;
   }
+  .source-row-smooth-out,
+  .source-row-smooth-in {
+    transition: none !important;
+  }
 }
 
 .source-row-ghost-out {
   opacity: 0 !important;
   transition: opacity 55ms linear !important;
+}
+
+/* Smooth-expand source card handoff: exact 380ms time-reversed crossfade with
+   the modal shell so the card slot is never blank and unmount has zero pop. */
+.source-row-smooth-out {
+  opacity: 0 !important;
+  transition: opacity 380ms cubic-bezier(0.25, 0.6, 0.3, 1) !important;
+}
+
+.source-row-smooth-in {
+  opacity: 1 !important;
+  transition: opacity 380ms cubic-bezier(0.7, 0, 0.75, 0.4) !important;
 }
 
 .detail-inner-content {

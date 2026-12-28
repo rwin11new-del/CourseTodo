@@ -76,7 +76,11 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
   }
 
   const revealHiddenSource = () => {
-    hiddenSourceElRef.current?.classList.remove('source-row-ghost-out');
+    hiddenSourceElRef.current?.classList.remove(
+      'source-row-ghost-out',
+      'source-row-smooth-out',
+      'source-row-smooth-in'
+    );
     hiddenSourceElRef.current = null;
   };
 
@@ -179,9 +183,14 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       if (shell && !reduced) {
         if (smoothExpand) {
           // Exact reverse of the expand path: same 380ms duration, reversed
-          // easing curve, and the same scale/translate/opacity endpoints.
-          // Unmount on the shell's own transitionend so the 380ms retract is
-          // never cut short by timer/paint drift; the timeout is a safety net.
+          // easing curve, and matching scale/translate/opacity (1 -> 0) endpoints.
+          // Crossfade the source card back in over the exact same 380ms curve so
+          // the slot is never a blank hole and unmount produces zero pop.
+          const hiddenEl = hiddenSourceElRef.current;
+          if (hiddenEl && document.contains(hiddenEl)) {
+            hiddenEl.classList.remove('source-row-ghost-out', 'source-row-smooth-out');
+            hiddenEl.classList.add('source-row-smooth-in');
+          }
           const base = getLayoutRect(shell);
           shell.style.transition = SMOOTH_SHELL_COLLAPSE;
           if (targetRect) {
@@ -191,11 +200,11 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
             const sy = Math.max(0.18, targetRect.height / Math.max(1, base.height));
             shell.style.transformOrigin = 'top left';
             shell.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
-            shell.style.opacity = '0.88';
+            shell.style.opacity = '0';
           } else {
             shell.style.transformOrigin = 'center center';
             shell.style.transform = 'scale(0.94)';
-            shell.style.opacity = '0.4';
+            shell.style.opacity = '0';
           }
           const onTransitionEnd = (e: TransitionEvent) => {
             if (e.target !== shell || e.propertyName !== 'transform') return;
@@ -265,7 +274,12 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       if (hiddenSourceElRef.current && hiddenSourceElRef.current !== sourceEl) {
         revealHiddenSource();
       }
-      sourceEl.classList.add('source-row-ghost-out');
+      if (smoothExpand) {
+        sourceEl.classList.remove('source-row-ghost-out', 'source-row-smooth-in');
+        sourceEl.classList.add('source-row-smooth-out');
+      } else {
+        sourceEl.classList.add('source-row-ghost-out');
+      }
       hiddenSourceElRef.current = sourceEl;
     }
 
@@ -279,7 +293,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       shell.style.transition = 'none';
       shell.style.transformOrigin = 'top left';
       shell.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
-      shell.style.opacity = '0.88';
+      shell.style.opacity = smoothExpand ? '0' : '0.88';
       shell.getBoundingClientRect();
 
       shell.style.transition = expandTransition;
@@ -289,7 +303,7 @@ export const InPlaceModal: React.FC<InPlaceModalProps> = ({
       shell.style.transition = 'none';
       shell.style.transformOrigin = 'center center';
       shell.style.transform = 'scale(0.94)';
-      shell.style.opacity = '0.4';
+      shell.style.opacity = smoothExpand ? '0' : '0.4';
       shell.getBoundingClientRect();
 
       shell.style.transition = expandTransition;
