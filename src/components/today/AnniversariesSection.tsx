@@ -43,8 +43,8 @@ export const AnniversariesSection: React.FC<AnniversariesSectionProps> = ({
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
-            gap: 10,
-            padding: '2px 4px 4px',
+            gap: 12,
+            padding: '0',
           }}
         >
           {anniversaries.map((item) => {
@@ -59,18 +59,18 @@ export const AnniversariesSection: React.FC<AnniversariesSectionProps> = ({
                   alignItems: 'center',
                   textAlign: 'center',
                   gap: 6,
-                  padding: '12px 14px',
+                  padding: '12px 16px',
                   background: 'var(--glass-subtle-bg)',
                   border: '1px solid var(--divider)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-primary)' }}>
                     {item.name}
                   </span>
                   <span
                     className={`tag-pill ${timing.isToday ? 'cal-tag-amber' : 'cal-tag-anniv'}`}
-                    style={{ height: 22, padding: '0 8px', fontSize: 11.5 }}
+                    style={{ height: 22, padding: '0 8px', fontSize: 12 }}
                   >
                     {timing.isToday ? '就是今天' : timing.repeatLabel}
                   </span>

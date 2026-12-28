@@ -131,14 +131,10 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
                 </span>
               ) : null}
               <span
-                className="tag-pill"
                 style={{
-                  height: 22,
-                  padding: '0 8px',
-                  fontSize: 11.5,
-                  background: 'var(--glass-subtle-bg)',
-                  color: 'var(--ink-secondary)',
-                  border: '1px solid var(--divider)',
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: 'var(--ink-muted)',
                 }}
               >
                 {nextHoliday.source === 'vacation' ? '寒暑假' : '法定节假日'}
@@ -146,12 +142,12 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink-primary)', lineHeight: 1.25 }}>
+              <div style={{ fontSize: 20, fontWeight: 600, color: 'var(--ink-primary)', lineHeight: 1.25 }}>
                 {nextHoliday.name}
               </div>
               <div
                 className="tabular-nums"
-                style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--emerald-ink)' }}
+                style={{ fontSize: 15, fontWeight: 600, color: 'var(--emerald-ink)' }}
               >
                 {nextHoliday.countdownLabel}
               </div>
@@ -184,29 +180,35 @@ export const UpcomingHolidaysSection: React.FC<UpcomingHolidaysSectionProps> = (
                   aria-label={`查看 ${item.name} 假期详情，${item.countdownLabel}`}
                   onClick={(e) => handleOpenDetail(item, e.currentTarget)}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 8, width: '100%' }}>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-primary)', display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6, width: '100%' }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-primary)', display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       {item.name}
                       {item.estimated ? (
-                        <span className="tag-pill cal-tag-amber" style={{ height: 18, padding: '0 6px', fontSize: 10.5 }}>
+                        <span className="tag-pill cal-tag-amber" style={{ height: 18, padding: '0 6px', fontSize: 11 }}>
                           预计
                         </span>
                       ) : null}
                     </span>
-                    <span
-                      className="tag-pill cal-tag-holiday"
-                      style={{ height: 20, padding: '0 7px', fontSize: 11, flexShrink: 0 }}
-                    >
-                      {item.inProgress ? '进行中' : item.source === 'vacation' ? '寒暑假' : '节假日'}
-                    </span>
+                    {item.inProgress ? (
+                      <span
+                        className="tag-pill cal-tag-holiday"
+                        style={{ height: 20, padding: '0 6px', fontSize: 11, flexShrink: 0 }}
+                      >
+                        进行中
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: 12, color: 'var(--ink-muted)', flexShrink: 0 }}>
+                        {item.source === 'vacation' ? '寒暑假' : '节假日'}
+                      </span>
+                    )}
                   </div>
                   <div
                     className="tabular-nums"
-                    style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--emerald-ink)' }}
+                    style={{ fontSize: 13, fontWeight: 600, color: 'var(--emerald-ink)' }}
                   >
                     {item.countdownLabel}
                   </div>
-                  <div className="tabular-nums" style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
+                  <div className="tabular-nums" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
                     {item.dateRangeLabel}
                   </div>
                 </button>

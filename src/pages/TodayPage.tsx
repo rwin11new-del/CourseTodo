@@ -214,13 +214,13 @@ export const TodayPage: React.FC<TodayPageProps> = ({
         onClick={(e) => onOpenCourse(course, e.currentTarget)}
       >
         <div className="tabular-nums" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 14.5, fontWeight: 700 }}>{rng.start}</span>
-          <span style={{ fontSize: 12, opacity: 0.78 }}>{rng.end}</span>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>{rng.start}</span>
+          <span style={{ fontSize: 12, opacity: 0.76 }}>{rng.end}</span>
         </div>
 
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 15.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ fontSize: 15, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span className="today-course-name">
               {course.name}
             </span>
             {course.overrideAction ? (
@@ -229,7 +229,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                 style={{
                   background: 'var(--amber-soft)',
                   color: 'var(--amber-ink)',
-                  fontSize: 11,
+                  fontSize: 11.5,
                   height: 20,
                   padding: '0 6px',
                 }}
@@ -238,23 +238,18 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               </span>
             ) : null}
           </div>
-          <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <div className="today-course-sub">
             <span>{course.location}</span>
-            <span aria-hidden="true">·</span>
-            <span>{course.teacher}</span>
-            <span aria-hidden="true">·</span>
-            <span>{meta.label}</span>
+            <span className="today-course-sub-sep" aria-hidden="true">·</span>
+            <span className="today-course-sub-pair">
+              <span>{course.teacher}</span>
+              <span aria-hidden="true">·</span>
+              <span>{meta.label}</span>
+            </span>
           </div>
         </div>
 
-        <span
-          className="tag-pill"
-          style={{
-            background: 'rgba(255,255,255,0.45)',
-            color: 'inherit',
-            fontSize: 12,
-          }}
-        >
+        <span className="today-course-period tabular-nums">
           {rng.label}
         </span>
       </motion.button>
@@ -283,8 +278,8 @@ export const TodayPage: React.FC<TodayPageProps> = ({
   const todoProgress = todayTodos.length > 0 ? Math.round((doneCount / todayTodos.length) * 100) : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Hero Card (20% rule: single luminous accent card on Today view) */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Hero Card (quiet paper/graphite card; Cobalt leads) */}
       <section className="prism-glass-card prism-hero-sky">
         <div
           className="prism-glass-inner"
@@ -293,12 +288,12 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 20,
-            padding: '14px 16px',
+            padding: '4px 4px',
             flexWrap: 'wrap',
           }}
         >
           <div className="today-hero-copy">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               {hasTimetable ? (
                 <span
                   className="tag-pill tabular-nums"
@@ -367,8 +362,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
               ) : null}
               {hasTimetable ? (
                 <span
-                  className="tag-pill"
-                  style={{ background: 'var(--emerald-soft)', color: 'var(--emerald-ink)' }}
+                  style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 500 }}
                 >
                   已导入课表
                 </span>
@@ -511,7 +505,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             ) : null}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(12px, 1.8vw, 20px)', minWidth: 0, flexWrap: 'wrap' }}>
+          <div className="today-hero-kpi">
             {hasTimetable ? (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                 <span style={{ fontSize: 12.5, color: 'var(--ink-muted)', fontWeight: 500 }}>
@@ -520,7 +514,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({
                 <OdometerNumber
                   value={todayCourses.length}
                   suffix="门"
-                  style={{ fontSize: 'clamp(28px, 2.8vw, 34px)', fontWeight: 700, color: 'var(--ink-primary)' }}
+                  style={{ fontSize: 'clamp(28px, 2.8vw, 34px)', fontWeight: 600, color: 'var(--ink-primary)' }}
                 />
               </div>
             ) : null}
@@ -591,9 +585,9 @@ export const TodayPage: React.FC<TodayPageProps> = ({
             </div>
 
             {todayTodos.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="home-todo-list">
                 {todayTodos.map((todo) => (
-                  <div key={todo.id} className={`task-row task-row-clickable ${todo.done ? 'is-done' : ''}`}>
+                  <div key={todo.id} className={`task-row task-row-clickable home-todo-row ${todo.done ? 'is-done' : ''}`}>
                     <button
                       type="button"
                       className={`task-check ${todo.done ? 'is-done' : ''}`}

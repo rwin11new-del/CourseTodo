@@ -97,11 +97,11 @@ export const StatsPage: React.FC<StatsPageProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 24,
-            padding: '16px 20px',
+            padding: '4px 4px',
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'clamp(18px, 3vw, 40px)', alignItems: 'flex-end', minWidth: 0 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'clamp(20px, 3vw, 40px)', alignItems: 'flex-end', minWidth: 0 }}>
             <div>
               <div style={{ fontSize: 13, color: 'var(--ink-secondary)', fontWeight: 500, marginBottom: 4 }}>
                 本周课程
@@ -109,7 +109,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({
               <OdometerNumber
                 value={summary.weekClasses}
                 suffix="门"
-                style={{ fontSize: 'clamp(28px, 3vw, 40px)', fontWeight: 700, color: 'var(--ink-primary)' }}
+                style={{ fontSize: 'clamp(28px, 3vw, 36px)', fontWeight: 600, color: 'var(--ink-primary)' }}
               />
             </div>
 
@@ -121,7 +121,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({
                 value={summary.totalCredits}
                 decimals={1}
                 suffix="分"
-                style={{ fontSize: 'clamp(28px, 3vw, 40px)', fontWeight: 700, color: 'var(--ink-primary)' }}
+                style={{ fontSize: 'clamp(28px, 3vw, 36px)', fontWeight: 600, color: 'var(--ink-primary)' }}
               />
             </div>
 
@@ -132,7 +132,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({
               <OdometerNumber
                 value={summary.totalHours}
                 suffix="h"
-                style={{ fontSize: 'clamp(28px, 3vw, 40px)', fontWeight: 700, color: 'var(--ink-primary)' }}
+                style={{ fontSize: 'clamp(28px, 3vw, 36px)', fontWeight: 600, color: 'var(--ink-primary)' }}
               />
             </div>
           </div>
@@ -160,15 +160,13 @@ export const StatsPage: React.FC<StatsPageProps> = ({
               const meta = COURSE_TYPE_META[row.type];
               const barWidth = Math.max(8, Math.round((row.hours / summary.maxHours) * 100));
               const barColor =
-                row.type === 'lab'
-                  ? 'var(--emerald)'
-                  : row.type === 'computer'
-                    ? 'var(--indigo)'
-                    : row.type === 'practice'
-                      ? 'var(--amber)'
-                      : row.type === 'online' || row.type === 'other'
-                        ? 'var(--slate-tag)'
-                        : 'var(--accent)';
+                row.type === 'theory'
+                  ? 'var(--accent)'
+                  : row.type === 'lab'
+                    ? 'var(--emerald)'
+                    : row.type === 'computer'
+                      ? 'var(--ink-secondary)'
+                      : 'var(--ink-muted)';
               return (
                 <div key={row.type} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -194,8 +192,8 @@ export const StatsPage: React.FC<StatsPageProps> = ({
                   </div>
                   <div
                     style={{
-                      height: 9,
-                      borderRadius: 999,
+                      height: 6,
+                      borderRadius: 4,
                       background: 'var(--surface-segment)',
                       overflow: 'hidden',
                     }}
@@ -204,7 +202,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({
                       style={{
                         width: `${barWidth}%`,
                         height: '100%',
-                        borderRadius: 999,
+                        borderRadius: 4,
                         background: barColor,
                         transition: 'width 320ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
@@ -267,8 +265,8 @@ export const StatsPage: React.FC<StatsPageProps> = ({
                   <div
                     className="stats-course-bar"
                     style={{
-                      height: 8,
-                      borderRadius: 999,
+                      height: 6,
+                      borderRadius: 4,
                       background: 'var(--surface-segment)',
                       overflow: 'hidden',
                     }}
@@ -277,7 +275,7 @@ export const StatsPage: React.FC<StatsPageProps> = ({
                       style={{
                         width: `${pct}%`,
                         height: '100%',
-                        borderRadius: 999,
+                        borderRadius: 4,
                         background: c.type === 'lab' ? 'var(--emerald)' : 'var(--accent)',
                       }}
                     />

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface MeniscusCupProps {
   progress: number; // 0..100
@@ -9,43 +9,64 @@ interface MeniscusCupProps {
 }
 
 /**
- * Rule 9.2: Dual-wave SVG glass liquid meniscus cup.
- * - Value and label are ALWAYS locked at the exact geometric center of the cup
- *   (no floating up, no sinking down, no opaque backdrop box).
- * - Uses dual-layer wave clipping with counter-translated text so the dry part
- *   of every glyph renders in `var(--ink-primary)` / `var(--ink-secondary)` and
- *   the submerged part cleanly switches to high-contrast fill ink (`#0e3b20` for
- *   emerald, `#ffffff` for cobalt sky) right along the moving curved waterline.
+ * Calm vessel progress cup with softened botanical sage/cobalt palette.
+ * - Value and label stay locked at the exact geometric center of the cup.
+ * - Idle state is completely still (no permanent looping wave animation);
+ *   when `progress` changes, the liquid smoothly shifts to the new level and
+ *   plays a brief gentle wave ripple (~1.2s) before settling to stillness.
  */
 export const MeniscusCup: React.FC<MeniscusCupProps> = ({
   progress,
   label,
   valueText,
   tone = 'emerald',
-  size = 108,
+  size = 104,
 }) => {
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
   const uid = React.useId().replace(/:/g, '');
+  const prevProgressRef = useRef(clamped);
+  const [waveActive, setWaveActive] = useState(false);
+
+  useEffect(() => {
+    if (prevProgressRef.current === clamped) return;
+    prevProgressRef.current = clamped;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    setWaveActive(true);
+    const timer = window.setTimeout(() => setWaveActive(false), 1200);
+    return () => window.clearTimeout(timer);
+  }, [clamped]);
+
   const waterTop = 100 - clamped;
-  const cornerRadius = 26;
+  const cornerRadius = 20;
   const isEmpty = clamped === 0;
   const isFull = clamped === 100;
 
-  const frontColor = tone === 'emerald' ? '#70fc8e' : '#2849c8';
-  const backColor = tone === 'emerald' ? '#4be86d' : '#3765f6';
-  const gradTopOpacity = tone === 'emerald' ? '0.84' : '0.92';
-  const gradBottomOpacity = tone === 'emerald' ? '0.96' : '0.98';
-  const textOnFill = tone === 'emerald' ? '#0e3b20' : '#ffffff';
+  // Softened, non-neon palette with high WCAG AA/AAA text contrast in both themes
+  const frontColor = tone === 'emerald' ? '#7ecba0' : '#4c78ff';
+  const backColor = tone === 'emerald' ? '#63b888' : '#3765f6';
+  const gradTopOpacity = tone === 'emerald' ? '0.86' : '0.88';
+  const gradBottomOpacity = tone === 'emerald' ? '0.96' : '0.96';
+  const textOnFill = tone === 'emerald' ? '#103722' : '#ffffff';
 
-  // Exact repeating wave path spanning x = 0..200 so a 100-unit translate loops seamlessly.
-  const backWaveD = `M0 ${waterTop} Q 12.5 ${waterTop - 3.4}, 25 ${waterTop} T 50 ${waterTop} T 75 ${waterTop} T 100 ${waterTop} T 125 ${waterTop} T 150 ${waterTop} T 175 ${waterTop} T 200 ${waterTop} V 104 H 0 Z`;
-  const frontWaveD = `M0 ${waterTop + 0.8} Q 12.5 ${waterTop + 4.0}, 25 ${waterTop + 0.8} T 50 ${waterTop + 0.8} T 75 ${waterTop + 0.8} T 100 ${waterTop + 0.8} T 125 ${waterTop + 0.8} T 150 ${waterTop + 0.8} T 175 ${waterTop + 0.8} T 200 ${waterTop + 0.8} V 104 H 0 Z`;
-  const frontCrestD = `M0 ${waterTop + 0.8} Q 12.5 ${waterTop + 4.0}, 25 ${waterTop + 0.8} T 50 ${waterTop + 0.8} T 75 ${waterTop + 0.8} T 100 ${waterTop + 0.8} T 125 ${waterTop + 0.8} T 150 ${waterTop + 0.8} T 175 ${waterTop + 0.8} T 200 ${waterTop + 0.8}`;
+  // Fixed-baseline repeating wave path translated smoothly by `waterTop`
+  // so progress changes animate cleanly without snapping.
+  const backWaveD =
+    'M0 0 Q 12.5 -2.6, 25 0 T 50 0 T 75 0 T 100 0 T 125 0 T 150 0 T 175 0 T 200 0 V 112 H 0 Z';
+  const frontWaveD =
+    'M0 0.6 Q 12.5 3.0, 25 0.6 T 50 0.6 T 75 0.6 T 100 0.6 T 125 0.6 T 150 0.6 T 175 0.6 T 200 0.6 V 112 H 0 Z';
+  const frontCrestD =
+    'M0 0.6 Q 12.5 3.0, 25 0.6 T 50 0.6 T 75 0.6 T 100 0.6 T 125 0.6 T 150 0.6 T 175 0.6 T 200 0.6';
 
-  const valueFontSize = size > 100 ? 19.5 : 18.5;
-  const labelFontSize = 11;
-  const valueY = 44.5;
-  const labelY = 63.5;
+  const valueFontSize = size > 100 ? 19 : 18;
+  const labelFontSize = 11.5;
+  const valueY = 44;
+  const labelY = 63;
+
+  const levelTransition = 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)';
 
   const renderTextPair = (valFill: string, lblFill: string) => (
     <>
@@ -56,7 +77,7 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
         dominantBaseline="central"
         fill={valFill}
         fontSize={valueFontSize}
-        fontWeight="700"
+        fontWeight="600"
         style={{ fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--font-sans)' }}
       >
         {valueText}
@@ -68,7 +89,7 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
         dominantBaseline="central"
         fill={lblFill}
         fontSize={labelFontSize}
-        fontWeight="600"
+        fontWeight="500"
         style={{ fontFamily: 'var(--font-sans)' }}
       >
         {label}
@@ -79,15 +100,14 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
   return (
     <div
       className="meniscus-cup"
+      data-wave-active={waveActive ? 'true' : 'false'}
       style={{
         position: 'relative',
-        width: `clamp(${Math.round(size * 0.84)}px, 9.5vw, ${size}px)`,
+        width: `clamp(${Math.round(size * 0.84)}px, 8.5vw, ${size}px)`,
         aspectRatio: '1 / 1',
         borderRadius: `${cornerRadius}%`,
         flexShrink: 0,
-        backdropFilter: 'blur(18px) saturate(160%)',
-        WebkitBackdropFilter: 'blur(18px) saturate(160%)',
-        background: 'transparent',
+        background: 'var(--glass-subtle-bg)',
       }}
       aria-label={`${label} ${valueText}`}
     >
@@ -107,17 +127,9 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
             <stop offset="0%" stopColor={frontColor} stopOpacity={gradTopOpacity} />
             <stop offset="100%" stopColor={frontColor} stopOpacity={gradBottomOpacity} />
           </linearGradient>
-          <linearGradient id={`cup-tint-${uid}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.18)" />
-            <stop offset="55%" stopColor="rgba(255,255,255,0.03)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0.12)" />
-          </linearGradient>
         </defs>
 
-        {/* Unified translucent interior + true 0%/100% endpoints + clipped animated waves */}
         <g clipPath={`url(#cup-clip-${uid})`}>
-          <rect x="0" y="0" width="100" height="100" fill={`url(#cup-tint-${uid})`} />
-
           {isFull ? (
             <>
               <rect x="0" y="0" width="100" height="100" fill={`url(#cup-grad-${uid})`} />
@@ -128,30 +140,37 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
           ) : (
             <>
               {!isEmpty ? (
-                /* Back gentle wave (soft so dry text above front crest keeps >= 5.0:1 contrast) */
-                <g className="meniscus-wave-back" style={{ willChange: 'transform' }}>
-                  <path d={backWaveD} fill={backColor} fillOpacity="0.10" />
+                <g style={{ transform: `translateY(${waterTop}px)`, transition: levelTransition }}>
+                  <g className={waveActive ? 'meniscus-wave-back' : undefined}>
+                    <path d={backWaveD} fill={backColor} fillOpacity="0.16" />
+                  </g>
                 </g>
               ) : null}
 
-              {/* Dry-zone centered text (visible above the front liquid wave) */}
+              {/* Dry-zone centered text */}
               <g style={{ pointerEvents: 'none' }}>
                 {renderTextPair('var(--ink-primary)', 'var(--ink-secondary)')}
               </g>
 
               {!isEmpty ? (
-                /* Front meniscus wave + submerged high-contrast text clipped seamlessly to the wave */
-                <g className="meniscus-wave-front" style={{ willChange: 'transform' }}>
-                  <path d={frontWaveD} fill={`url(#cup-grad-${uid})`} />
-                  <path
-                    d={frontCrestD}
-                    fill="none"
-                    stroke="rgba(255,255,255,0.62)"
-                    strokeWidth="1.2"
-                  />
-                  <g clipPath={`url(#cup-wave-clip-${uid})`}>
-                    <g className="meniscus-wave-front-inv" style={{ willChange: 'transform', pointerEvents: 'none' }}>
-                      {renderTextPair(textOnFill, textOnFill)}
+                <g style={{ transform: `translateY(${waterTop}px)`, transition: levelTransition }}>
+                  <g className={waveActive ? 'meniscus-wave-front' : undefined}>
+                    <path d={frontWaveD} fill={`url(#cup-grad-${uid})`} />
+                    <path
+                      d={frontCrestD}
+                      fill="none"
+                      stroke="rgba(255,255,255,0.46)"
+                      strokeWidth="1"
+                    />
+                    <g clipPath={`url(#cup-wave-clip-${uid})`}>
+                      <g
+                        className={waveActive ? 'meniscus-wave-front-inv' : undefined}
+                        style={{ pointerEvents: 'none' }}
+                      >
+                        <g style={{ transform: `translateY(${-waterTop}px)`, transition: levelTransition }}>
+                          {renderTextPair(textOnFill, textOnFill)}
+                        </g>
+                      </g>
                     </g>
                   </g>
                 </g>
@@ -160,7 +179,6 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
           )}
         </g>
 
-        {/* Single unified crisp rim matching clipPath exactly */}
         <rect
           x="1.2"
           y="1.2"
@@ -169,8 +187,8 @@ export const MeniscusCup: React.FC<MeniscusCupProps> = ({
           rx={cornerRadius - 1}
           ry={cornerRadius - 1}
           fill="none"
-          stroke="var(--glass-rim)"
-          strokeWidth="1.5"
+          stroke="var(--border-strong)"
+          strokeWidth="1.2"
         />
       </svg>
     </div>

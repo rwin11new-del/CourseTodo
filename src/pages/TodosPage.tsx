@@ -131,8 +131,8 @@ export const TodosPage: React.FC<TodosPageProps> = ({
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 10,
-          padding: '10px 14px',
+          gap: 12,
+          padding: '12px 16px',
         }}
       >
         <div
@@ -359,7 +359,7 @@ export const TodosPage: React.FC<TodosPageProps> = ({
                       <span
                         className="tag-pill"
                         style={{
-                          background: 'var(--glass-neutral-bg)',
+                          background: 'var(--glass-subtle-bg)',
                           color: 'var(--ink-secondary)',
                           border: '1px solid var(--divider)',
                         }}

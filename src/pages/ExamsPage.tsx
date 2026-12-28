@@ -147,13 +147,11 @@ export const ExamsPage: React.FC<ExamsPageProps> = ({
             </span>
             {exam.seatNumber ? (
               <span
-                className="tag-pill tabular-nums"
+                className="tabular-nums"
                 style={{
-                  height: 22,
-                  padding: '0 8px',
-                  fontSize: 11.5,
-                  background: 'var(--accent-soft)',
-                  color: 'var(--accent-ink)',
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: 'var(--ink-muted)',
                 }}
               >
                 座号 {exam.seatNumber}
@@ -213,7 +211,7 @@ export const ExamsPage: React.FC<ExamsPageProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Header panel */}
       <section className="prism-glass-panel" aria-label="考试管理">
         <div className="section-head exams-head">

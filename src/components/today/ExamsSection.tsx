@@ -147,10 +147,11 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                   ))}
                   {nextExam.seatNumber ? (
                     <span
-                      className="tag-pill tabular-nums"
+                      className="tabular-nums"
                       style={{
-                        background: 'var(--accent-soft)',
-                        color: 'var(--accent-ink)',
+                        fontSize: 12,
+                        fontWeight: 500,
+                        color: 'var(--ink-muted)',
                       }}
                     >
                       座号 {nextExam.seatNumber}
@@ -205,7 +206,7 @@ export const ExamsSection: React.FC<ExamsSectionProps> = ({
                           {cd}
                         </span>
                         {exam.seatNumber ? (
-                          <span className="tag-pill tabular-nums" style={{ height: 22, padding: '0 8px', fontSize: 11.5, background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}>
+                          <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 500 }}>
                             座号 {exam.seatNumber}
                           </span>
                         ) : null}

@@ -775,7 +775,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
               </div>
             ) : null}
 
-            <div style={{ minWidth: 660 }}>
+            <div className="calendar-week-canvas" style={{ minWidth: 780 }}>
               {/* Day headers */}
               <div
                 style={{
